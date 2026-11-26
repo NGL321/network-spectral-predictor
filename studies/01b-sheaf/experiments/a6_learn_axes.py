@@ -50,8 +50,8 @@ def run(cfg: dict, seed: int):
     planar = planar_maps(p, w.with_(d=1), rng)
     model_ = sheaf.SheafModel.from_planar(planar)
     pairs = graphs.complete(n)
-    rows = []
-    for _ in range(p["layouts"]):
+    rows, arrays = [], {}
+    for j in range(p["layouts"]):
         P = sheaf.layout(n, rng, p["box"], p["min_sep"])
         edges = sheaf.add_chords(P, sheaf.angular_ring(P), p["chords"], rng)
         truth = detect.truth_vector(pairs, edges, np.ones(len(edges)))
@@ -78,6 +78,11 @@ def run(cfg: dict, seed: int):
                            "second_over_top_median": float(np.median(np.abs(second[live]) / np.abs(top[live]))),
                            "empty_pairs_top_max": float(np.abs(ev[~live]).max())}
                     sel = (g > 0.5).astype(float)
+                    if j == 0 and noise == p["noise_levels"][-1] and (win, runs) in (
+                            (p["windows"][-1], p["runs"][-1]), (p["windows"][0], p["runs"][0])):
+                        tag = "good" if runs == p["runs"][-1] else "poor"
+                        arrays.update({f"{tag}_S": S, f"{tag}_gates": g, "P": P, "edges": np.array(edges),
+                                       "pairs": np.array(pairs), "truth": truth})
                     for name, score, maps in (("map", top, S), ("map, then axis", g, g[:, None, None] * Pa),
                                               ("and select", g, sel[:, None, None] * Pa)):
                         with np.errstate(all="ignore"):
@@ -104,7 +109,7 @@ def run(cfg: dict, seed: int):
                                  "vs_known_200_median": float(np.median([r[name]["vs_known_200"] for r in rr])),
                                  "vs_known_200_worst": float(np.max([r[name]["vs_known_200"] for r in rr]))}
                 summary[f"{win} steps x {runs} runs, noise {noise}"] = out
-    return {"summary": summary}, {}
+    return {"summary": summary}, arrays
 
 
 if __name__ == "__main__":

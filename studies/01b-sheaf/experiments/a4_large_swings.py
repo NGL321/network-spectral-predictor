@@ -69,12 +69,14 @@ def run(cfg: dict, seed: int):
     rng = np.random.default_rng(seed)
     sub, steps, H = p["substeps"], p["steps"], p["horizons"]
 
-    prec = []
+    prec, example = [], {}
     if seed == cfg["run"]["seeds"][0]:  # deterministic: computed once
         for a, b in p["precession"]:
             X = sphere.simulate(w, np.zeros((1, 2)), [], [(p["precession_steps"], None)],
                                 np.array([[a, 0.0, 0.0, w.omega0 * b]]), sub)[0]
             prec.append({"a": a, "b": b, "measured": precession_rate(X, w.dt), "predicted": 3 / 8 * w.omega0 * a * b})
+            if (a, b) == tuple(p["precession"][2]):
+                example["precession_path"] = X[:, :2]
 
     lone = []
     for amp in p["lone_amplitudes"]:
@@ -113,6 +115,10 @@ def run(cfg: dict, seed: int):
             xf = x0 + p["floor_noise"] * scale * rng.normal(size=x0.shape)
             nominal = {name: m.rollout(X[:, 0], P, edges, steps) for name, m in models.items()}
             nominal["floor"] = sphere.simulate(w, P, edges, [(steps, None)], xf, sub)
+            if amp == p["example_amplitude"] and k == 0:
+                example.update({"P": P, "edges": np.array(edges), "actual": X[0],
+                                "nominal_lifted_moving": nominal["lifted, moving axes"][0],
+                                "nominal_linear_fixed": nominal["linear, fixed axes"][0]})
             for name, Xn in nominal.items():
                 with np.errstate(all="ignore"):
                     c = np.linalg.norm(Xn - X, axis=2) / np.linalg.norm(X, axis=2)  # per trajectory
@@ -128,6 +134,7 @@ def run(cfg: dict, seed: int):
         nets.append(row)
 
     arrays = {f"curve_{k.replace(' ', '_').replace(',', '')}": v for k, v in curves.items()}
+    arrays.update({f"example_{k}": v for k, v in example.items()})
     return {"precession": prec, "lone_lifts": lone, "networks": nets}, arrays
 
 

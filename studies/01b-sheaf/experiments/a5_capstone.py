@@ -68,11 +68,15 @@ def trial(w, p, Pv, ring, pats, S, Sk, vertex, model_, seq, rng):
         for name, a in after.items():
             hit = np.flatnonzero(a[s:s + every] == truth[s])
             relock[name].append(int(hit[0]) + 1 if len(hit) else None)
-    dev = {}
+    dev, preds = {}, {}
     for name, e in est.items():
         pred = np.einsum("tij,tj->ti", Sk[e[:T - k + 1]], X[:T - k + 1])
+        preds[name] = pred
         dev[name] = np.linalg.norm(pred - Xc[k:], axis=1) / np.linalg.norm(Xc[k:], axis=1)
-    return correct, relock, dev
+    example = {"actual": Xc, "truth": truth, "recall": est["recall"], "detect": est[f"detect-{p['windows'][0]}"],
+               "belief_top": b.max(1), "nominal_recall": preds["recall"], "nominal_known": preds["known"],
+               "nominal_stale": preds["stale"]}
+    return correct, relock, dev, example
 
 
 def run(cfg: dict, seed: int):
@@ -90,12 +94,15 @@ def run(cfg: dict, seed: int):
     scale = calibrate(p, w, model_, n, rng)
     vertex = context.BindingVertex(bank, None, scale, hazard=1 / p["switch_every"], steps=S)
     segments = p["total_steps"] // p["switch_every"]
-    out = {}
+    out, arrays = {}, {}
     for kind in p["kinds"]:
         pooled = {"correct": {}, "relock": {}, "dev": {}}
-        for _ in range(p["trials"]):
+        for j in range(p["trials"]):
             seq = schedule(kind, len(pats), len(ring), segments, rng)
-            correct, relock, dev = trial(w, p, Pv, ring, pats, S, Sk, vertex, model_, seq, rng)
+            correct, relock, dev, example = trial(w, p, Pv, ring, pats, S, Sk, vertex, model_, seq, rng)
+            if kind == p["kinds"][0] and j == 0:
+                arrays = {f"example_{k}": v for k, v in example.items()}
+                arrays.update({"example_P": Pv, "example_edges": np.array(ring), "patterns": pats})
             for key, d in (("correct", correct), ("relock", relock), ("dev", dev)):
                 for name, v in d.items():
                     pooled[key].setdefault(name, []).extend(list(v))
@@ -109,7 +116,7 @@ def run(cfg: dict, seed: int):
             "ahead_ratio_to_known": {name: float(np.mean(v) / known_dev) for name, v in pooled["dev"].items()},
         }
     out["zero_modes_all_on"] = sheaf.zero_modes(Pv, ring)
-    return out, {}
+    return out, arrays
 
 
 if __name__ == "__main__":

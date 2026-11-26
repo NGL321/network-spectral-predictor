@@ -23,6 +23,7 @@ test_trajectories = 10
 steps = 200                    # 10 s rollouts
 horizons = [20, 200]
 substeps = 50                  # RATTLE substeps per sample
+example_amplitude = 0.3         # the run kept for the player
 floor_noise = 0.001            # the chaos floor: the world restarted this far off (fraction of the swing)
 precession = [[0.1, 0.05], [0.2, 0.1], [0.3, 0.15], [0.3, 0.075]]   # lone pendulum: tilt a and sideways rate b x omega0
 precession_steps = 4000        # 200 s
