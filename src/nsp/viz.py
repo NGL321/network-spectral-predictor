@@ -416,6 +416,168 @@ def player(theta_act, theta_nom, edges, gates=None, *, dt: float, tol: float, ti
     return HTML(html)
 
 
+_TOP_HTML = """
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:940px;
+ border:1px solid #d0d7de;border-radius:10px;padding:12px 14px 10px;background:#ffffff;color:#1f2328;margin:8px 0 16px;">
+ <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+  <div style="font-weight:600;font-size:15px;">__TITLE__</div>
+  <div id="__UID__-badge" style="font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;">IN TOLERANCE</div>
+ </div>
+ <div style="font-size:12.5px;color:#57606a;margin:3px 0 6px;">__SUBTITLE__</div>
+ <canvas id="__UID__-world" style="width:100%;height:__HEIGHT__px;display:block;"></canvas>
+ <canvas id="__UID__-trace" style="width:100%;height:104px;display:block;margin-top:2px;"></canvas>
+ <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:13px;">
+  <button id="__UID__-play" style="font-size:13px;padding:4px 14px;border:1px solid #d0d7de;border-radius:6px;
+   background:#f6f8fa;color:#1f2328;cursor:pointer;min-width:84px;">&#9654; Play</button>
+  <input id="__UID__-slider" type="range" min="0" max="__TMAX__" value="0" step="1" style="flex:1;min-width:200px;">
+  <span id="__UID__-time" style="font-variant-numeric:tabular-nums;min-width:250px;color:#1f2328;"></span>
+ </div>
+ <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#57606a;">
+  <label>deviation &times; <select id="__UID__-amp" style="font-size:12.5px;">__AMPS__</select></label>
+  <label>speed <select id="__UID__-speed" style="font-size:12.5px;"><option value="0.25">&frac14;&times;</option>
+   <option value="0.5">&frac12;&times;</option><option value="1" selected>1&times; (real time)</option>
+   <option value="2">2&times;</option></select></label>
+  <span>seen from above: <b style="color:#1f2328;">&#9679;</b> actual bob &nbsp; <b style="color:#0072B2;">&#9675;</b> nominal bob
+   &nbsp; &#9675; pivot &nbsp; whisker = deviation: <b style="color:#009E73;">in</b> / <b style="color:#E69F00;">near</b> /
+   <b style="color:#D55E00;">out</b> of &plusmn;__TOL__ rod lengths</span>
+ </div>
+</div>
+<script>
+(function(){
+const D = __DATA__;
+const U = "__UID__";
+const el = s => document.getElementById(U + s);
+const world = el("-world"), trace = el("-trace"), slider = el("-slider"), play = el("-play"),
+      tlab = el("-time"), badge = el("-badge"), ampSel = el("-amp"), speedSel = el("-speed");
+const C = {act:"#1f2328", nom:"#0072B2", in:"#009E73", near:"#E69F00", out:"#D55E00", spring:"#6e7781",
+           off:"#c9d1d9", band:"rgba(0,158,115,0.13)", grid:"#e6e8eb", muted:"#57606a", trail:"rgba(31,35,40,0.16)"};
+const T = D.act.length, n = D.P.length;
+let frame = 0, playing = false, last = null, acc = 0, amp = D.amp;
+const maxdev = D.dev.map(r => r.reduce((m, v) => Math.max(m, Math.hypot(v[0], v[1])), 0));
+const devmax = Math.max(1e-15, ...maxdev);
+let reach = 0; D.act.forEach(r => r.forEach(q => { reach = Math.max(reach, Math.hypot(q[0], q[1])); }));
+const xs = D.P.map(p => p[0]), ys = D.P.map(p => p[1]), pad = reach + 0.15;
+const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+const status = a => a <= D.tol ? "in" : (a <= 2 * D.tol ? "near" : "out");
+const fmt = v => (v === 0 ? "0" : (Math.abs(v) < 0.01 ? v.toExponential(1) : v.toPrecision(3)));
+const gatesAt = (G, t) => G ? (Array.isArray(G[0]) ? G[t] : G) : null;
+function setup(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 880, h = c.clientHeight || 100;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, w, h];
+}
+function zigzag(ctx, a, b, teeth, w) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + 0.18 * dx, a[1] + 0.18 * dy);
+  const m = 2 * teeth;
+  for (let j = 1; j < m; j++) { const s = 0.18 + 0.64 * j / m, sg = (j % 2 ? 1 : -1);
+    ctx.lineTo(a[0] + s * dx + sg * w * nx, a[1] + s * dy + sg * w * ny); }
+  ctx.lineTo(a[0] + 0.82 * dx, a[1] + 0.82 * dy); ctx.lineTo(b[0], b[1]); ctx.stroke();
+}
+function drawWorld() {
+  const [ctx, W, H] = setup(world); ctx.clearRect(0, 0, W, H);
+  const sc = Math.min((W - 20) / (x1 - x0), (H - 20) / (y1 - y0));
+  const ox = (W - sc * (x1 - x0)) / 2, oy = (H - sc * (y1 - y0)) / 2;
+  const S = (x, y) => [ox + sc * (x - x0), H - (oy + sc * (y - y0))];
+  const bob = (i, q) => S(D.P[i][0] + q[0], D.P[i][1] + q[1]);
+  const a = D.act[frame], dv = D.dev[frame], g = gatesAt(D.gates, frame);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = C.trail; ctx.lineWidth = 1.2;
+  for (let i = 0; i < n; i++) { ctx.beginPath();
+    for (let k = Math.max(0, frame - D.trail); k <= frame; k++) { const b = bob(i, D.act[k][i]);
+      k === Math.max(0, frame - D.trail) ? ctx.moveTo(b[0], b[1]) : ctx.lineTo(b[0], b[1]); }
+    ctx.stroke(); }
+  D.edges.forEach((e, k) => { const on = !g || g[k] > 0.5;
+    ctx.save(); ctx.strokeStyle = on ? C.spring : C.off; ctx.lineWidth = on ? 1.7 : 1.2; ctx.setLineDash(on ? [] : [5, 4]);
+    zigzag(ctx, bob(e[0], a[e[0]]), bob(e[1], a[e[1]]), 6, 4.5); ctx.restore(); });
+  for (let i = 0; i < n; i++) { const p = S(D.P[i][0], D.P[i][1]), b = bob(i, a[i]);
+    ctx.strokeStyle = C.act; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+  for (let i = 0; i < n; i++) { const b = bob(i, a[i]);
+    ctx.fillStyle = C.act; ctx.beginPath(); ctx.arc(b[0], b[1], 8, 0, 2 * Math.PI); ctx.fill(); }
+  for (let i = 0; i < n; i++) { const ba = bob(i, a[i]), bn = bob(i, [a[i][0] + amp * dv[i][0], a[i][1] + amp * dv[i][1]]);
+    if (Math.hypot(bn[0] - ba[0], bn[1] - ba[1]) > 1.5) { ctx.strokeStyle = C[status(Math.hypot(dv[i][0], dv[i][1]))];
+      ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ba[0], ba[1]); ctx.lineTo(bn[0], bn[1]); ctx.stroke(); }
+    ctx.strokeStyle = C.nom; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(bn[0], bn[1], 8, 0, 2 * Math.PI); ctx.stroke(); }
+}
+function drawTrace() {
+  const [ctx, W, H] = setup(trace); ctx.clearRect(0, 0, W, H);
+  const l = 66, r = 12, t = 8, b = 24, w = W - l - r, h = H - t - b;
+  const ymax = Math.max(devmax * 1.08, D.tol * 1.6), X = k => l + w * k / Math.max(1, T - 1), Y = v => t + h * (1 - v / ymax);
+  ctx.fillStyle = C.band; ctx.fillRect(l, Y(Math.min(D.tol, ymax)), w, Y(0) - Y(Math.min(D.tol, ymax)));
+  ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l, t + h); ctx.lineTo(l + w, t + h); ctx.stroke();
+  ctx.fillStyle = C.muted; ctx.font = "11px -apple-system,Segoe UI,Roboto,sans-serif"; ctx.textAlign = "right";
+  ctx.fillText(fmt(ymax), l - 6, t + 8); ctx.fillText("0", l - 6, t + h + 3);
+  if (D.tol < ymax && Y(0) - Y(D.tol) > 16) { ctx.fillStyle = C.in; ctx.fillText("tolerance", l - 6, Y(D.tol) + 4); }
+  ctx.fillStyle = C.muted; ctx.textAlign = "left"; ctx.fillText("max |deviation| (rod lengths)", l + 4, t + 9);
+  ctx.textAlign = "center"; const tend = (T - 1) * D.dt, step = tend > 40 ? 10 : (tend > 12 ? 2 : 1);
+  for (let s = 0; s <= tend + 1e-9; s += step) { ctx.fillText(s + " s", X(s / D.dt), t + h + 16); }
+  (D.switches || []).forEach(k => { ctx.strokeStyle = C.out; ctx.setLineDash([3, 3]); ctx.beginPath();
+    ctx.moveTo(X(k), t); ctx.lineTo(X(k), t + h); ctx.stroke(); ctx.setLineDash([]); });
+  ctx.strokeStyle = C.act; ctx.lineWidth = 1.4; ctx.beginPath();
+  maxdev.forEach((v, k) => { const x = X(k), y = Y(Math.min(v, ymax)); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  ctx.strokeStyle = C.nom; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(X(frame), t); ctx.lineTo(X(frame), t + h); ctx.stroke();
+}
+function update() {
+  drawWorld(); drawTrace(); slider.value = frame;
+  const md = maxdev[frame], s = status(md);
+  tlab.textContent = "t = " + (frame * D.dt + D.t0).toFixed(2) + " s   max |deviation| " + fmt(md) + " rod lengths";
+  const look = {in: ["IN TOLERANCE", "#e6f4ea", "#05603a"], near: ["NEAR LIMIT", "#fff4e0", "#8a5300"],
+                out: ["OUT OF TOLERANCE", "#fde8e1", "#9a3412"]}[s];
+  badge.textContent = look[0]; badge.style.background = look[1]; badge.style.color = look[2];
+}
+function tick(ts) {
+  if (!playing) return; if (last === null) last = ts;
+  acc += (ts - last) / 1000 * parseFloat(speedSel.value) / D.dt; last = ts;
+  const adv = Math.floor(acc); if (adv > 0) { acc -= adv; frame = (frame + adv) % T; update(); }
+  requestAnimationFrame(tick);
+}
+play.onclick = () => { playing = !playing; play.innerHTML = playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+  last = null; acc = 0; if (playing) requestAnimationFrame(tick); };
+slider.oninput = () => { frame = parseInt(slider.value); update(); };
+ampSel.onchange = () => { amp = parseFloat(ampSel.value); update(); };
+window.addEventListener("resize", update);
+update();
+})();
+</script>
+"""
+
+
+def tilts(X: np.ndarray) -> np.ndarray:
+    """Spherical chart states (T, 4n) to tilts (T, n, 2)."""
+    X = np.asarray(X, float)
+    return X.reshape(len(X), -1, 2, 2)[:, :, 0]
+
+
+def player_top(P, X_act, X_nom, edges, gates=None, *, dt: float, tol: float, title: str = "", subtitle: str = "",
+               amplify: float | None = None, switch_steps=(), height: int = 420, trail: int = 30, t0: float = 0.0,
+               max_frames: int = 1200) -> HTML:
+    """Nominal-vs-actual player for spherical pendulums, seen from above (stage 1.5).
+
+    P: (n, 2) pivots in rod lengths. X_act, X_nom: (T, 4n) chart states (tilts and rates). Bobs sit at P + q. gates:
+    (m,) or (T, m) actual gates. tol: tolerance in rod lengths. A faint trail shows the last `trail` frames of each bob.
+    """
+    act, nom = tilts(X_act), tilts(X_nom)
+    stride = max(1, int(np.ceil(len(act) / max_frames)))
+    act, nom = act[::stride], nom[::stride]
+    dev = nom - act
+    amp = auto_amplify(np.linalg.norm(dev, axis=-1).max()) if amplify is None else amplify
+    amps = sorted({1, 10, 100, 1000, 10000, 100000, amp})
+    G = None if gates is None else np.asarray(gates, float)
+    G = None if G is None else (G[::stride].tolist() if G.ndim == 2 else G.tolist())
+    rnd = lambda a, sig: np.vectorize(lambda v: float(f"{v:.{sig}g}"))(np.asarray(a, float)).tolist()
+    data = {"dt": dt * stride, "t0": t0, "P": rnd(P, 6), "act": rnd(act, 6), "dev": rnd(dev, 4),
+            "edges": [list(map(int, e)) for e in edges], "gates": G, "tol": tol, "amp": amp,
+            "trail": max(1, trail // stride), "switches": [s / stride for s in switch_steps]}
+    uid = "nsp" + uuid.uuid4().hex[:10]
+    html = (_TOP_HTML.replace("__UID__", uid).replace("__TITLE__", title).replace("__SUBTITLE__", subtitle)
+            .replace("__HEIGHT__", str(height)).replace("__TMAX__", str(len(act) - 1)).replace("__TOL__", fmt(tol))
+            .replace("__AMPS__", "".join(f'<option value="{a:g}"{" selected" if a == amp else ""}>{a:g}</option>'
+                                         for a in amps))
+            .replace("__DATA__", json.dumps(data, separators=(",", ":"))))
+    return HTML(html)
+
+
 # ----------------------------------------------------------------------------------------------- report tables
 
 def inspection_report(rows: list[dict], title: str = "Inspection report") -> Markdown:

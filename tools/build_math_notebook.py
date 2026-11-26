@@ -37,7 +37,7 @@ SRC = ROOT / "src" / "nsp"
 OUT = ROOT / "notebooks"
 sys.path.insert(0, str(ROOT / "src"))
 
-from nsp import detect, fit, graphs, model, sense, viz, world as W  # noqa: E402
+from nsp import detect, fit, graphs, model, sense, sheaf, viz, world as W  # noqa: E402
 from nsp.results import git_version  # noqa: E402
 
 WORLD = W.World()
@@ -115,6 +115,15 @@ TEST_NOTES = {
     "test_delay_line_is_exact_on_clean_data": "two readings determine the state when the model is the world (Part 12)",
     "test_clamped_filter_and_kalman_converge_on_clean_data": "the clamped sense and the Kalman filter converge (Part 12)",
     "test_growing_precision_settles_on_the_steady_gain_and_converges_fast": "growing precision ends at the steady gain, and converges faster from a cold start (Part 12)",
+    "test_isotropic_springs_are_the_planar_step_twice": "springs that pull alike in every direction: the 3-D step is the planar one ⊗ I₂ (Part 13)",
+    "test_sheaf_laplacian_is_the_rigidity_gram_and_the_spectrum_splits": "L_F = Rᵀ diag(g) R, and the sheaf model's step splits into K₂ − μ_k M (Part 13)",
+    "test_oriented_world_is_the_sheaf_model_to_one_hop_accuracy": "the exact oriented step differs from the sheaf model by the two-hop term only (Part 13)",
+    "test_fit_sheaf_recovers_step_ones_maps": "fitting on random 3- and 5-body layouts returns K₀ ⊗ I₂ and M₀ (Part 13)",
+    "test_zero_modes_count_the_frameworks_motions": "zero modes = 2n − rank R: a triangle 3, a ring of 5 has 2 mechanisms, two chords brace it (Part 13)",
+    "test_rattle_reduces_to_the_oriented_world_for_small_swings": "RATTLE tends to the oriented world, the gap shrinking in proportion to the swing (Part 13)",
+    "test_rattle_conserves_energy_at_large_swings": "RATTLE keeps energy to 10⁻⁵ of the motion's energy at large swings (Part 13)",
+    "test_lone_spherical_pendulum_matches_the_chart_equation": "one spherical pendulum: RATTLE against the chart's equation of motion (Part 13)",
+    "test_detection_along_known_axes_is_exact_on_clean_data": "non-negative least squares along known axes finds the wiring on clean data (Part 13)",
 }
 
 
@@ -333,7 +342,24 @@ def numbers() -> dict:
         swing2=f"{W.swing_frequency(w, 2.0) / w.omega0:.3f}",
         swing2_pct=viz.pct(1 - W.swing_frequency(w, 2.0) / w.omega0, 2),
         **_sense_numbers(w, s),
+        **_sheaf_numbers(w, s),
     )
+
+
+def _sheaf_numbers(w, s) -> dict:
+    """Part 13's worked example: a triangle and a square of pivots, one rod length apart."""
+    tri = np.array([[0.0, 0.0], [1.0, 0.0], [0.5, np.sqrt(3) / 2]])
+    sq = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+    tri_e, sq_e = [(0, 1), (1, 2), (2, 0)], [(0, 1), (1, 2), (2, 3), (3, 0)]
+    mech = sheaf.mechanisms(sq, sq_e)[:, 0]
+    mech = mech / np.abs(mech).max()
+    mu = np.clip(np.linalg.eigvalsh(sheaf.sheaf_laplacian(sq, sq_e)), 0, None)
+    n = np.array([0.6, 0.8])
+    return dict(Rtri=bmat(sheaf.rigidity_matrix(tri, tri_e), 3), zm_tri=str(sheaf.zero_modes(tri, tri_e)),
+                zm_sq=str(sheaf.zero_modes(sq, sq_e)), mech_sq=bmat(mech.reshape(-1, 2), 2),
+                mu_sq=", ".join(f"{x:.0f}" for x in mu),
+                om_sq=", ".join(sorted({f"{np.sqrt(w.omega0**2 + w.kappa * x):.3f}" for x in mu}, key=float)),
+                nnT=bmat(np.outer(n, n), 2))
 
 
 def _sense_numbers(w, s) -> dict:
@@ -703,6 +729,42 @@ and every graph mode converges at the rate the angle gain sets.
 **Worked example** ($s$ = 1% of a 0.1 rad swing, $q=10^{-8}$): the steady gain is $k=<<kq>>^{\top}$, so $\rho=<<rho>>$ at $\lambda=0$ and $<<rho4>>$ at $\lambda=4$, against $\sqrt{1-k_\theta}=<<sqrt1k>>$: the error halves every <<halving>> steps. The delay line's rate noise is $\sqrt2\,s/\Delta t=<<dline>>$ rad/s, <<dline_pct>> of the rate scale $a\,\omega_0$.
 
 """, **N) + code("sense", "observe", "lone_gain", "lone_gains", "relax", "clamped_filter", "delay_line", "mode_radius")))
+
+    # ---- Part 13
+    out.append(md(fill(r"""## 13 · Stage 1.5: springs on their own axes (a sheaf)
+
+*In one sentence:* a spring at its natural length feels only relative motion along its own axis, so each spring reads its two bodies through a projector of its own; summed over springs that is a sheaf Laplacian, and step 1's maps, placed by those projectors, transfer to layouts never seen.
+
+**The edge map.** With pivots $P_v$ in a plane and $n_e$ the unit axis of spring $e=(u,v)$, a sideways relative offset turns the spring without stretching it, to first order. The spring's restriction map is $n_e^\top$ (it keeps one number, the stretch), and its read is the projector:
+
+$$\underbrace{n_en_e^\top(q_v-q_u)}_{\text{spring read}},\qquad n_e=\begin{bmatrix}0.6\\0.8\end{bmatrix}\;\Rightarrow\;n_en_e^\top=<<nnT>>\quad(\text{eigenvalues }1\text{ and }0)$$
+
+**The sheaf Laplacian** stacks the restriction maps into the rigidity matrix $R$ (one row per spring: $-n_e^\top$ at $u$, $+n_e^\top$ at $v$) and is its Gram matrix:
+
+$$L_F=\sum_e g_e\,(b_e\otimes n_e)(b_e\otimes n_e)^\top=R^\top\operatorname{diag}(g)\,R,\qquad x(t+1)=\Big(I_n\otimes K-\sum_e g_e\,b_eb_e^\top\otimes M\otimes n_en_e^\top\Big)x(t)$$
+
+With $K=K_2\otimes I_2$ the spectrum identity carries over with $L_F$ in place of $L$: one $2\times2$ block $K_2-\mu_kM$ per eigenvalue $\mu_k$ of $L_F$, and the world's frequencies are $\omega_k=\sqrt{\omega_0^2+\kappa\mu_k}$.
+
+**Worked example: a triangle and a square**, pivots one rod length apart. The triangle's rigidity matrix is
+
+$$R_\triangle=<<Rtri>>$$
+
+of rank 3, so it has $2\cdot3-3=<<zm_tri>>$ zero modes: the two translations and the rotation, motions no spring feels. The square has $<<zm_sq>>$: those three plus one **floppy mechanism**, the shear into a rhombus, which moves the four bobs by (rows = bodies, columns = $x,y$)
+
+$$<<mech_sq>>$$
+
+Its $L_F$ has eigenvalues $\mu_k=<<mu_sq>>$, so its pendulums swing at $\omega_k=<<om_sq>>$ rad/s: four modes, the zero modes among them, at the bare $\omega_0$, as if no spring were there. A gate on a spring that a run never loads leaves a zero column in detection's design, so it cannot be seen (A3).
+
+**Large swings.** A sideways offset $\delta$ stretches a spring by about $\delta^2/2s_e$: the springs are nonlinear at first order in swing ÷ spacing, the bodies only at third order. So at large swings the springs are read from the current geometry, keeping the part of their pull the rod does not take,
+
+$$Q_v=f_{v,xy}-(r_v\cdot f_v)\,q_v,\qquad r_v=\Big(q_v,\,-\sqrt{1-\lVert q_v\rVert^2}\Big)$$
+
+and the world itself is RATTLE: velocity Verlet with each rod's length restored exactly, for positions and then velocities (Andersen 1983).
+
+**Map gates (A6).** Replace $g_{ab}\,n_{ab}n_{ab}^\top$ by a symmetric $S_{ab}$ (3 numbers), learned by least squares for every pair. A real spring comes out rank one along its axis; an empty pair comes out zero.
+
+""", **N) + code("sheaf", "projectors", "rigidity_matrix", "sheaf_laplacian", "zero_modes", "SheafModel.assemble") +
+        "\n\n" + code("sphere", "spring_reads")))
 
     # ---- tests
     out.append(md(r"""## Where the truth lives: the tests

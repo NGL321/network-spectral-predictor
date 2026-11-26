@@ -62,7 +62,7 @@ def log(runs: list[dict]):
 def spread(values) -> str:
     """'mean (min to max)' across seeds."""
     v = np.asarray(values, float)
-    if len(v) == 1:
+    if len(v) == 1 or np.all(v == v[0]):
         return viz.fmt(v[0])
     return f"{viz.fmt(v.mean())} ({viz.fmt(v.min())} to {viz.fmt(v.max())})"
 
