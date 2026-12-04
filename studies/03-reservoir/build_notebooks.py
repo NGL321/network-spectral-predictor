@@ -503,15 +503,24 @@ F.say("In R1's linear world nothing beats the linear readout. Over the full line
       f"{', '.join(viz.fmt(r('linear', h, m), 3) + '×' for m in NL)} {h} step{'s' if h > 1 else ''} ahead" for h in H)
       + ". The exact Kalman filter, the best possible, sits at " + " and ".join(f"{viz.fmt(orc[h], 3)}×" for h in H)
       + ", so the linear readout was already close and there was nothing for the hinges to find.")
-F.say("With growing swings the hinges help more. Sixteen steps ahead the trained ReLU network leaves " + ", ".join(
+F.say("With large swings the hinges help. Sixteen steps ahead the trained ReLU network leaves " + ", ".join(
       f"{viz.fmt(r(wd, H[-1], 'relu_trained'), 2)}×" for wd in swings) + " the linear readout's error variance at swings "
       "of " + ", ".join(wd.split("_")[1] for wd in swings) + ", and the fixed ReLU hinges " + ", ".join(
       f"{viz.fmt(r(wd, H[-1], 'relu_fixed'), 2)}×" for wd in swings) + ". One step ahead: " + ", ".join(
       f"{viz.fmt(r(wd, H[0], 'relu_trained'), 2)}×" for wd in swings) + " (trained) and " + ", ".join(
       f"{viz.fmt(r(wd, H[0], 'relu_fixed'), 2)}×" for wd in swings) + " (fixed).")
 share = (1 - r(big, H[-1], "relu_fixed")) / (1 - r(big, H[-1], "relu_trained"))
-F.say(f"At the largest swing, sixteen steps ahead, the fixed hinges capture {viz.pct(share)} of the trained network's "
-      "gain (predicted: most of it). Learning where the hinges go matters, not only having them.")
+shares = {wd: (1 - r(wd, H[-1], "relu_fixed")) / (1 - r(wd, H[-1], "relu_trained")) for wd in swings}
+F.say("Sixteen steps ahead the fixed hinges capture " + ", ".join(f"{viz.pct(shares[wd])}" for wd in swings) +
+      " of the trained network's gain at the three swings (predicted: most of it). The harder the world bends, the more "
+      "it matters to learn where the hinges go, not only to have them.")
+worst = {m: max(F.n1_ratio(rows, wd, h, m).max() for wd in worlds for h in H) for m in NL}
+F.say(f"Medians hide how fragile the fixed hinges are. In their worst layout they reach {viz.fmt(worst['relu_fixed'], 3)}× "
+      f"(ReLU) and {viz.fmt(worst['leaky_fixed'], 3)}× (leaky) the linear readout's error variance, while the trained "
+      f"networks never pass {viz.fmt(max(worst['relu_trained'], worst['leaky_trained']), 3)}×. Least squares on a thousand "
+      "hinges that nearly repeat one another builds large weights that cancel on the training rows and not off them; "
+      "leaky hinges suffer most, since below the kink each still passes a hundredth of its input and so nearly repeats "
+      "the linear inputs. The trained network, stopped early on held-out runs, never does this.")
 lsh = {wd: r(wd, H[-1], "lin_shared") for wd in worlds}
 F.say("The two linear readouts: R1w's shared scalars (42 numbers) against the full linear map (170), sixteen steps "
       "ahead: " + ", ".join(f"{viz.fmt(lsh[wd], 3)}× ({wd.replace('_', ' ')})" for wd in worlds) + ". Tying both "
@@ -550,6 +559,7 @@ rep.append({"characteristic": "Gain grows with the swing (trained ReLU, 16 steps
 rep.append({"characteristic": "Largest swing, trained ReLU ÷ linear, 16 steps ahead", "nominal": "< 1",
             "actual": float(r(big, H[-1], "relu_trained")), "tolerance": "—",
             "status": "in" if r(big, H[-1], "relu_trained") < 1 else "out"})
+share = shares[big]
 rep.append({"characteristic": "Share of the trained gain the fixed hinges capture (largest swing, 16 ahead)",
             "nominal": "most (> 50%)", "actual": float(share), "tolerance": "—", "status": "in" if share > 0.5 else "out"})
 rep.append({"characteristic": "Dead hinges, trained ReLU (mean %)", "nominal": "some", "actual": float(dead("relu_trained").mean()),

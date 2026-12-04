@@ -444,27 +444,36 @@ def n1_ratio(rows, world, h, model):
     return np.array([r["clean"][model] / r["clean"]["lin_full"] for r in rows if r["world"] == world and r["h"] == h])
 
 
-def n1_gain(runs):
-    """Each readout's error variance over the full linear readout's, by world, one and sixteen steps ahead."""
+def n1_gain(runs, top=3.0, bottom=0.4):
+    """Each readout's error variance over the full linear readout's, by world, one and sixteen steps ahead.
+    Ranges beyond the axis are clipped and marked with a triangle at its edge."""
     m0, rows = runs[0]["metrics"], n1_rows(runs)
     worlds, H = m0["worlds"], m0["horizons"]
     models = ("lin_shared", "relu_fixed", "leaky_fixed", "relu_trained", "leaky_trained")
-    fig, axes = plt.subplots(1, len(H), figsize=(12, 4.6), sharey=True)
+    fig, axes = plt.subplots(1, len(H), figsize=(12, 5.0), sharey=True, layout="none")
     x = np.arange(len(worlds))
     for ax, h in zip(axes, H):
         for k, m in enumerate(models):
             off = (k - (len(models) - 1) / 2) * 0.13
             v = [n1_ratio(rows, wd, h, m) for wd in worlds]
-            ax.vlines(x + off, [a.min() for a in v], [a.max() for a in v], color=NCOL[m], lw=1.2, alpha=0.7)
+            lo, hi = np.array([a.min() for a in v]), np.array([a.max() for a in v])
+            ax.vlines(x + off, np.clip(lo, bottom, top), np.clip(hi, bottom, top), color=NCOL[m], lw=1.2, alpha=0.7)
+            over = hi > top
+            ax.plot((x + off)[over], np.full(over.sum(), top), "^", color=NCOL[m], ms=6, clip_on=False)
             ax.plot(x + off, [np.median(a) for a in v], "o", color=NCOL[m], ms=6, label=NMOD[m])
-        orc = [np.median([r["oracle"] / r["clean"]["lin_full"] for r in rows if r["world"] == "linear" and r["h"] == h])]
-        ax.plot([-0.33, 0.33], [orc[0]] * 2, color=C["actual"], lw=2.2, label="exact Kalman filter (linear world)")
+        orc = np.median([r["oracle"] / r["clean"]["lin_full"] for r in rows if r["world"] == "linear" and r["h"] == h])
+        ax.plot([-0.33, 0.33], [orc] * 2, color=C["actual"], lw=2.2, label="exact Kalman filter (linear world)")
         ax.axhline(1.0, color=C["actual"], lw=1.0, ls="--")
         ax.set_yscale("log")
+        ax.set_ylim(bottom, top)
+        ax.set_yticks([0.5, 0.7, 1, 1.5, 2, 3], ["0.5", "0.7", "1", "1.5", "2", "3"])
+        ax.yaxis.set_minor_formatter(plt.NullFormatter())
         ax.set_xticks(x, [WNAME.get(wd, wd) for wd in worlds])
         ax.set_title(f"{h} step{'s' if h > 1 else ''} ahead")
-    axes[0].set_ylabel("error variance ÷ the full linear readout's\n(clean tilts; log; median and range)")
-    axes[-1].legend(fontsize=8, loc="lower left")
+    axes[0].set_ylabel("error variance ÷ the full linear readout's\n(clean tilts; median and range, log)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8.5, ncol=3, loc="lower center", frameon=False)
+    fig.subplots_adjust(left=0.09, right=0.98, top=0.92, bottom=0.22, wspace=0.06)
     return fig
 
 
@@ -502,6 +511,6 @@ def n1_example(run, dt, world="swing_0.5"):
     axes[0].set_ylabel("tilt (rod lengths)")
     axes[1].set_ylabel("prediction − actual")
     axes[1].set_xlabel("time (s)")
-    axes[0].legend(fontsize=8.5, ncol=1, loc="upper right")
-    axes[0].set_title("The largest swing, predicted 16 steps (0.8 s) ahead")
+    axes[0].legend(fontsize=8.5, ncol=3, loc="lower left", bbox_to_anchor=(0, 1.0), frameon=False)
+    fig.suptitle("The largest swing, predicted 16 steps (0.8 s) ahead", x=0.01, ha="left", fontweight="bold")
     return fig
