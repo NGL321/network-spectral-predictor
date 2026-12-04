@@ -567,7 +567,22 @@ rep.append({"characteristic": "Dead hinges, trained ReLU (mean %)", "nominal": "
 viz.inspection_report(rep, title="Hinges in a linear and a bending world, 3 seeds × 2 layouts per world (exploratory)")"""),
         md(r"""## What this says
 
-*(written from the results above)*
+**Hinges help only where the world bends.** In R1's linear world they find nothing to learn: the trained networks tie the linear readout and the fixed hinges lose to estimation noise, as the bound above says they must. With large swings the trained networks cut the error, most sixteen steps ahead, where the bending has time to add up. The gain is already there at the smallest swing, because springs at their natural length bend the world at first order in swing over spacing (A4), and it levels off above it.
+
+**Learning where the hinges go matters.** At the largest swing the fixed hinges, with the learning kept linear, catch under half of what the trained network gains, and in a few layouts they fail badly. Keeping the learning linear has a price once the world bends hard, unless the fixed nonlinearity is better chosen or held in check (a ridge).
+
+**Dead hinges are real here, but cheap.** They appear where little is left to learn: one step ahead, and most of all in the linear world. Leaky ReLU keeps them alive without changing the error.
+
+**On coordinates.** The tilts we measure are already Euclidean positions, and at small swings positions and angles agree to first order, so switching coordinates changes nothing. The nonlinearity comes from the size of the swing.
+
+**In network terms.** With trained hinges this is a small graph neural network: the lens passes messages between neighbours, the tanks are a fixed recurrent memory, and one network shared by every body reads them.
+
+## Next
+
+- **A nonlinear yardstick**: an unscented Kalman filter on the true model, to see how much of the gap the hinges close.
+- **Hinges where the physics bends**: inside the tanks (rectified readings), or across each spring, fed by the difference between its two bobs (edge tanks).
+- **At equal size**: trained hinges against A4's rotation invariants, and fixed hinges with a ridge.
+- **Deeper**: PyTorch, to train back through the tanks themselves.
 
 ## Log
 
