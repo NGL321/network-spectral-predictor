@@ -1,0 +1,36 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]
+
+[r1w]
+# R1's world, data and references, unchanged (named random streams: every tank sees the same layouts and runs)
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 4
+amplitude = 0.1
+noise = 0.01
+q = 1e-7
+q_levels = [1e-8, 1e-7, 1e-6]
+burn = 256
+steps = 656
+train_runs = 20
+test_runs = 10
+dense_radii = [0.3, 0.6, 0.9, 0.98]          # unused here (R1w runs light: no dense reservoir)
+curve = [25, 50, 100, 200, 400, 1200, 4000, 8000]   # unused here
+traces = 7                                   # R1's tank: decays at 1, 2, 4, ..., 64 ticks
+# R1's size, 8 numbers per direction: two swaps of R1's slow half for ringing (from the first R1w)
+mixed_fast = [1.0, 2.0, 4.0]                 # decays kept (ticks)
+mixed_ring_timescales = [16.0, 64.0]         # the ringing modes' decay times (ticks)
+mixed_offset_periods = [32.0, 128.0]         # ticks: outside the band
+mixed_aligned_periods = [32.0, 64.0]         # ticks: the slow mode rings near the lone pendulum's 62.8
+# 14 numbers per direction: R1's tank plus 6 more
+half_octave_traces = 13                      # decays at 1, 1.4, 2, 2.8, ..., 64 ticks: denser, no ringing
+ring_decay = 32.0                            # three ringing modes added to R1's tank, each fading over 32 ticks
+ring_scales = { band = 1.0, slow = 2.0, fast = 0.5 }   # periods: the training data's band, times this

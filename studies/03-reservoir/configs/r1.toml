@@ -1,0 +1,27 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]
+
+[r1]
+n = 6                          # bodies per layout
+chords = 2                     # chords added to the ring
+box = 2.0                      # pivots drawn in a box of this side (rod lengths)
+min_sep = 0.45                 # closest two pivots may be (rod lengths)
+layouts = 4                    # random layouts per seed
+amplitude = 0.1                # tilt scale (rod lengths)
+noise = 0.01                   # sense noise on the tilts, fraction of the swing
+q = 1e-7                       # rate noise per step, (rod lengths / s)^2: the oracle filter's memory halves in ~10 steps
+q_levels = [1e-8, 1e-7, 1e-6]  # rate noise levels compared (memory needed from ~30 down to ~5 steps)
+tank = "diffusive"             # bank of real decays
+traces = 7                     # timescales 1, 2, 4, ..., 64 ticks (octaves), plus the current reading
+burn = 256                     # steps discarded while the tanks fill (4 x the slowest timescale)
+steps = 656                    # steps per run (burn + 400 used)
+train_runs = 20
+test_runs = 10
+dense_radii = [0.3, 0.6, 0.9, 0.98]   # the dense reservoir's spectral radius, chosen per layout on held-out training runs
+curve = [25, 50, 100, 200, 400, 1200, 4000, 8000]   # training steps for the learning curves (from 400 on: whole runs)
