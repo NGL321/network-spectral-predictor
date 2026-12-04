@@ -74,7 +74,7 @@ class Layout:
         size = self.n * 2 * (self.tank.features - 1)  # the tanks' memory, all bodies
         light = p.get("light", False)
         self.dense = [] if light else [rs.dense_reservoir(size, 2 * self.n, rng, radius) for radius in p["dense_radii"]]
-        self.radii = p["dense_radii"]
+        self.radii = p.get("dense_radii", [])
         lam = np.linalg.eigvals(self.Phi)
         self.mode_periods = sorted(float(2 * np.pi / a) for a in np.angle(lam) if a > 1e-9)  # ticks
 

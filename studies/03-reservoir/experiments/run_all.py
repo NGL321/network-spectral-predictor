@@ -16,7 +16,7 @@ from pathlib import Path
 from nsp import config
 
 HERE = Path(__file__).resolve().parent
-EXPERIMENTS = {"r1": "r1_tanks", "r1w": "r1w_waves"}
+EXPERIMENTS = {"r1": "r1_tanks", "r1w": "r1w_waves", "r2": "r2_horizons", "n1": "n1_relu"}
 
 
 def _run(name: str, seed: int) -> str:

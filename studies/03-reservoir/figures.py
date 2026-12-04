@@ -31,8 +31,19 @@ DESCRIBE = {
     "half_octave_traces": "denser tank: decays at 1, 1.4, 2, 2.8, … ticks",
     "ring_decay": "ringing modes added to R1's tank: their decay time (ticks)",
     "ring_scales": "ringing periods: the training data's band times this (band, 2× and ½×)",
+    "horizons": "steps ahead predicted (20 steps = 1 s)", "reaches": "powers of the lens the readout may use (hops)",
+    "lens_scale": "the lens is divided by this, the same in every layout (conditioning only)",
+    "val_runs": "training runs held out to stop the trained networks early", "reach": "hops through the lens the readouts see",
+    "linear_box": "linear world: pivot box (rod lengths)", "linear_min_sep": "linear world: closest two pivots",
+    "linear_amplitude": "linear world: tilt scale", "linear_q": "linear world: rate jolts per step",
+    "swing_box": "large swings: pivot box (rod lengths)", "swing_min_sep": "large swings: closest two pivots",
+    "swing_amplitudes": "large swings: tilt scales (rod lengths)", "substeps": "RATTLE substeps per sample",
+    "random_units": "fixed random hinges", "hidden_units": "trained network's hidden units",
+    "leaky_slope": "leaky ReLU's slope below zero", "epochs": "most passes over the training rows",
+    "batch": "rows per gradient step", "patience": "epochs without improvement before stopping",
+    "learning_rate": "Adam's step size",
 }
-S = study.Study(STUDY, {"r1": "r1_tanks", "r1w": "r1w_waves"}, DESCRIBE)
+S = study.Study(STUDY, {"r1": "r1_tanks", "r1w": "r1w_waves", "r2": "r2_horizons", "n1": "n1_relu"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 
@@ -309,4 +320,188 @@ def r1w_state(runs):
     ax.set_xlabel("state error variance ÷ the exact oracle's (all tanks, shared weights, two hops)")
     ax.set_title("Recovering the hidden state")
     ax.legend(loc="lower right")
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------- R2
+
+TCOL = {"octave": C["nominal"], "ringing": C["band"]}
+TNAME = {"octave": "R1's octave tank (8)", "ringing": "octave + 3 ringing in the band (14)"}
+
+
+def r2_rows(runs):
+    return [row for r in runs for row in r["metrics"]["rows"]]
+
+
+def r2_gap(row, mode, h, r):
+    """Extra error variance on the clean tilts h steps ahead over the exact Kalman filter's (fraction)."""
+    return row[mode][f"{h}/{r}"] / row["oracle"][str(h)] - 1
+
+
+def r2_best(row, mode, h, reaches):
+    return min(r2_gap(row, mode, h, r) for r in reaches)
+
+
+def r2_horizon(runs):
+    """How predictable the world is h steps ahead (the oracle), and the tanks' gap at their best reach."""
+    m0, rows = runs[0]["metrics"], r2_rows(runs)
+    H, reaches, levels = m0["horizons"], m0["reaches"], m0["q_levels"]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.9))
+    marks = {levels[0]: "o", levels[-1]: "s"}
+    for q in levels:
+        sel = [r for r in rows if r["q"] == q and r["tank"] == "octave"]
+        axes[0].plot(H, [np.mean([r["oracle"][str(h)] for r in sel]) for h in H], marker=marks[q], color=C["actual"],
+                     ls="-" if q == levels[-1] else "--", label=f"q = {float(q):.0e} ({'main' if q == levels[-1] else 'few jolts'})")
+        for tank in m0["tanks"]:
+            sel = [r for r in rows if r["q"] == q and r["tank"] == tank]
+            v = np.array([[r2_best(r, "home", h, reaches) for h in H] for r in sel]) * 100
+            axes[1].plot(H, np.median(v, 0), marker=marks[q], color=TCOL[tank], ls="-" if q == levels[-1] else "--",
+                         label=f"{TNAME[tank]}, q = {float(q):.0e}")
+            axes[1].fill_between(H, v.min(0), v.max(0), color=TCOL[tank], alpha=0.08, lw=0)
+    for ax in axes:
+        ax.set_xscale("log", base=2), ax.set_yscale("log")
+        ax.set_xticks(H, [str(h) for h in H])
+        ax.set_xlabel("steps ahead (20 steps = 1 s)")
+    axes[0].set_ylabel("oracle's error variance ÷ σ²")
+    axes[0].set_title("The best possible: the exact Kalman filter")
+    axes[1].set_ylabel("extra error variance over the oracle (%)")
+    axes[1].set_title("The tanks, at their best reach (median and range)")
+    axes[0].legend(fontsize=9)
+    axes[1].legend(fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.17), frameon=False)
+    return fig
+
+
+def r2_reach(runs):
+    """The light cone: the gap against the readout's reach, one line per horizon (home fits, median over layouts)."""
+    m0, rows = runs[0]["metrics"], r2_rows(runs)
+    H, reaches, levels = m0["horizons"], m0["reaches"], m0["q_levels"]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7.4), sharex=True)
+    hcol = {h: plt.cm.viridis(0.85 - 0.8 * i / (len(H) - 1)) for i, h in enumerate(H)}
+    for i, tank in enumerate(m0["tanks"]):
+        for j, q in enumerate(levels):
+            ax = axes[i, j]
+            sel = [r for r in rows if r["q"] == q and r["tank"] == tank]
+            for h in H:
+                v = np.array([[r2_gap(r, "home", h, rr) for rr in reaches] for r in sel]) * 100
+                ax.plot(reaches, np.median(v, 0), "o-", color=hcol[h], lw=1.8, label=f"{h} step{'s' if h > 1 else ''} ahead")
+            ax.set_yscale("log")
+            ax.set_title(f"{TNAME[tank]} · q = {float(q):.0e}", fontsize=10.5, loc="left")
+            ax.set_xticks(reaches)
+    for ax in axes[-1]:
+        ax.set_xlabel("reach: powers of the lens the readout uses (hops through the graph)")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("extra error variance (%, log)")
+    axes[0, 1].legend(fontsize=9)
+    fig.suptitle("The light cone: the further ahead, the further through the graph the readout has to look",
+                 x=0.01, ha="left", fontweight="bold")
+    return fig
+
+
+def r2_transfer(runs):
+    """A readout fitted on other layouts and applied unchanged, over one fitted on the layout itself (reach 5)."""
+    m0, rows = runs[0]["metrics"], r2_rows(runs)
+    H, levels, rmax = m0["horizons"], m0["q_levels"], max(m0["reaches"])
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharey=True)
+    rng = np.random.default_rng(0)
+    for ax, q in zip(axes, levels):
+        for k, tank in enumerate(m0["tanks"]):
+            sel = [r for r in rows if r["q"] == q and r["tank"] == tank]
+            for mode, filled in (("transfer_equal", True), ("transfer", False)):
+                v = np.array([[r[mode][f"{h}/{rmax}"] / r["home"][f"{h}/{rmax}"] for h in H] for r in sel])
+                x = np.log2(H) + (k - 0.5) * 0.18 + (0.06 if not filled else -0.06)
+                for c in range(len(H)):
+                    ax.scatter(np.full(len(v), x[c]) + rng.uniform(-0.02, 0.02, len(v)), v[:, c], s=12,
+                               color=TCOL[tank] if filled else "none", edgecolor=TCOL[tank], alpha=0.8, lw=1,
+                               label=(f"{TNAME[tank]}: " + ("same data as home" if filled else "3× the data"))
+                               if c == 0 else None)
+        ax.axhline(1.0, color=C["actual"], lw=1.2, ls="--")
+        ax.axhspan(1.0, 1.2, color=C["in"], alpha=0.08, lw=0)
+        ax.set_xticks(np.log2(H), [str(h) for h in H])
+        ax.set_xlabel("steps ahead")
+        ax.set_title(f"q = {float(q):.0e} ({'main' if q == levels[-1] else 'few jolts'})")
+    axes[0].set_ylabel("error variance on an unseen layout\n÷ a fit on that layout (reach 5)")
+    axes[1].legend(fontsize=8, loc="upper right")
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------- N1
+
+NMOD = {"lin_shared": "linear, shared scalars (42)", "lin_full": "linear, full (170)",
+        "relu_fixed": "fixed ReLU hinges (2,218)", "leaky_fixed": "fixed leaky hinges (2,218)",
+        "relu_trained": "trained ReLU network (11k)", "leaky_trained": "trained leaky network (11k)"}
+NCOL = {"lin_shared": C["muted"], "lin_full": C["actual"], "relu_fixed": C["test"], "leaky_fixed": C["train"],
+        "relu_trained": C["out"], "leaky_trained": C["near"]}
+WNAME = {"linear": "linear world\n(R1's)", "swing_0.1": "swing 0.1\n(≈6°)", "swing_0.3": "swing 0.3\n(≈17°)",
+         "swing_0.5": "swing 0.5\n(≈30°)"}
+
+
+def n1_rows(runs):
+    return [row for r in runs for row in r["metrics"]["rows"]]
+
+
+def n1_ratio(rows, world, h, model):
+    """Error variance on the clean tilts h steps ahead, over the full linear readout's, per layout."""
+    return np.array([r["clean"][model] / r["clean"]["lin_full"] for r in rows if r["world"] == world and r["h"] == h])
+
+
+def n1_gain(runs):
+    """Each readout's error variance over the full linear readout's, by world, one and sixteen steps ahead."""
+    m0, rows = runs[0]["metrics"], n1_rows(runs)
+    worlds, H = m0["worlds"], m0["horizons"]
+    models = ("lin_shared", "relu_fixed", "leaky_fixed", "relu_trained", "leaky_trained")
+    fig, axes = plt.subplots(1, len(H), figsize=(12, 4.6), sharey=True)
+    x = np.arange(len(worlds))
+    for ax, h in zip(axes, H):
+        for k, m in enumerate(models):
+            off = (k - (len(models) - 1) / 2) * 0.13
+            v = [n1_ratio(rows, wd, h, m) for wd in worlds]
+            ax.vlines(x + off, [a.min() for a in v], [a.max() for a in v], color=NCOL[m], lw=1.2, alpha=0.7)
+            ax.plot(x + off, [np.median(a) for a in v], "o", color=NCOL[m], ms=6, label=NMOD[m])
+        orc = [np.median([r["oracle"] / r["clean"]["lin_full"] for r in rows if r["world"] == "linear" and r["h"] == h])]
+        ax.plot([-0.33, 0.33], [orc[0]] * 2, color=C["actual"], lw=2.2, label="exact Kalman filter (linear world)")
+        ax.axhline(1.0, color=C["actual"], lw=1.0, ls="--")
+        ax.set_yscale("log")
+        ax.set_xticks(x, [WNAME.get(wd, wd) for wd in worlds])
+        ax.set_title(f"{h} step{'s' if h > 1 else ''} ahead")
+    axes[0].set_ylabel("error variance ÷ the full linear readout's\n(clean tilts; log; median and range)")
+    axes[-1].legend(fontsize=8, loc="lower left")
+    return fig
+
+
+def n1_dead(runs):
+    """Hidden units whose input is negative on every test row: dead for ReLU, only leaking for leaky ReLU."""
+    m0, rows = runs[0]["metrics"], n1_rows(runs)
+    worlds = m0["worlds"]
+    models = ("relu_fixed", "leaky_fixed", "relu_trained", "leaky_trained")
+    fig, ax = plt.subplots(figsize=(10, 3.6))
+    x = np.arange(len(worlds))
+    for k, m in enumerate(models):
+        v = [np.array([r["never_active"][m] for r in rows if r["world"] == wd]) * 100 for wd in worlds]
+        off = (k - 1.5) * 0.19
+        ax.bar(x + off, [a.mean() for a in v], width=0.17, color=NCOL[m], label=NMOD[m])
+        for i, a in enumerate(v):
+            ax.scatter(np.full(len(a), x[i] + off), a, s=9, color=C["actual"], zorder=3)
+    ax.set_xticks(x, [WNAME.get(wd, wd) for wd in worlds])
+    ax.set_ylabel("units never switched on (%)")
+    ax.set_title("Dead hinges (bars: mean over layouts and horizons; dots: each fit)")
+    ax.legend(fontsize=8, ncol=2)
+    return fig
+
+
+def n1_example(run, dt, world="swing_0.5"):
+    """One body at the largest swing, 16 steps ahead: the clean tilt, and the linear and trained-ReLU predictions."""
+    a = run["arrays"]
+    true = a[f"example_{world}_true"]
+    t = np.arange(len(true)) * dt
+    fig, axes = plt.subplots(2, 1, figsize=(10, 5.2), sharex=True, gridspec_kw={"height_ratios": [1.2, 1]})
+    axes[0].plot(t, true, color=C["actual"], lw=1.8, label="actual tilt, 16 steps later (body 0, along its springs)")
+    for m in ("lin_full", "relu_trained"):
+        axes[0].plot(t, a[f"example_{world}_{m}"], color=NCOL[m], lw=1.2, ls="--", label=f"{NMOD[m]}: prediction")
+        axes[1].plot(t, a[f"example_{world}_{m}"] - true, color=NCOL[m], lw=1.3, label=NMOD[m])
+    axes[1].axhline(0, color=C["muted"], lw=0.8)
+    axes[0].set_ylabel("tilt (rod lengths)")
+    axes[1].set_ylabel("prediction − actual")
+    axes[1].set_xlabel("time (s)")
+    axes[0].legend(fontsize=8.5, ncol=1, loc="upper right")
+    axes[0].set_title("The largest swing, predicted 16 steps (0.8 s) ahead")
     return fig

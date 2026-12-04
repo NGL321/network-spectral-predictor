@@ -318,7 +318,255 @@ The first R1w called ringing a tie. At equal size and on the main level that is 
     ]
 
 
-NOTEBOOKS = {"r1_tanks": r1, "r1w_waves": r1w}
+def r2():
+    return [
+        md(f"""# R2 · Horizons: how far ahead, how far across, and onto layouts never seen
+{TAG}
+
+R1 and R1w asked how well identical tanks predict one step ahead. R2 asks three more things of the same tanks: how the error grows with the horizon, how far through the graph the readout has to look to predict that far ahead, and whether one readout fitted on some layouts predicts others it has never seen."""),
+        headers("The R series, second rung: prediction many steps ahead from the same identical tanks, and transfer "
+                "across layouts.",
+                "R1w: identical tanks of octave decays plus three ringing modes in the data's band, read by one shared "
+                "readout on two hops (42 numbers), come within 0.6% of the exact Kalman filter's one-step error "
+                "variance at the main noise level and 4% in the quietest world.",
+                "A memory that needs no model of its own: one tank design for every body and every task, all learning "
+                "linear and local in the readout, predicting as well as the best filter that knows the true model.",
+                "The same tanks predict 1, 4, 16 and 64 steps ahead through readouts reaching 1, 2, 3 and 5 hops into "
+                "the graph, fitted on the layout itself or on the seed's other layouts, and are scored against the "
+                "exact Kalman filter's prediction the same number of steps ahead."),
+        setup_cell("r2", IMPORTS),
+        code('F.ledger("r2")'),
+        md(r"""## The question
+
+**The light cone.** For small swings and no jolts, the tilts obey a three-term recurrence, and running it forward $h$ steps gives a polynomial in the one-step map:
+
+$$q(t+1)=2X\,q(t)-q(t-1)\quad\Longrightarrow\quad q(t+h)=\underbrace{U_{h-1}(X)}_{\text{degree }h-1\text{ in }X}\,q(t+1)-U_{h-2}(X)\,q(t),\qquad X=\cos(\Delta t\,\Omega),\quad\Omega^2=\underbrace{\omega_0^2 I}_{\text{pendulums}}+\underbrace{\kappa L_{\mathcal F}}_{\text{springs}}$$
+
+with $q$ every body's two tilts, $U_k$ the Chebyshev polynomials of the second kind ($U_0=1$, $U_1=2X$, $U_{k+1}=2X\,U_k-U_{k-1}$), $\Delta t$ the sampling step, $\omega_0$ a lone pendulum's frequency, $\kappa$ the spring stiffness and $L_{\mathcal F}$ the sheaf Laplacian. Each power of $X$ brings in more powers of $L_{\mathcal F}$, and each power of $L_{\mathcal F}$ reaches one spring further. So the further ahead, the further through the graph a predictor must look.
+
+**The readout.** One readout per horizon $h$, shared by every body and both directions, on the tanks' features $f_k(t)$ in body frames:
+
+$$\hat{\tilde y}_v(t+h)=\sum_{j=0}^{r}\;\sum_{k}\;\underbrace{w^{(h)}_{jk}}_{\text{learned}}\;\big(\hat L^{\,j}f_k(t)\big)_v,\qquad\hat L=\tfrac14\,\tilde L_{\mathcal F}$$
+
+with $r$ the **reach** (the highest power of the lens, so the number of hops the readout sees), $\tilde L_{\mathcal F}$ the sheaf Laplacian in body frames and $\tfrac14$ one fixed scale for every layout (about its largest eigenvalue; it only helps the fit's conditioning). Two tanks: R1's octave decays (8 numbers per direction) and R1w's default, the octave decays plus three ringing modes in the training data's band (14). The readout learns $(r+1)\times$ that many numbers.
+
+**Transfer.** The weights $w^{(h)}_{jk}$ belong to lens powers and tank features, not to bodies or springs, so the same numbers apply to any layout: its own frames and its own lens carry its geometry. Each layout is predicted by a readout fitted on the seed's other three layouts and applied unchanged, with the ringing tank's band read off those other layouts too. To keep the comparison fair, that fit gets as many training runs in all as the home fit (20, split 7, 7 and 6); a second transfer fit gets all 60.
+
+**The yardstick.** The exact Kalman filter's state carried $h$ steps by the true map, $\hat q(t+h)=C\,\Phi^h\,\hat x(t\,|\,t)$, with $\Phi$ the one-step map and $C$ picking the tilts out of the state. Errors are measured on the clean tilts $h$ steps ahead, over the same stretch of every run for every horizon.
+
+**Prediction.** The best reach grows with the horizon. Transfer costs little, because nothing in the readout belongs to a particular layout. Ringing keeps its edge at long horizons.
+**Pass if** (registered before the run) with the same amount of training data, a readout applied unchanged to an unseen layout stays within 1.2× of the home fit's error variance at every horizon (default tank, reach 5, mean over layouts); and the best reach grows with the horizon, reaching at least 3 hops at 64 steps ahead.""", slide=True),
+        code('runs = F.ensure_results("r2")'),
+        md("## How predictable the world is, and how close the tanks get", slide=True),
+        code("F.r2_horizon(runs);"),
+        code("""import numpy as np
+m0 = runs[0]["metrics"]
+rows = F.r2_rows(runs)
+H, reaches, levels = m0["horizons"], m0["reaches"], m0["q_levels"]
+quiet, main = levels[0], levels[-1]
+sel = lambda q, tank: [r for r in rows if r["q"] == q and r["tank"] == tank]
+orc = lambda q, h: np.mean([r["oracle"][str(h)] for r in sel(q, "octave")])
+left = lambda q, h: np.mean([r["oracle"][str(h)] / r["signal"] for r in sel(q, "octave")])
+best = lambda q, tank, h: np.median([F.r2_best(r, "home", h, reaches) for r in sel(q, tank)])
+F.say(f"The exact Kalman filter's error variance on the clean tilts grows from {viz.fmt(orc(main, H[0]))}σ² one step "
+      f"ahead to {viz.fmt(orc(main, H[-1]))}σ² {H[-1]} steps ahead at the main level, and from {viz.fmt(orc(quiet, H[0]))}"
+      f" to {viz.fmt(orc(quiet, H[-1]))}σ² in the quietest world: the jolts pile up. Against the swing itself this world "
+      f"stays very predictable: {H[-1]} steps ahead the oracle leaves {viz.pct(left(main, H[-1]))} of the tilts' variance "
+      "unexplained at the main level.")
+F.say("At its best reach the ringing tank stays close to the oracle at every horizon (" + ", ".join(map(str, H)) +
+      " steps ahead, medians over layouts): " + ", ".join(viz.pct(best(main, "ringing", h)) for h in H) +
+      " more error variance at the main level, " + ", ".join(viz.pct(best(quiet, "ringing", h)) for h in H) +
+      " in the quietest world. R1's octave tank: " + ", ".join(viz.pct(best(main, "octave", h)) for h in H) + " and " +
+      ", ".join(viz.pct(best(quiet, "octave", h)) for h in H) + ". The gap does not grow with the horizon; the octave "
+      "tank's even shrinks, as the jolts that nothing can predict take a larger share of every predictor's error.")"""),
+        md("## The light cone", slide=True),
+        code("F.r2_reach(runs);"),
+        code("""counts = lambda q, tank, h: np.bincount([int(np.argmin([r["home"][f"{h}/{rr}"] for rr in reaches]))
+                                         for r in sel(q, tank)], minlength=len(reaches))
+mode_reach = lambda q, tank, h: reaches[int(np.argmax(counts(q, tank, h)))]
+F.say("The best reach grows with the horizon. Over the 12 layouts at the main level, the reach that predicts best is "
+      "most often " + ", ".join(f"{mode_reach(main, 'ringing', h)} at {h} step{'s' if h > 1 else ''}" for h in H) + " for the ringing tank, and "
+      + ", ".join(f"{mode_reach(main, 'octave', h)}" for h in H) + " for the octave tank. At "
+      f"{H[-1]} steps the whole graph (5 hops) is best in {int(counts(main, 'ringing', H[-1])[-1])} of 12 layouts at the "
+      f"main level and {int(counts(quiet, 'ringing', H[-1])[-1])} of 12 in the quietest world.")
+g = lambda q, tank, h, r: np.median([F.r2_gap(x, "home", h, r) for x in sel(q, tank)])
+F.say(f"How much the reach matters, ringing tank, quietest world: {H[-1]} steps ahead, " + ", ".join(
+      f"{viz.pct(g(quiet, 'ringing', H[-1], r))} with {r} hop{'s' if r > 1 else ''}" for r in reaches) + "; one step "
+      "ahead, " + ", ".join(viz.pct(g(quiet, "ringing", H[0], r)) for r in reaches) + ".")"""),
+        md("## Layouts never seen", slide=True),
+        code("F.r2_transfer(runs);"),
+        code("""rmax = max(reaches)
+ratio = lambda q, tank, h, mode="transfer_equal": np.array([x[mode][f"{h}/{rmax}"] / x["home"][f"{h}/{rmax}"]
+                                                          for x in sel(q, tank)])
+worst = max(ratio(q, "ringing", h).max() for q in levels for h in H)
+F.say(f"Fitted on the seed's other layouts with as many training runs as the home fit, then applied unchanged, the "
+      f"ringing tank's readout (reach {rmax}) has " + ", ".join(f"{viz.fmt(ratio(main, 'ringing', h).mean())}×" for h in H)
+      + " the home fit's error variance at the main level and " + ", ".join(f"{viz.fmt(ratio(quiet, 'ringing', h).mean())}×"
+      for h in H) + f" in the quietest world (means over 12 layouts; worst layout {viz.fmt(worst)}×). R1's octave tank: at "
+      f"most {viz.fmt(max(ratio(q, 'octave', h).mean() for q in levels for h in H))}× on average.")
+more = [ratio(q, t, h, "transfer").mean() for q in levels for t in m0["tanks"] for h in H]
+band = np.array([np.abs(np.array(x["band_transfer"]) - np.array(x["band_home"])).max()
+                 for x in rows if x["tank"] == "ringing"])
+F.say(f"Given all three other layouts' runs (three times the data), the transfer fit does as well as or better than the "
+      f"home fit: {viz.fmt(min(more))}× to {viz.fmt(max(more))}× its error variance. The band read off other layouts "
+      f"lands within {viz.fmt(band.mean())} ticks of the layout's own on average (at most {viz.fmt(band.max())}).")"""),
+        md("## Inspection report", slide=True),
+        code("""rep = []
+for q in levels:
+    for h in H:
+        v = ratio(q, "ringing", h).mean()
+        rep.append({"characteristic": f"Unseen layout ÷ home fit, same data, {h} step{'s' if h > 1 else ''} ahead, q = {float(q):.0e}",
+                    "nominal": 1.0, "actual": float(v), "deviation": float(v - 1), "tolerance": 0.2})
+rep.append({"characteristic": "The same, worst single layout (reported)", "nominal": 1.0, "actual": float(worst),
+            "deviation": float(worst - 1), "tolerance": "none registered", "status": "reported"})
+grows = all(mode_reach(q, "ringing", a) <= mode_reach(q, "ringing", b) for q in levels for a, b in zip(H, H[1:]))
+far = min(min(reaches[int(np.argmin([x["home"][f"{H[-1]}/{rr}"] for rr in reaches]))] for x in sel(q, "ringing"))
+          for q in levels)
+rep.append({"characteristic": "Best reach grows with the horizon (most common, both levels)", "nominal": "grows",
+            "actual": "grows" if grows else "does not", "tolerance": "—", "status": "in" if grows else "out"})
+rep.append({"characteristic": f"Best reach at {H[-1]} steps, smallest over all layouts (hops)", "nominal": "≥ 3",
+            "actual": float(far), "tolerance": "≥ 3", "status": "in" if far >= 3 else "out"})
+viz.inspection_report(rep, title="Horizons, reach and transfer: ringing tank, 3 seeds × 4 layouts")"""),
+        md(r"""## What this says
+
+One readout per horizon, with numbers attached to lens powers and tank features rather than to any body, predicts up to 64 steps (3.2 s) ahead within a few percent of the best possible filter, and carries to layouts it never saw at almost no cost. The light cone is real: one step ahead, two hops of the graph are enough; 64 steps ahead the readout needs the whole graph.
+
+**Limits of this test.** Six bodies, so five hops is already the whole graph: how the needed reach scales with graph size is still open. Each horizon has its own readout, fitted directly; rolling the one-step readout forward is a different test. The world is linear and the swings small.
+
+## Next
+
+- **N1**: ReLU readouts in a world of large swings.
+- **R2b**: gaps in the readings.
+- **Bigger graphs** (12 to 20 bodies), to measure the light cone's slope.
+- **R3**: rewiring, with transfer entropy choosing the graph."""),
+        md("## Log\n\n- **4 Dec, first run.** As registered."),
+        code("F.log(runs)"),
+    ]
+
+
+def n1():
+    return [
+        md(f"""# N1 · Hinges: ReLU readouts in a world that bends
+{TAG}
+
+Everything so far has been linear: linear tanks, linear readouts, and a world of small swings. N1 adds the standard nonlinearity of neural networks, the rectified linear unit, to the readout, and asks where it helps: in a linear world it cannot, and in a world of large swings, by how much?"""),
+        headers("The R series, first nonlinear rung: ReLU and leaky ReLU readouts on the same identical tanks, in a "
+                "linear world and in worlds of growing swings.",
+                "R2: the tanks' shared linear readout predicts up to 64 steps ahead within a few percent of the exact "
+                "Kalman filter and carries to unseen layouts almost free, reaching further through the graph the "
+                "further ahead it predicts. All of it in a linear world of small swings.",
+                "A memory that needs no model of its own: one tank design for every body and every task, all learning "
+                "linear and local in the readout, predicting as well as the best filter that knows the true model.",
+                "The same tanks and lens feed six readouts: two linear, two with fixed random hinges fitted by least "
+                "squares, two with trained hinges. They are scored in R1's linear world, where nothing nonlinear can "
+                "help, and in three worlds of large swings simulated exactly, one and sixteen steps ahead."),
+        setup_cell("n1", IMPORTS),
+        code('F.ledger("n1")'),
+        md(r"""## The question
+
+**Where the nonlinearity is.** For small swings every smooth coordinate is linear to first order ($\sin\theta\approx\theta$), so measuring the bobs' positions instead of their angles changes nothing; the tilts we measure already are positions. The nonlinearity that matters is in the dynamics at large swings: a pendulum's period lengthens with its amplitude, a spherical pendulum's swing plane precesses, and each spring's axis turns with its bobs. The swing's scale $A$ is the dial: tilts drawn at $A = 0.1$, $0.3$ and $0.5$ rod lengths (about 6°, 17° and 30°), simulated exactly (RATTLE, as in A4), with sense noise at 1% of the swing and no jolts.
+
+**A bound from first principles.** In a linear world with Gaussian noise the best predictor of any kind is the conditional mean, and that is linear in the readings:
+
+$$\underbrace{\mathbb E\big[q(t+h)\,\big|\,y(0),\dots,y(t)\big]}_{\text{the best predictor of any kind}}=\underbrace{C\,\Phi^h\,\hat x(t\,|\,t)}_{\text{the Kalman filter: linear in the readings}}$$
+
+with $\Phi$ the one-step map, $C$ picking the tilts out of the state and $\hat x(t\,|\,t)$ the filter's estimate. So in R1's world a nonlinear readout can at best tie a linear one; whatever it adds is estimation noise. That world is the control.
+
+**The readouts.** Body $v$'s input is its tank and its neighbours' through the lens at two hops, both directions together: $z_v=\big[f_v,\;(\hat Lf)_v,\;(\hat L^2f)_v\big]$, 84 numbers. Every readout is shared by every body and predicts the body's two tilts $h$ steps ahead in its spring frame:
+
+$$\underbrace{\hat y_v=Wz_v+c}_{\text{linear}},\qquad\underbrace{\hat y_v=Wz_v+\sum_{j=1}^{1024}a_j\,\phi\big(u_j\!\cdot\tilde z_v+b_j\big)+c}_{\substack{\text{fixed hinges: }u_j,\,b_j\text{ random,}\\ W,\,a,\,c\text{ by least squares}}},\qquad\underbrace{\hat y_v=Wz_v+c+V\phi\big(U\tilde z_v+\beta\big)+\gamma}_{\substack{\text{trained hinges: }U,\,\beta,\,V,\,\gamma\text{ by Adam}\\ \text{on what the linear map misses}}}$$
+
+with $\tilde z_v$ the input standardized on the training rows and $\phi$ the hinge: ReLU, $\phi(x)=\max(0,x)$, or leaky ReLU, $\phi(x)=\max(0.01x,\,x)$. A hinge whose input is negative on every row is dead: ReLU gives it no gradient, so it never learns again, while leaky ReLU keeps a trickle. The trained network has 128 hinges and stops when 15 passes in a row bring no improvement on four held-out training runs. Now the frames do real work: a hinge acts on each component separately, and in a body's spring frame the components mean the same thing in every body.
+
+| Readout | Numbers learned | Nonlinearity | How it is fitted |
+| --- | --- | --- | --- |
+| linear, shared scalars (R1w's) | 42 | none | least squares |
+| linear, full | 170 | none | least squares |
+| fixed ReLU or leaky hinges | 2,218 | 1,024 random hinges, fixed | least squares |
+| trained ReLU or leaky network | about 11,000 | 128 hinges, learned | Adam, on the linear map's residual |
+
+**Prediction** (sent before the run). No gain in the linear world. A gain that grows with the swing, more sixteen steps ahead than one. The fixed hinges capture most of what the trained network gains. Exploratory: no pass mark.""", slide=True),
+        code('runs = F.ensure_results("n1")'),
+        md("## Where the hinges help", slide=True),
+        code("F.n1_gain(runs);"),
+        code("""import numpy as np
+m0 = runs[0]["metrics"]
+rows = F.n1_rows(runs)
+worlds, H = m0["worlds"], m0["horizons"]
+swings, big = worlds[1:], worlds[-1]
+r = lambda wd, h, m: np.median(F.n1_ratio(rows, wd, h, m))
+NL = ("relu_fixed", "leaky_fixed", "relu_trained", "leaky_trained")
+orc = {h: np.median([x["oracle"] / x["clean"]["lin_full"] for x in rows if x["world"] == "linear" and x["h"] == h])
+       for h in H}
+F.say("In R1's linear world nothing beats the linear readout. Over the full linear readout's error variance (medians "
+      "over layouts), fixed ReLU, fixed leaky, trained ReLU and trained leaky reach " + "; ".join(
+      f"{', '.join(viz.fmt(r('linear', h, m), 3) + '×' for m in NL)} {h} step{'s' if h > 1 else ''} ahead" for h in H)
+      + ". The exact Kalman filter, the best possible, sits at " + " and ".join(f"{viz.fmt(orc[h], 3)}×" for h in H)
+      + ", so the linear readout was already close and there was nothing for the hinges to find.")
+F.say("With growing swings the hinges help more. Sixteen steps ahead the trained ReLU network leaves " + ", ".join(
+      f"{viz.fmt(r(wd, H[-1], 'relu_trained'), 2)}×" for wd in swings) + " the linear readout's error variance at swings "
+      "of " + ", ".join(wd.split("_")[1] for wd in swings) + ", and the fixed ReLU hinges " + ", ".join(
+      f"{viz.fmt(r(wd, H[-1], 'relu_fixed'), 2)}×" for wd in swings) + ". One step ahead: " + ", ".join(
+      f"{viz.fmt(r(wd, H[0], 'relu_trained'), 2)}×" for wd in swings) + " (trained) and " + ", ".join(
+      f"{viz.fmt(r(wd, H[0], 'relu_fixed'), 2)}×" for wd in swings) + " (fixed).")
+share = (1 - r(big, H[-1], "relu_fixed")) / (1 - r(big, H[-1], "relu_trained"))
+F.say(f"At the largest swing, sixteen steps ahead, the fixed hinges capture {viz.pct(share)} of the trained network's "
+      "gain (predicted: most of it). Learning where the hinges go matters, not only having them.")
+lsh = {wd: r(wd, H[-1], "lin_shared") for wd in worlds}
+F.say("The two linear readouts: R1w's shared scalars (42 numbers) against the full linear map (170), sixteen steps "
+      "ahead: " + ", ".join(f"{viz.fmt(lsh[wd], 3)}× ({wd.replace('_', ' ')})" for wd in worlds) + ". Tying both "
+      "directions to the same weights costs little or nothing even when the world bends.")"""),
+        md("## Dead hinges", slide=True),
+        code("F.n1_dead(runs);"),
+        code("""dead = lambda m, wds=worlds: 100 * np.array([x["never_active"][m] for x in rows if x["world"] in wds])
+gap = max(abs(r(wd, h, "relu_trained") / r(wd, h, "leaky_trained") - 1) for wd in worlds for h in H)
+F.say(f"Trained ReLU networks end with {viz.fmt(dead('relu_trained').mean(), 2)}% of their hinges dead on average "
+      f"(at most {viz.fmt(dead('relu_trained').max(), 2)}% in one fit); trained leaky networks have "
+      f"{viz.fmt(dead('leaky_trained').mean(), 2)}% never switched on, but those still learn. Fixed hinges: "
+      f"{viz.fmt(dead('relu_fixed').mean(), 2)}% never switch on, by the luck of the draw. Plain and leaky trained "
+      f"networks end within {viz.pct(gap)} of each other's error variance everywhere: here the dead hinges cost little.")"""),
+        md("## One run, sixteen steps ahead", slide=True),
+        code("F.n1_example(runs[0], world.dt);"),
+        md("## Every number"),
+        code("""from IPython.display import Markdown
+lines = ["| World | Steps ahead | " + " | ".join(F.NMOD[m] for m in m0["models"]) + " | exact Kalman |",
+         "| --- | --- | " + " | ".join("---" for _ in m0["models"]) + " | --- |"]
+for wd in worlds:
+    for h in H:
+        sel = [x for x in rows if x["world"] == wd and x["h"] == h]
+        cells = [viz.fmt(np.median([x["clean"][m] for x in sel]), 3) for m in m0["models"]]
+        o = viz.fmt(np.median([x["oracle"] for x in sel]), 3) if "oracle" in sel[0] else "—"
+        lines.append(f"| {wd.replace('_', ' ')} | {h} | " + " | ".join(cells) + f" | {o} |")
+Markdown("Error variance on the clean tilts h steps ahead, over sense noise squared (median over "
+         f"{len([x for x in rows if x['world'] == worlds[0] and x['h'] == H[0]])} layouts):\\n\\n" + "\\n".join(lines))"""),
+        md("## Inspection report", slide=True),
+        code("""best_lin = {h: min(r("linear", h, m) for m in NL) for h in H}
+grows = all(r(a, H[-1], "relu_trained") > r(b, H[-1], "relu_trained") for a, b in zip(swings, swings[1:]))
+rep = [{"characteristic": f"Linear world: best nonlinear readout ÷ linear, {h} step{'s' if h > 1 else ''} ahead",
+        "nominal": "≥ 1 (no gain)", "actual": float(best_lin[h]), "tolerance": "—",
+        "status": "in" if best_lin[h] >= 0.99 else "out"} for h in H]
+rep.append({"characteristic": "Gain grows with the swing (trained ReLU, 16 steps ahead)", "nominal": "grows",
+            "actual": "grows" if grows else "does not", "tolerance": "—", "status": "in" if grows else "out"})
+rep.append({"characteristic": "Largest swing, trained ReLU ÷ linear, 16 steps ahead", "nominal": "< 1",
+            "actual": float(r(big, H[-1], "relu_trained")), "tolerance": "—",
+            "status": "in" if r(big, H[-1], "relu_trained") < 1 else "out"})
+rep.append({"characteristic": "Share of the trained gain the fixed hinges capture (largest swing, 16 ahead)",
+            "nominal": "most (> 50%)", "actual": float(share), "tolerance": "—", "status": "in" if share > 0.5 else "out"})
+rep.append({"characteristic": "Dead hinges, trained ReLU (mean %)", "nominal": "some", "actual": float(dead("relu_trained").mean()),
+            "tolerance": "—", "status": "reported"})
+viz.inspection_report(rep, title="Hinges in a linear and a bending world, 3 seeds × 2 layouts per world (exploratory)")"""),
+        md(r"""## What this says
+
+*(written from the results above)*
+
+## Log
+
+- **4 Dec, first run.** Before it, a trial at the largest swing showed the first training budget (batches of 1,024, at most 40 passes, stopping after 5 without improvement) stopped after about 100 Adam steps having learned nothing; it was raised to batches of 256, up to 150 passes and 15 without improvement, with a step size of 3e-3 (1e-3 did slightly worse). 256 fixed hinges barely helped in the same trial, so the fixed layer has 1,024."""),
+        code("F.log(runs)"),
+    ]
+
+
+NOTEBOOKS = {"r1_tanks": r1, "r1w_waves": r1w, "r2_horizons": r2, "n1_relu": n1}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

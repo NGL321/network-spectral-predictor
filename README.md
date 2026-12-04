@@ -10,7 +10,7 @@ The goal of this project is to create a fully linear network approach to solving
 ```
 src/nsp/                  the library: graphs, world, model, fit, lifts, detect, context, metrics, viz, results, config,
                           export (notebook to HTML with font-free math),
-                          sheaf and sphere (stage 1.5), sense (step 2), reservoir (the R series), study
+                          sheaf and sphere (stage 1.5), sense (step 2), reservoir and neural (the R series), study
 tests/                    what the code is held to (pytest)
 tools/build_math_notebook.py   builds notebooks/00_math_walkthrough.ipynb from the library
 notebooks/                00_math_walkthrough.ipynb: the math, next to the library's own code (runs no Python)
@@ -29,7 +29,7 @@ studies/02-hidden/        step 2: hidden information; only angles are measured, 
 studies/03-reservoir/     the R series: reservoirs as tanks, one identical bank of fading traces per body, the graph and
                           the sheaf only in the readout
     configs/, experiments/, results/, figures.py, build_notebooks.py
-    notebooks/            r1_tanks, r1w_waves, executed
+    notebooks/            r1_tanks, r1w_waves, r2_horizons, n1_relu, executed
 ```
 
 `nsp.study` holds the plumbing a study folder needs (configs, results, ledgers, logs, building the notebooks). Study 02 uses it; study 01 predates it and keeps its own copy.
@@ -48,7 +48,7 @@ python experiments/run_all.py && python build_notebooks.py --execute --html
 cd ../01b-sheaf
 python experiments/run_all.py                       # A1 to A6, three seeds each (about 3 minutes)
 cd ../03-reservoir
-python experiments/run_all.py && python build_notebooks.py --execute --html   # R1 and R1w (about 5 minutes)
+python experiments/run_all.py && python build_notebooks.py --execute --html   # R1, R1w, R2 (5 minutes), N1 (30 minutes)
 ```
 
 A notebook whose results are missing runs its experiment first, so `build_notebooks.py --execute` also works from a clean checkout.
@@ -94,6 +94,12 @@ Metrology terms, inverted on purpose: **actual** is the generated world (determi
   in a quiet world.
 - Random streams are named per layout and per (layout, noise level, split), so tanks of any size see identical layouts
   and runs.
+- R2 fits one readout per horizon, directly. Its lens is the sheaf Laplacian in body frames divided by one fixed scale
+  in every layout: dividing each layout by its own norm changes what the weights mean from layout to layout, and broke
+  transfer in the first trial.
+- `nsp.neural` holds the nonlinear readouts: ReLU or leaky ReLU hinges, either fixed at random with the output weights
+  fitted by least squares, or a one-hidden-layer network trained by Adam with early stopping, in plain numpy, its
+  gradients checked against finite differences. In N1 the trained network learns what the linear readout misses.
 - The dense reservoir's spectral radius is chosen per layout on held-out training runs. Plain least squares; ridge did
   not help it (its useful directions are the weak ones), so it is left out.
 - Transfer entropy is computed in the Gaussian form, half the log ratio of held-out residual covariances without and
