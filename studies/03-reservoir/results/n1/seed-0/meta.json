@@ -1,0 +1,60 @@
+{
+ "code": "c4cb3df",
+ "time_utc": "2026-12-04T19:26:41+00:00",
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "config": {
+  "world": {
+   "omega0": 2.0,
+   "kappa": 1.0,
+   "dt": 0.05,
+   "d": 2
+  },
+  "run": {
+   "seeds": [
+    0,
+    1,
+    2
+   ]
+  },
+  "n1": {
+   "n": 6,
+   "chords": 2,
+   "layouts": 2,
+   "burn": 256,
+   "steps": 656,
+   "train_runs": 20,
+   "val_runs": 4,
+   "test_runs": 10,
+   "noise": 0.01,
+   "horizons": [
+    1,
+    16
+   ],
+   "traces": 7,
+   "ring_decay": 32.0,
+   "lens_scale": 4.0,
+   "reach": 2,
+   "linear_box": 2.0,
+   "linear_min_sep": 0.45,
+   "linear_amplitude": 0.1,
+   "linear_q": 1e-07,
+   "swing_box": 3.0,
+   "swing_min_sep": 0.9,
+   "swing_amplitudes": [
+    0.1,
+    0.3,
+    0.5
+   ],
+   "substeps": 50,
+   "random_units": 1024,
+   "hidden_units": 128,
+   "leaky_slope": 0.01,
+   "epochs": 150,
+   "batch": 256,
+   "patience": 15,
+   "learning_rate": 0.003
+  }
+ }
+}
