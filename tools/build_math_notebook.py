@@ -18,7 +18,6 @@ import ast
 import base64
 import datetime as dt
 import io
-import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -38,6 +37,7 @@ OUT = ROOT / "notebooks"
 sys.path.insert(0, str(ROOT / "src"))
 
 from nsp import detect, fit, graphs, model, sense, sheaf, viz, world as W  # noqa: E402
+from nsp.export import export_html  # noqa: E402
 from nsp.results import git_version  # noqa: E402
 
 WORLD = W.World()
@@ -379,11 +379,11 @@ def cells(N: dict, version: str, today: str) -> list:
 
     out.append(md(fill(r"""# The math of network-spectral-predictor, walked through with the code
 
-*Step 1 · pendulums on springs · built <<today>> from the library at code version `<<version>>` by `tools/build_math_notebook.py`*
+*Steps 1, 1.5 and 2 · pendulums on springs · built <<today>> from the library at code version `<<version>>` by `tools/build_math_notebook.py`*
 
 > **This notebook runs no Python, and it is not a source of truth.** Every code block is copied verbatim from `src/nsp` when the notebook is built, and every number in a worked example is computed by the library at that moment, so neither can drift from the code. The prose and the equations are hand-written: they explain the code, they do not define it. Where they disagree, the code and its tests win (the tests are listed at the end).
 
-**How to read it.** Each part opens with one plain sentence, then the equations with every symbol defined, then a worked example, then the code that implements it. Parts 1 to 5 are the core (the world, the model, and what the model can and cannot represent); 6 and 7 are learning and measuring; 8 to 11 follow the experiments (large swings, detecting springs, recall, two angles); 12 opens step 2, where only angles are measured.
+**How to read it.** Each part opens with one plain sentence, then the equations with every symbol defined, then a worked example, then the code that implements it. Parts 1 to 5 are the core (the world, the model, and what the model can and cannot represent); 6 and 7 are learning and measuring; 8 to 11 follow the experiments (large swings, detecting springs, recall, two angles); 12 opens step 2, where only angles are measured; 13 is stage 1.5, where each spring pulls only along its own axis (a sheaf).
 
 | Part | Topic | Experiments |
 | --- | --- | --- |
@@ -399,7 +399,8 @@ def cells(N: dict, version: str, today: str) -> list:
 | 9 | Detecting the springs | E5 |
 | 10 | Recall: structural and binding vertices | E6 |
 | 11 | Preview of stage 1.5: two angles per body | stage 1.5 |
-| 12 | Hidden information: a clamped sense | step 2, H1 |""", today=today, version=version)))
+| 12 | Hidden information: a clamped sense | step 2, H1 |
+| 13 | Stage 1.5: springs on their own axes (a sheaf) | A1–A6 |""", today=today, version=version)))
 
     out.append(md(r"""## Notation
 
@@ -469,7 +470,7 @@ $$K_0=<<K0>>$$
 
 The incidence matrix $\delta$ reads the stretch of each spring; the gates switch springs on and off; the Laplacian sums them back onto bodies:
 
-$$\underbrace{(\delta\theta)_e}_{\text{stretch of spring }e=(u,v)}=\theta_v-\theta_u,\qquad L(g)=\delta^\top\operatorname{diag}(g)\,\delta=\sum_e g_e\,\underbrace{b_eb_e^\top}_{\text{spring }e\text{'s own Laplacian}},\qquad (L\theta)_v=\sum_u g_{uv}\,(\theta_v-\theta_u)$$
+$$\underbrace{(\delta\theta)_e}_{\substack{\text{stretch of}\\ \text{spring }e=(u,v)}}=\theta_v-\theta_u,\qquad L(g)=\delta^\top\operatorname{diag}(g)\,\delta=\sum_e g_e\,\underbrace{b_eb_e^\top}_{\substack{\text{spring }e\text{'s}\\ \text{own Laplacian}}},\qquad (L\theta)_v=\sum_u g_{uv}\,(\theta_v-\theta_u)$$
 
 where $b_e^\top$ is row $e$ of $\delta$. $L$ is symmetric, its rows sum to zero ($L\mathbf 1=0$: moving every body together stretches nothing), and $\theta^\top L\theta=\sum_e g_e(\theta_v-\theta_u)^2\ge 0$, so its eigenvalues $\lambda_k$ are real and non-negative. They are the **graph frequencies**: how much each pattern of motion stretches the springs.
 
@@ -477,7 +478,11 @@ where $b_e^\top$ is row $e$ of $\delta$. $L$ is symmetric, its rows sum to zero 
 
 $$\delta=<<D3>>,\qquad L=\delta^\top\delta=<<L3>>,\qquad \lambda=<<lam3>>$$
 
-Cut spring 1–2 ($g=(0,1)$) and body 1 hangs free: $L=<<L3cut>>$, with $\lambda=<<lam3cut>>$. A star of 8 has graph frequencies $\{<<lamstar>>\}$; a complete graph of 8 only $\{<<lamcomp>>\}$. Their largest value, 8, is far above anything in a path or ring of 3 or 5, which is what E2 tests.
+Cut spring 1–2 ($g=(0,1)$) and body 1 hangs free:
+
+$$L=<<L3cut>>,\qquad \lambda=<<lam3cut>>$$
+
+A star of 8 has graph frequencies $\{<<lamstar>>\}$; a complete graph of 8 only $\{<<lamcomp>>\}$. Their largest value, 8, is far above anything in a path or ring of 3 or 5, which is what E2 tests.
 
 """, **N) + code("graphs", "incidence", "laplacian", "graph_frequencies", "all_gate_patterns")))
 
@@ -486,13 +491,13 @@ Cut spring 1–2 ($g=(0,1)$) and body 1 hangs free: $L=<<L3cut>>$, with $\lambda
 
 *In one sentence:* stacked together the bodies form one linear system, and in the graph's own coordinates it falls apart into one lone pendulum per graph frequency, stiffened by $\kappa\lambda$.
 
-Each body feels gravity and its springs: $\ddot\theta_v=-\omega_0^2\theta_v-\kappa\,(L\theta)_v$. The matrix $E=\begin{bmatrix}0&0\\1&0\end{bmatrix}$ routes a position into an acceleration, so in state form:
+Each body feels gravity and its springs: $\ddot\theta_v=-\omega_0^2\theta_v-\kappa\,(L\theta)_v$. The matrix $E=\left[\begin{smallmatrix}0&0\\1&0\end{smallmatrix}\right]$ routes a position into an acceleration, so in state form:
 
 $$\dot x=\underbrace{\Big(\underbrace{I_n\otimes A_0}_{\text{each body alone}}\;-\;\underbrace{\kappa\,L(g)\otimes E}_{\text{springs}}\Big)}_{A}\,x,\qquad\text{e.g. path of 3: }A=\begin{bmatrix}A_0-\kappa E & \kappa E & 0\\ \kappa E & A_0-2\kappa E & \kappa E\\ 0 & \kappa E & A_0-\kappa E\end{bmatrix}$$
 
 **Modes.** Diagonalise the graph, $L=U\Lambda U^\top$ with orthonormal $U=[u_1\ \cdots\ u_n]$. The Kronecker mixed-product rule $(A\otimes B)(C\otimes D)=AC\otimes BD$ gives
 
-$$(U\otimes I_2)^\top A\,(U\otimes I_2)=\underbrace{U^\top U}_{I}\otimes A_0-\kappa\,\underbrace{U^\top LU}_{\Lambda}\otimes E=\operatorname{blockdiag}_k\big(\underbrace{A_0-\kappa\lambda_kE}_{\text{a lone pendulum with }\omega_0^2\to\omega_0^2+\kappa\lambda_k}\big)$$
+$$(U\otimes I_2)^\top A\,(U\otimes I_2)=\underbrace{U^\top U}_{I}\otimes A_0-\kappa\,\underbrace{U^\top LU}_{\Lambda}\otimes E=\operatorname{blockdiag}_k\big(\underbrace{A_0-\kappa\lambda_kE}_{\substack{\text{a lone pendulum with}\\ \omega_0^2\to\omega_0^2+\kappa\lambda_k}}\big)$$
 
 $$\Longrightarrow\qquad\omega_k=\sqrt{\omega_0^2+\kappa\lambda_k}$$
 
@@ -518,7 +523,7 @@ $K$ and $M$ are $2\times2$: eight numbers in all, whatever the graph. For a path
 
 **The spectrum identity.** The argument of Part 3 applies word for word, with $K$ in place of $A_0$ and $M$ in place of $\kappa E$:
 
-$$\operatorname{spec}P(g)=\bigcup_k\operatorname{spec}\big(\underbrace{K-\lambda_kM}_{2\times2,\text{ one per graph frequency}}\big)$$
+$$\operatorname{spec}P(g)=\bigcup_k\operatorname{spec}\big(\underbrace{K-\lambda_kM}_{\substack{2\times2,\text{ one per}\\ \text{graph frequency}}}\big)$$
 
 So the model meets a graph only through its frequencies $\lambda_k$: two graphs with the same $\lambda$'s pose it the same per-mode problems. That is why transfer (E2) should follow $\lambda$, not the number of bodies, and why a model only has to be right over the range of $\lambda$ it will meet.
 
@@ -643,7 +648,7 @@ It is symplectic, so the energy $H=\sum_v\big[\tfrac12\dot\theta_v^2+\omega_0^2(
 
 Each body's residual after its own map is the spring term: $r_v(t)=x_v(t+1)-Kx_v(t)=-M\sum_u g_{uv}\,(x_v-x_u)$. Give every candidate pair $(a,b)$ an unknown weight:
 
-$$\underbrace{r}_{\text{all bodies, all steps}}=\sum_{(a,b)}g_{ab}\,\underbrace{G_{ab}}_{\text{one column}},\qquad G_{ab}\big|_{\text{body }b}=-M(x_b-x_a),\qquad G_{ab}\big|_{\text{body }a}=+M(x_b-x_a)$$
+$$\underbrace{r}_{\substack{\text{all bodies,}\\ \text{all steps}}}=\sum_{(a,b)}g_{ab}\,\underbrace{G_{ab}}_{\text{one column}},\qquad G_{ab}\big|_{\text{body }b}=-M(x_b-x_a),\qquad G_{ab}\big|_{\text{body }a}=+M(x_b-x_a)$$
 
 and solve by least squares, or by non-negative least squares (NNLS), since a gate is an on/off switch and so $g\ge0$.
 
@@ -724,7 +729,7 @@ $$\rho=\sqrt{(1-k_\theta)\,\det(K-\lambda M)}\approx\sqrt{1-k_\theta}\qquad(\det
 
 and every graph mode converges at the rate the angle gain sets.
 
-**Why learning (H2) needs care.** With only $\theta$ sensed, $K\to TKT^{-1}$, $M\to TMT^{-1}$ with $T=\begin{bmatrix}1&0\\ \alpha&\beta\end{bmatrix}$ predicts the same angles, so the learned hidden coordinate can be any mix $\alpha\theta+\beta\dot\theta$; physics has to be read from eigenvalues, which do not change.
+**Why learning (H2) needs care.** With only $\theta$ sensed, $K\to TKT^{-1}$, $M\to TMT^{-1}$ with $T=\left[\begin{smallmatrix}1&0\\ \alpha&\beta\end{smallmatrix}\right]$ predicts the same angles, so the learned hidden coordinate can be any mix $\alpha\theta+\beta\dot\theta$; physics has to be read from eigenvalues, which do not change.
 
 **Worked example** ($s$ = 1% of a 0.1 rad swing, $q=10^{-8}$): the steady gain is $k=<<kq>>^{\top}$, so $\rho=<<rho>>$ at $\lambda=0$ and $<<rho4>>$ at $\lambda=4$, against $\sqrt{1-k_\theta}=<<sqrt1k>>$: the error halves every <<halving>> steps. The delay line's rate noise is $\sqrt2\,s/\Delta t=<<dline>>$ rad/s, <<dline_pct>> of the rate scale $a\,\omega_0$.
 
@@ -789,9 +794,7 @@ def build(html: bool = False) -> Path:
     nbf.write(nb, path)
     print("wrote", path.relative_to(ROOT))
     if html:
-        (OUT / "html").mkdir(exist_ok=True)
-        subprocess.run([sys.executable, "-m", "nbconvert", "--to", "html", "--output-dir", str(OUT / "html"), str(path)],
-                       check=True)
+        export_html(path, OUT / "html")
     return path
 
 

@@ -53,7 +53,7 @@ If every spring pulls equally in every direction, each piece of the generator is
 
 $$A=\underbrace{I_n\otimes A_0\otimes I_2}_{\text{each body, each direction}}-\kappa\,\underbrace{L\otimes E\otimes I_2}_{\text{each spring, each direction}}=\Big(\underbrace{I_n\otimes A_0-\kappa L\otimes E}_{\text{step 1's planar generator}}\Big)\otimes I_2\quad\Longrightarrow\quad e^{A\Delta t}=e^{A_{\text{planar}}\Delta t}\otimes I_2$$
 
-with $A_0=\begin{bmatrix}0&1\\-\omega_0^2&0\end{bmatrix}$ one body's generator, $E=\begin{bmatrix}0&0\\1&0\end{bmatrix}$ routing a position into an acceleration, $L$ the graph Laplacian and $\kappa$ the stiffness per unit inertia. So step 1's maps should transfer once per tilt, $K\to K_2\otimes I_2$ and $M\to M_2\otimes I_2$: 8 numbers whatever the dimension, against 32 for unconstrained $4\times4$ maps and $32^2=1024$ for one global map of a ring of 8.
+with $A_0=\left[\begin{smallmatrix}0&1\\-\omega_0^2&0\end{smallmatrix}\right]$ one body's generator, $E=\left[\begin{smallmatrix}0&0\\1&0\end{smallmatrix}\right]$ routing a position into an acceleration, $L$ the graph Laplacian and $\kappa$ the stiffness per unit inertia. So step 1's maps should transfer once per tilt, $K\to K_2\otimes I_2$ and $M\to M_2\otimes I_2$: 8 numbers whatever the dimension, against 32 for unconstrained $4\times4$ maps and $32^2=1024$ for one global map of a ring of 8.
 
 **Prediction.** The identity holds to rounding. Step 1's planar maps, run once per tilt, predict the 3-D ring of 8 exactly as well as they predict the planar one. With plenty of data the Kronecker fit and the unconstrained fit agree; with scarce data the Kronecker fit is better, and the global map fails.
 **Pass if** the exact 3-D step equals the planar step $\otimes\,I_2$ to $10^{-12}$; the transferred maps' 10 s deviation is within 1.5× of the same maps on planar data; and with the least data the Kronecker fit beats the unconstrained one.""", slide=True),
@@ -198,7 +198,7 @@ A spring at its natural length feels only motion along its axis. So some motions
 
 The sheaf Laplacian is $L_F=R^\top\operatorname{diag}(g)\,R$, so a motion $z$ of the bobs (positions, $2n$ numbers) loads no spring exactly when $Rz=0$:
 
-$$\underbrace{\#\{\text{motions no spring resists}\}}_{\text{zero modes}}=2n-\operatorname{rank}R\;\geq\;\underbrace{3}_{\text{2 translations + 1 rotation}}\qquad\text{and, generically,}\qquad 2n-\operatorname{rank}R=\max\big(3,\;2n-\#\text{springs}\big)$$
+$$\underbrace{\#\{\text{motions no spring resists}\}}_{\text{zero modes}}=2n-\operatorname{rank}R\;\geq\;\underbrace{3}_{\substack{\text{2 translations}\\ \text{+ 1 rotation}}}\qquad\text{and, generically,}\qquad 2n-\operatorname{rank}R=\max\big(3,\;2n-\#\text{springs}\big)$$
 
 (Maxwell's count; Asimow & Roth 1978). The rest are **floppy mechanisms**: the bobs move, every spring turns, none stretches. Along a zero mode every pendulum swings at exactly $\omega_0$, as if it were alone: $\omega_k=\sqrt{\omega_0^2+\kappa\cdot 0}$.
 
@@ -277,7 +277,7 @@ integrated by RATTLE (velocity Verlet with the rod constraint solved exactly, An
 
 **Reading the springs from the current geometry.** The rod takes the part of the springs' pull along itself, so a tilt moves by the tangential part. With $r_v=\big(q_v,\,-\sqrt{1-\lVert q_v\rVert^2}\big)$ the rod's unit vector,
 
-$$\underbrace{Q_v}_{\text{what the springs say to }v}=\underbrace{f_{v,xy}}_{\text{horizontal pull}}-\underbrace{(r_v\cdot f_v)\,q_v}_{\text{taken by the rod}},\qquad x_v(t+1)=\underbrace{W^\top\psi(x_v)}_{\text{lifted body}}-\underbrace{M}_{2\times2}\begin{bmatrix}Q_v\\ \dot Q_v\end{bmatrix}$$
+$$\underbrace{Q_v}_{\substack{\text{what the springs}\\ \text{say to }v}}=\underbrace{f_{v,xy}}_{\text{horizontal pull}}-\underbrace{(r_v\cdot f_v)\,q_v}_{\text{taken by the rod}},\qquad x_v(t+1)=\underbrace{W^\top\psi(x_v)}_{\text{lifted body}}-\underbrace{M}_{2\times2}\begin{bmatrix}Q_v\\ \dot Q_v\end{bmatrix}$$
 
 For small swings $Q_v\to\sum_e n_en_e^\top(q_v-q_u)$, A2's read. The lift $\psi$ is $x_v$ times every rotation invariant up to quintic order ($1,\ \lVert q\rVert^2,\ \lVert\dot q\rVert^2,\ q\cdot\dot q$ and their pairwise products): 28 numbers.
 

@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import config, viz
+from .export import export_html
 from .results import load_runs
 
 
@@ -135,7 +136,5 @@ def build(study_root, notebooks: dict, names=None, execute: bool = False, html: 
             subprocess.run([sys.executable, "-m", "nbconvert", "--to", "notebook", "--execute", "--inplace",
                             "--ExecutePreprocessor.timeout=600", str(path)], check=True, cwd=out)
         if html:
-            (out / "html").mkdir(exist_ok=True)
-            subprocess.run([sys.executable, "-m", "nbconvert", "--to", "html", "--no-input",
-                            "--output-dir", str(out / "html"), str(path)], check=True, cwd=out)
+            export_html(path, out / "html", no_input=True, cwd=out)
     return paths
