@@ -1,0 +1,47 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0]
+
+
+[g3d]
+# G3's world, layouts, runs and learning (the same named random streams): a diagnosis of G3's best graph
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+main_q = 1e-7
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # of the training runs: the held-out runs the edges learn from and ridges are chosen on
+test_runs = 10
+g1_variants = ["vertex", "free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local"]
+variant = "tied_now_2"               # G3's best graph: tied edges, the state alone, two hops (edges_sent_hops)
+split = true
+reservoir = "tank"
+share = true
+r = 1
+adam_steps = 60                      # as G3: the run reproduces G3's graph
+learning_rate = 0.003
+stride = 2
+traces = 7                           # R1w's ringing tank, as G3
+ring_decay = 32.0
+ring_scale = 1.0
+# Every predictor's ridge (relative to its features' mean power) is chosen on the held-out training runs from this
+# grid, then the readout is solved again on all the training runs. While training, the graph keeps G3's grid
+# (nsp.pgraph.RIDGES: 1e-10 to 1e-2 in steps of 100), so the edges it learns are G3's.
+fine_ridges = [1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-4, 1e-2]
+fixed_ridge = 1e-8                   # what G1s's and G3's perfect edges used
+# perfect edges (the true spring pull fed to the vertices), form/hops, as G1s names them: "whole" G1's vertices,
+# "split" G1b's, "_linear" without the ReLU pairs (Part 1's readout form), "late" the second hop a tick late (G3's)
+references = ["whole/1", "whole/2", "split/1", "split/2", "split/2late", "split_linear/2", "split_linear/2late"]

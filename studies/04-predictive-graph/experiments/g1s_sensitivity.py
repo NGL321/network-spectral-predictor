@@ -41,6 +41,14 @@ def oracle_reach(P, edges, Y, b, mus, ntr, hops, late=0, form="whole", lam=1e-8)
     on the input and the states), "split" (one copy per vertex and direction, one readout for every direction), and
     either with "_linear" (no ReLU pairs). Y (runs, n, 2, T), training runs first. Returns the predictions (as Y) and
     the readout's size."""
+    fv, target = oracle_features(P, edges, Y, mus, hops, late, form)
+    R = pg.ridge(fv[:ntr][..., b:-1], target[:ntr][..., b + 1:], lam, shared=True)
+    return torch.einsum("vfd,bvft->bvdt", R, fv).reshape(Y.shape), R[0].numel()
+
+
+def oracle_features(P, edges, Y, mus, hops, late=0, form="whole"):
+    """What `oracle_reach`'s readout sees and predicts: features (runs, copies, f, T) and targets (runs, copies, *, T).
+    Every copy is one vertex (whole) or one vertex and direction (split)."""
     runs, n, d, T = Y.shape
     L = torch.from_numpy(sheaf.sheaf_laplacian(P, edges))
     parts, cur = [Y], Y
@@ -54,11 +62,8 @@ def oracle_reach(P, edges, Y, b, mus, ntr, hops, late=0, form="whole", lam=1e-8)
     G = pg.tank_spectra(mus, X.shape[1], T)
     if form.endswith("linear"):
         states = pg.filt(X, G)
-        fv = torch.cat([states, torch.ones_like(states[:, :, :1])], 2)
-    else:
-        fv = pg.features(pg.filt(pg.onoff(X, 2), G))
-    R = pg.ridge(fv[:ntr][..., b:-1], target[:ntr][..., b + 1:], lam, shared=True)
-    return torch.einsum("vfd,bvft->bvdt", R, fv).reshape(Y.shape), R[0].numel()
+        return torch.cat([states, torch.ones_like(states[:, :, :1])], 2), target
+    return pg.features(pg.filt(pg.onoff(X, 2), G)), target
 
 
 def run(cfg: dict, seed: int):
