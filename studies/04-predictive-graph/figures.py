@@ -104,8 +104,10 @@ def rows(runs, q=None):
 
 
 def levels(runs):
-    """The noise levels run, the main (louder) one first."""
-    return sorted((float(q) for q in runs[0]["metrics"]["summary"]), reverse=True)
+    """The noise levels run, the main (louder) one first (summary keys that are not levels, such as G4's swings, are
+    skipped)."""
+    keys = runs[0]["metrics"]["summary"]
+    return sorted((float(q) for q in keys if q.replace(".", "", 1).replace("e-", "", 1).isdigit()), reverse=True)
 
 
 def level_name(runs, q):
@@ -607,7 +609,7 @@ def g3d_refs(druns):
         p1 = 100 * median_excess(druns, q, "part1")
         seen.append(p1)
         ax.axvline(p1, color=C["spring"], ls="--", lw=1.1)
-        ax.text(p1 * 1.03, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom")
+        ax.text(p1 * 0.97, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom", ha="right")
         ax.set_xscale("log")
         ax.set_title(f"q = {q:.0e} ({level_name(druns, q)})", pad=16)
         ax.set_xlabel("extra error variance over the exact filter (%, log)")
@@ -652,11 +654,12 @@ def g3d_putback(druns):
             med = np.median(v)
             ax.plot([med, med], [y - 0.32, y + 0.32], color=C["nominal"], lw=2.6, zorder=4)
             ax.text(max(v) * 1.12, y, viz.fmt(med, 2) + "%", fontsize=8.5, color=C["actual"], va="center")
-        for m, col, label in (("perfect[split/2late]", C["near"], "perfect edges"), ("part1", C["spring"], "Part 1")):
+        for m, col, label, side in (("perfect[split/2late]", C["near"], "perfect edges", "left"),
+                                    ("part1", C["spring"], "Part 1", "right")):
             v = 100 * median_excess(druns, q, m)
             seen.append(v)
             ax.axvline(v, color=col, ls="--", lw=1.1)
-            ax.text(v * 1.03, -0.75, label, color=col, fontsize=8.5, va="bottom")
+            ax.text(v * (1.03 if side == "left" else 0.97), -0.75, label, color=col, fontsize=8.5, va="bottom", ha=side)
         ax.set_xscale("log")
         ax.set_title(f"q = {q:.0e} ({level_name(druns, q)})", pad=16)
         ax.set_xlabel("extra error variance over the exact filter (%, log)")
@@ -723,7 +726,7 @@ def g4_readouts(gruns):
         p1 = 100 * median_excess(gruns, q, "part1")
         seen.append(p1)
         ax.axvline(p1, color=C["spring"], ls="--", lw=1.1)
-        ax.text(p1 * 1.03, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom")
+        ax.text(p1 * 0.97, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom", ha="right")
         for edge in (2.5, 5.5):
             ax.axhline(edge, color=C["off"], lw=1)
         ax.set_xscale("log")
@@ -748,16 +751,17 @@ def g4_learned(gruns):
     for ax, q in zip(np.atleast_1d(axes), qs):
         for y, (m, _, col) in enumerate(series):
             seen += _dots(ax, y, excess(gruns, q, m), col)
-        for m, col, label, at in (("part1", C["spring"], "Part 1", -0.75),
-                                  ("true_default", C["near"], "true axes,\nlinear by default", -0.75)):
+        refs = [("part1", C["spring"], "Part 1"), ("true_default", C["near"], "true axes,\nlinear by default")]
+        refs.sort(key=lambda r: median_excess(gruns, q, r[0]))          # the lower one labelled on its left
+        for (m, col, label), side in zip(refs, ("right", "left")):
             v = 100 * median_excess(gruns, q, m)
             seen.append(v)
             ax.axvline(v, color=col, ls="--", lw=1.1)
-            ax.text(v * 1.03, at, label, color=col, fontsize=8.5, va="bottom")
+            ax.text(v * (1.03 if side == "left" else 0.97), -0.75, label, color=col, fontsize=8.5, va="bottom", ha=side)
         mark = 2 * median_excess(gruns, q, "part1") * 100
         seen.append(mark)
         ax.axvline(mark, color=C["out"], ls=":", lw=1.1)
-        ax.text(mark * 1.03, len(series) - 0.55, "twice Part 1", color=C["out"], fontsize=8.5, va="bottom")
+        ax.text(mark * 1.03, len(series) - 0.05, "twice Part 1", color=C["out"], fontsize=8.5, va="bottom")
         ax.set_xscale("log")
         ax.set_title(f"q = {q:.0e} ({level_name(gruns, q)})", pad=26)
         ax.set_xlabel("extra error variance over the exact filter (%, log)")
@@ -765,7 +769,7 @@ def g4_learned(gruns):
     ax0 = np.atleast_1d(axes)[0]
     ax0.set_yticks(range(len(series)))
     ax0.set_yticklabels([label for _, label, _ in series], fontsize=9.5)
-    ax0.set_ylim(len(series) - 0.5, -1.0)
+    ax0.set_ylim(len(series) + 0.05, -1.0)
     fig.suptitle("Learned graphs: tied or difference edges, G3's readout or one linear by default", x=0.01, ha="left",
                  fontweight="bold")
     fig.tight_layout()

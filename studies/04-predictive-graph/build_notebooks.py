@@ -188,6 +188,8 @@ viz.inspection_report(rep, title="The predictive graph in its memory role, 1 see
 
 G1_SAYS = r"""## What this says
 
+**Correction, 5 December (G3d).** Perfect edges in this notebook, G1's and G1s's, solved their readout with a fixed ridge (10⁻⁸ of the features' mean power), while the learned graphs chose theirs on held-out runs. Given the same choice (G3d, on these layouts and runs), perfect edges into split vertices do better at the quietest level: through two hops 4.5% instead of 6.6%, and in Part 1's readout form 3.3% instead of 5.0%, level with Part 1 itself (3.6%). G1's own readout barely moves (4.1% and 14% through two hops), and at the main level every number stays within a quarter of a point (there the chosen ridge does slightly worse: choosing on four held-out runs costs a little). The text below is kept as it ran; its conclusion grows stronger: fed perfect edges, Part 1's readout form inside Part 2's split vertices matches Part 1.
+
 **The graph works, and it is learned.** Every edge configuration at least halves the excess of vertices alone, which leave 193% and 675% more error variance than the exact filter (main and quietest level). The edges are learned from data, not given: the closed-form conditional fit points them within about 0.6° of their springs, and the gradient of the vertices' error takes them to 0.08° (main) and 0.04° (quietest). Four of the five registered predictions hold; the fifth, finding the springs among all pairs, fails in the quietest world.
 
 **On identical data, Part 2 is behind Part 1.** Free edges leave 8.2% (main) and 39% (quietest); Part 1's readout, with the sheaf given, leaves 1.9% and 20% through one hop, 0.6% and 3.6% through two. G1s takes the gap apart with perfect edges, so that learning is out of the picture:
@@ -269,6 +271,8 @@ rep = [{"characteristic": "Split free edges ÷ G1's free edges, main level (medi
 viz.inspection_report(rep, title="Split vertices against whole ones, 1 seed × 3 layouts × 2 levels")"""
 
 G1B_SAYS = r"""## What this says
+
+**Correction, 5 December (G3d).** The perfect edges here solved their readout with a fixed ridge while the learned graphs chose theirs; given the same choice (G3d), perfect edges through one hop leave 2.5% and 21% into split vertices, as here, and 3.9% and 24% into whole ones (23% here), so this notebook's comparisons stand.
 
 **A smaller readout helps wherever reach does not bind.** At the main level, split vertices improve every graph on every layout: free edges from 8.2% to 5.9%, pair from 7.9% to 5.3%, tied from 6.4% to 3.5%, perfect edges from 3.9% to 2.5%. Tied edges with split vertices are now within a factor of two of Part 1's one-hop readout (1.9%). In the quietest world they change almost nothing for learned edges (free 39% → 40%, tied 37% → 37%, each better on two layouts of three and worse on one), while perfect edges improve from 23% to 21%. There one hop is the binding limit: in G1s the split readout's large gain came with the second hop (21% → 6.6%).
 
@@ -395,6 +399,8 @@ viz.inspection_report(rep, title="The fixes together, 1 seed × 3 layouts × 2 l
 
 G3_SAYS = r"""## What this says
 
+**Correction, 5 December (G3d).** Perfect edges here solved their readout with a fixed ridge (10⁻⁸ of the features' mean power), while the learned graphs chose theirs on the held-out runs. Given the same choice, perfect edges in this design leave 1.46% (main) and 5.0% (quietest) instead of 1.32% and 6.5%. So the registered ratio of learned to perfect edges is 1.84 and 1.77, not 2.03 and 1.36 (the verdict, out at the main level, stands), and the best learned graph is 1.3 times perfect edges at the quietest rather than level with them. Along the true axes the graph matches perfect edges because, sending its current state, it *is* this design: an edge's own reservoir is not on the vertex's path. G3d also revises *What is left* below. Part 1's readout form, fed perfect edges with the same ridge choice, matches Part 1 (0.60% and 3.3%), so at the main level the gap is the ReLU pairs (perfect edges 1.46% with them, 0.64% without) and learning (2.3% learned, 1.35% along the true axes). The learned edges' cost lies in the angle between each edge's two arms and their length ratio together, not in where they point.
+
 **The second hop is what the quiet world needed.** With one hop, tied edges leave 26% more error variance than the exact filter at the quietest level (G1b's split tied edges: 37%). With the second hop, arriving a tick late, they leave 8.9% sending state and prediction, and 6.5% sending the state alone. At the main level the second hop takes 3.4% to 2.7% (2.3% state only).
 
 **Sending the state is enough; the prediction only adds readout.** State and prediction leave 1.15 times (main) and 1.36 times (quietest) the excess of the state alone. The prediction carries nothing the vertex's own reservoir cannot make from the state, and its extra channels enlarge the vertex readout from 169 numbers to 281.
@@ -509,6 +515,186 @@ Learning is G3's (closed-form start on G3's stream, then 60 gradient steps, G3's
 3. Difference edges learn at least as well as tied ones, with either readout, at both levels (medians).
 4. The best learned graph meets G3's mark: within twice Part 1's excess at both levels (1.19% and 7.24%).
 5. In the world of large swings, the default readout keeps a finite nonlinear ridge in most layouts at swings 0.3 and 0.5, and does within 5% of the better of G3's readout and the linear one at every swing (median error ratios)."""
+
+G3D_REFS_SAY = r"""import numpy as np
+qs = F.levels(druns)
+qm, qq = qs
+e = lambda m, q: 100 * F.median_excess(druns, q, m)
+fmt = lambda x: viz.fmt(x, 2) + "%"
+both = lambda m: f"{fmt(e(m, qm))} and {fmt(e(m, qq))}"
+F.say("Medians over layouts, main and quietest level. Perfect edges in G3's design: " +
+      f"{both('perfect[split/2late]_fixed')} with the fixed ridge, {both('perfect[split/2late]')} with it chosen. "
+      f"Part 1's readout form: {both('perfect[split_linear/2]_fixed')}, then {both('perfect[split_linear/2]')}. "
+      f"Part 1 itself: {both('part1')}.")"""
+
+G3D_PUT_SAY = r"""g3runs = F.ensure_results("g3")
+F.say("G3's graph trained again: " + both("g3") + "; G3's own run: " +
+      f"{fmt(100 * F.median_excess(g3runs, qm, 'tied_now_2'))} and {fmt(100 * F.median_excess(g3runs, qq, 'tied_now_2'))}. "
+      f"With every ridge chosen from the finer grid: {both('learned')}. All three parts put back (the true axes): "
+      f"{both('learned+common+relative+ratio')}; the relative angle and the length ratio put back: "
+      f"{both('learned+relative+ratio')}.")"""
+
+G3D_SAYS = r"""## What this says
+
+**The footing was uneven in the quiet world.** With the fixed ridge, perfect edges into split vertices were held back at the quietest level: G3's design 6.5% instead of 5.0%, Part 1's readout form 5.0% instead of 3.3%. At the main level the fixed ridge happened to suit them (1.32% against 1.46% chosen: with four held-out runs, choosing a ridge costs a little), and G1's whole-vertex readout barely moves either way. So:
+
+- *Part 2's architecture adds no gap of its own.* Part 1's readout form, fed perfect edges through split vertices and given the same ridge choice, leaves 0.60% and 3.3%; Part 1 itself leaves 0.60% and 3.6%. The remainder G1s found between the two was the ridge.
+- *The ReLU pairs cost more than G1s said.* Perfect edges in G3's design leave 1.46% and 5.0% with them, 0.64% and 3.3% without: 2.3 and 1.5 times, where G1s's fixed ridge said 2.0 and 1.3.
+- *G3's registered ratio of learned to perfect edges* is 1.84 (main) and 1.77 (quietest), not 2.03 and 1.36. Its verdict, out at the main level, stands.
+- *An explanation of mine was wrong.* Along the true axes G3's graph does as well as perfect edges in its design (1.35% and 4.8% against 1.46% and 5.0%) because it is that design: sending its current state, an edge passes on its reading, and its own reservoir is not on the vertex's path. The difference I had put down to the edge's reservoir was the ridge.
+
+**Learning costs 1.7 times at the main level and 1.4 times at the quietest** (2.33% and 6.53% against 1.35% and 4.76%), from edges that end very close to the truth: at the main level each edge's arms point 0.01–0.03° off its spring together, 0.06–0.08° apart from each other, and differ in length by 0.08–0.25% (medians per layout; less at the quietest). The closed-form start reads the exact difference across each spring, its arms equal and opposite, 0.4–0.7° off the axis together; the gradient turns them onto the axis and, on the way, pulls the two arms slightly apart. No single part carries the cost. At the main level, putting back the common angle alone recovers nothing (2.35%), the relative angle about a third of the cost (2.02%), the length ratio two fifths (1.93%), and those two together four fifths (1.56%); with all three back the graph is the true-axis one. At the quietest the same two recover two fifths (5.78%). The parts interact, and differently on each layout. The expectation registered before the run, that the length ratio would carry most of the cost, held only in part.
+
+**What it points to.** The two parts that matter together are exactly what a difference edge removes. An edge whose two ends share one map, $P^b=-P^a$, reads only the difference across its spring, so a uniform shift of both ends sends nothing (action and reaction), and it keeps one free number per spring, its angle, where a tied edge keeps three. The learned errors are small and different on every layout, as a fit to the four held-out runs the edges learn from would be; fewer free numbers should resist that.
+
+## Next
+
+- **G4**: difference edges, and a readout linear unless the world bends.
+- **More data for the edges**: they learn from the vertices' error on four held-out runs; cross-fitting over all twenty would give them five times as much.
+- **One footing from here on**: every reference chooses its ridge as the graphs do, from G3d's finer grid.
+
+## Log
+
+- **5 Dec, the only run**: 21 minutes, one setting at a time on both cores. G3's run reproduced to every digit printed."""
+
+
+def g3d():
+    return [
+        md(f"""# G3d · What learning costs, with every predictor on the same footing
+{TAG}
+
+G3 left its best learned graph at 2.3% and 6.5% more error variance than the exact Kalman filter, and G3s put the same graph along the true axes at 1.5% and 5.0%. G3d takes the difference apart, after first checking that every comparison stands on one footing."""),
+        headers("Part 2, first rung: a diagnosis of G3's best graph.", G3D_NOW,
+                "Every gap between the learned graph and Part 1 measured on one footing, each with a named cause.",
+                "Every perfect-edge reference solved again with its ridge chosen like the graphs'; G3's best graph "
+                "trained again, its edges kept, and their true parts put back one at a time and together."),
+        setup_cell("g3d", IMPORTS),
+        code('F.ledger("g3d")'),
+        md(G3D_QUESTION, slide=True),
+        code('druns = F.ensure_results("g3d")'),
+        md("## The footing", slide=True),
+        code("F.g3d_refs(druns);"),
+        code("F.g3d_refs_table(druns)"),
+        code(G3D_REFS_SAY),
+        md("## What learning costs", slide=True),
+        code("F.g3d_putback(druns);"),
+        code("F.g3d_putback_table(druns)"),
+        code(G3D_PUT_SAY),
+        md(G3D_SAYS),
+        code("F.log(druns)"),
+    ]
+
+
+G4_FIXED_SAY = r"""import numpy as np
+qs = F.levels(gruns)
+qm, qq = qs
+e = lambda m, q: 100 * F.median_excess(gruns, q, m)
+fmt = lambda x: viz.fmt(x, 2) + "%"
+both = lambda m: f"{fmt(e(m, qm))} and {fmt(e(m, qq))}"
+F.say("Medians over layouts, main and quietest level. " + " ".join(
+      f"{F.G4_EDGES[edge][0].upper() + F.G4_EDGES[edge][1:]}: G3's readout {both(edge + '_relu')}, linear "
+      f"{both(edge + '_linear')}, linear by default {both(edge + '_default')}." for edge in F.G4_EDGES) +
+      f" Part 1: {both('part1')}.")"""
+
+G4_LEARNED_SAY = r"""F.say("Learned, main and quietest level: " + "; ".join(f"{F.G4_LEARNED[m]} {both(m)}" for m in F.G4_LEARNED) +
+      f". G3's run, once more: {both('tied_now_2_relu')}.")
+arm = lambda m, q, key: np.median([row["learned"][m]["arms"][key]["median"] for row in F.rows(gruns, q)])
+F.say("Where the learned edges end (median over edges, then layouts; main, quietest): " + "; ".join(
+      f"{F.G4_LEARNED[m]}: common angle {arm(m, qm, 'common_deg'):.3f}° and {arm(m, qq, 'common_deg'):.3f}°, "
+      f"relative angle {arm(m, qm, 'relative_deg'):.3f}° and {arm(m, qq, 'relative_deg'):.3f}°, length mismatch "
+      f"{arm(m, qm, 'ratio_pct'):.3f}% and {arm(m, qq, 'ratio_pct'):.3f}%" for m in F.G4_LEARNED) + ".")"""
+
+G4_SWING_SAY = r"""amps = sorted({float(row["swing"]) for row in F.swing_rows(gruns)})
+ratio = lambda m, a: float(np.median([row["over_linear"][m] for row in F.swing_rows(gruns, a)]))
+F.say("Clean one-step error over the linear readout's (median over layouts): " + "; ".join(
+      f"swing {a:g}: G3's readout {ratio('perfect_relu', a):.3f}, linear by default {ratio('perfect_default', a):.3f}, "
+      f"Part 1 {ratio('part1', a):.3f}" for a in amps) + ".")"""
+
+G4_REPORT = r"""mark = {q: 2 * e("part1", q) for q in qs}
+near = {edge: [e(f"{edge}_default", q) / e(f"{edge}_linear", q) for q in (qm, qq)] for edge in ("perfect", "true")}
+best = min(F.G4_LEARNED, key=lambda m: max(e(m, q) / mark[q] for q in qs))
+finite = [not F.stays_linear(row["ridges"]["perfect_default"][1]) for row in F.swing_rows(gruns)
+          if float(row["swing"]) >= 0.3]
+swing_ok = all(ratio("perfect_default", a) <= 1.05 * min(ratio("perfect_relu", a), 1.0) for a in amps)
+rep = [{"characteristic": "Default ÷ linear readout, fixed edges: perfect, true axes (main, quietest)", "nominal": "≤ 1.1",
+        "actual": "; ".join(", ".join(f"{v:.2f}" for v in near[k]) for k in near), "tolerance": "1.1",
+        "status": "in" if all(v <= 1.1 for vs in near.values() for v in vs) else "out"},
+       {"characteristic": "Tied edges learned with the default readout (main, quietest)", "nominal": "≤ 1.6%, ≤ 5.5%",
+        "actual": f"{e('tied_now_2_default', qm):.2f}%, {e('tied_now_2_default', qq):.2f}%", "tolerance": "—",
+        "status": "in" if e("tied_now_2_default", qm) <= 1.6 and e("tied_now_2_default", qq) <= 5.5 else "out"},
+       {"characteristic": "Difference ÷ tied edges, same readout (G3's, default; main, quietest)", "nominal": "≤ 1",
+        "actual": "; ".join(", ".join(f"{e(f'diff_now_2_{r}', q) / e(f'tied_now_2_{r}', q):.2f}" for q in (qm, qq))
+                            for r in ("relu", "default")), "tolerance": "1",
+        "status": "in" if all(e(f"diff_now_2_{r}", q) <= e(f"tied_now_2_{r}", q) for r in ("relu", "default")
+                              for q in qs) else "out"},
+       {"characteristic": f"Best learned graph ({F.G4_LEARNED[best]}) ÷ Part 1's excess (main, quietest)",
+        "nominal": "≤ 2", "actual": ", ".join(f"{e(best, q) / e('part1', q):.2f}" for q in (qm, qq)), "tolerance": "2",
+        "status": "in" if all(e(best, q) <= mark[q] for q in qs) else "out"},
+       {"characteristic": "Swings: finite nonlinear ridge at 0.3 and 0.5; default within 5% of the better readout",
+        "nominal": "≥ 3 of 4; ≤ 1.05", "actual": f"{sum(finite)} of {len(finite)}; " + ", ".join(
+            f"{ratio('perfect_default', a) / min(ratio('perfect_relu', a), 1.0):.3f}" for a in amps),
+        "tolerance": "—", "status": "in" if sum(finite) >= 3 and swing_ok else "out"}]
+viz.inspection_report(rep, title="A readout linear by default, and difference edges, 1 seed × 3 layouts × 2 levels")"""
+
+G4_SAYS = r"""## What this says
+
+**Part 2 now matches Part 1, with everything learned.** Difference edges and a readout linear by default leave 0.66% (main) and 3.6% (quietest) more error variance than the exact Kalman filter; Part 1, with the sheaf given, leaves 0.60% and 3.6%. G3's graph left 2.3% and 6.5%. Here the springs' axes are learned from the data and every readout's ridges are chosen on it; Part 1 was handed the sheaf.
+
+**Each change pays on its own, and together they pay more.** At the main level the readout takes G3's 2.33% to 1.41%, and difference edges take it to 1.57%; together, 0.66%. At the quietest, 6.5% becomes 5.5% and 5.3%; together, 3.6%, more than the two apart.
+
+**The readout.** In this linear world it stayed linear or nearly so. For every learned or true-axis graph it chose $\mu=\infty$ in 4 of the 6 settings (perfect edges: 3 of 6), and otherwise a nonlinear ridge of 0.01 or 1, and it does what the linear readout does, within 1% in every median. Where it stays linear it has 101 numbers instead of 395. Read with it, G3's own learned edges leave 1.36% and 5.0% instead of 2.33% and 6.5%: about half of G3's main-level gap to Part 1 was the ReLU pairs fitting noise. Training tied edges with this readout gains nothing over reading G3's edges with it (1.41% and 5.5%, against 1.36% and 5.0%).
+
+**Difference edges.** One map per spring, $P^b=-P^a$, keeps a spring's action and reaction while the edge learns, with 16 numbers learned by gradient instead of 32. Their arms point 0.01–0.025° off the springs, as the tied edges' do, but cannot pull apart. With them, learning costs 1.04 times the true axes' excess at the main level and 1.17 times at the quietest (0.66% against 0.64%, 3.6% against 3.07%, both with the default readout); with tied edges, 2.2 and 1.8 times.
+
+**As registered,** four of the five predictions hold: with fixed edges the default readout is within 10% of the linear one (1.00 and 1.01); difference edges do no worse than tied ones with either readout at both levels; the best learned graph is within twice Part 1's excess (1.11 and 0.99 times: G3's mark, met); and in the world of large swings the default readout keeps a finite nonlinear ridge in all four settings at swings of 0.3 and 0.5, within 5% of the better readout. Tied edges learned with the default readout miss their quietest mark narrowly (5.53% against 5.5%; their 1.41% at the main level is in).
+
+**A world that bends, weakly.** In N1's large swings the default readout kept its nonlinear block every time (ridge $10^{-8}$ or $10^{-6}$) and did what G3's readout does: 2–4% less one-step error than the linear readout (0.98, 0.96 and 0.98 at swings of 0.1, 0.3 and 0.5 rod lengths). One step ahead that gain is small (N1's trained networks found 10–15%), so the evidence that this readout keeps its bend where the world bends rests on a small effect; sixteen steps ahead, where N1 found 30–40%, would test it properly.
+
+**Caveats.** One seed, three layouts: per layout the best learned graph is 0.94 to 1.23 times Part 1's excess at the main level and 0.99 to 1.26 times at the quietest. On one layout (layout 2, main level) difference edges with G3's readout did slightly worse than tied ones (1.57% against 1.50%). Ridges are chosen on four held-out runs.
+
+## Next
+
+- **The Part 2 baseline is now** difference edges, split vertices, the state alone, two hops, and a readout linear by default.
+- **Finding the graph.** G1's search among all pairs failed in the quiet world. Difference edges give a false edge less to fit, and edges whose axes come from the bodies' positions would give it less still: around any loop of springs the displacements sum to zero, so all fifteen candidate axes of six bodies come from nine numbers.
+- **Sampling with the new graph** (G2 again), and **sixteen steps ahead** in the world of large swings.
+- **More seeds** before any of this is called settled.
+
+## Log
+
+- **5 Dec, the only run**: 37 minutes, one setting at a time on both cores, after a two-minute smoke run on one setting. The first learned graph is G3's run once more, reproduced to every digit printed."""
+
+
+def g4():
+    return [
+        md(f"""# G4 · A readout linear unless the world bends, and difference edges
+{TAG}
+
+G3d found what stands between G3's best learned graph and Part 1 at the main level: the readout's ReLU pairs, and learning, most of whose cost lies in the two parts of an edge that break a spring's action and reaction. G4 changes both: a readout that stays linear unless the data pay for bending, and edges whose two ends share one map."""),
+        headers("Part 2, first rung, fourth look: G3's graph with G3d's two remedies.", G4_NOW,
+                "Everything about the graph learned, at Part 1's accuracy: within twice its excess at both levels, "
+                "with a readout that still bends where the world does.",
+                "Fixed edges read three ways; tied and difference edges learned with G3's readout and with one linear "
+                "by default; perfect edges in N1's world of large swings."),
+        setup_cell("g4", IMPORTS),
+        code('F.ledger("g4")'),
+        md(G4_QUESTION, slide=True),
+        code('gruns = F.ensure_results("g4")'),
+        md("## The same edges, read three ways", slide=True),
+        code("F.g4_readouts(gruns);"),
+        code(G4_FIXED_SAY),
+        md("## Learned graphs", slide=True),
+        code("F.g4_learned(gruns);"),
+        code("F.g4_table(gruns)"),
+        code(G4_LEARNED_SAY),
+        md("## A world that bends", slide=True),
+        code("F.g4_swing(gruns);"),
+        code(G4_SWING_SAY),
+        md("## Inspection report", slide=True),
+        code(G4_REPORT),
+        md(G4_SAYS),
+        code("F.log(gruns)"),
+    ]
+
 
 G2_SAYS = r"""## What this says
 
@@ -630,7 +816,8 @@ rep.append({"characteristic": "Vertices alone get the coupling worse than the fr
             "status": "in" if all(a > b for a, b in ce) else "out"})
 viz.inspection_report(rep, title="The predictive graph as a sampler, 1 seed × 3 layouts × 2 levels")"""
 
-NOTEBOOKS = {"g1_memory": g1, "g1b_split": g1b, "g3_closed": g3, "g2_sampling": g2}
+NOTEBOOKS = {"g1_memory": g1, "g1b_split": g1b, "g3_closed": g3, "g3d_learning": g3d, "g4_readout": g4,
+             "g2_sampling": g2}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

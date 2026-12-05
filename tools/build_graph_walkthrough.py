@@ -353,7 +353,11 @@ $M$ is invertible, so the readout can express exactly what it could before; only
 
 $$R=\arg\min_R\ \sum_t\Big\|\text{target}(t+1)-\underbrace{R_{\text{lin}}^{\top}f_{\text{lin}}(t)}_{\text{linear in the input}}-\underbrace{R_{\text{bend}}^{\top}f_{\text{bend}}(t)}_{\text{the rest}}\Big\|^2+\lambda p\,\|R_{\text{lin}}\|^2+\mu p\,\|R_{\text{bend}}\|^2$$
 
-$\mu$ is chosen with $\lambda$ on the held-out training runs, from $10^{-8}$ to $1$ and $\infty$, where the readout is linear: the data decide whether the world bends. One Gram matrix serves every pair tried. *Worked example:* a state with $S^+=0.3$ and $S^-=-0.1$ has the ReLU pairs' features $<<lf_relu>>$ and, linear first, $<<lf_first>>$; the first entry, $0.4$, is what a linear readout sees.
+$\mu$ is chosen with $\lambda$ on the held-out training runs, from $10^{-8}$ to $1$ and $\infty$, where the readout is linear: the data decide whether the world bends. One Gram matrix serves every pair tried. *Worked example:* one state with $S^+=0.3$ and $S^-=-0.1$,
+
+$$\underbrace{<<lf_relu>>}_{\text{the ReLU pairs' features}}\ \xrightarrow{\ M\ }\ \underbrace{<<lf_first>>}_{\text{linear first}}$$
+
+and the first entry, $0.4=S^+-S^-$, is all a linear readout sees of it.
 
 """, **N) + code("pgraph", "ridge", "linear_first", "solve", "select_ridge", "Graph.vertex_view")))
 

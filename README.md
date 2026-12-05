@@ -37,7 +37,7 @@ studies/04-predictive-graph/   Part 2, the G series: every vertex (clamped to it
                           fixed reservoir and a readout that predicts its own next state; the edges' predictions feed
                           the vertices' reservoirs
     configs/, experiments/, results/, figures.py, build_notebooks.py
-    notebooks/            g1_memory, g1b_split, g3_closed, g2_sampling, executed
+    notebooks/            g1_memory, g1b_split, g3_closed, g3d_learning, g4_readout, g2_sampling, executed
 ```
 
 `nsp.study` holds the plumbing a study folder needs (configs, results, ledgers, logs, building the notebooks). Study 02 uses it; study 01 predates it and keeps its own copy.
@@ -58,7 +58,7 @@ python experiments/run_all.py                       # A1 to A6, three seeds each
 cd ../03-reservoir
 python experiments/run_all.py && python build_notebooks.py --execute --html   # R1, R1w, R2 (5 minutes), N1 (30 minutes)
 cd ../04-predictive-graph
-python experiments/run_all.py && python build_notebooks.py --execute --html   # G1 (about 1.5 hours on 2 cores), G1s, G1b, G3 (about 1 hour), G3s, G2
+python experiments/run_all.py && python build_notebooks.py --execute --html   # G1 (about 1.5 hours on 2 cores), G1s, G1b, G3 (about 1 hour), G3s, G3d (20 minutes), G4 (about 1 hour), G2
 python ../../tools/build_graph_walkthrough.py --html  # Part 2's walkthrough
 ```
 
@@ -145,9 +145,21 @@ Metrology terms, inverted on purpose: **actual** is the generated world (determi
   received a tick earlier from their own springs: a second hop, a tick late (for tied edges along the springs, a
   quarter of L^2 y(t - 1); tested). `send` chooses what an edge passes on: its predicted next state (`next`, G1's),
   its current state (`now`), or both. Every input is still known for the whole run, so training still filters whole
-  runs at once. G3 runs the three fixes together, one setting at a time (each takes about 3.4 GB). G3s sets the
-  same graphs' edges along the springs' true axes and learns only the readouts, to separate learning from the
-  machinery.
+  runs at once. G3 runs the three fixes together, one setting at a time (each takes about 3.4 GB; `run_all.py` starts
+  experiments side by side, so with under 8 GB run G3, G3d and G4 alone). G3s sets the same graphs' edges along the
+  springs' true axes and learns only the readouts, to separate learning from the machinery.
+- G1s's and G3's perfect edges solved their readout with a fixed ridge (1e-8 of the features' mean power) while every
+  learned graph chose its ridge on held-out runs; in the quiet world the fixed ridge held the split references back
+  (G3's design 6.5% instead of 5.0%). G3d solves every reference both ways and trains G3's best graph again, keeping
+  its edges (G3 did not), to put the true value of each part back. From G3d on, every predictor chooses its ridge
+  from `pgraph.FINE_RIDGES`, the same way; the published G1, G1s, G1b and G3 numbers are kept as they ran, with
+  correction notes in their notebooks.
+- `Graph.make(..., mu=...)` makes every readout linear by default: `linear_first` rewrites a tank's ON/OFF features,
+  per state, with the tank's response to the signed input first (the same span), and the rest takes its own ridge
+  `mu`, chosen with the ordinary one on held-out runs (`select_ridge(..., mus=NONLINEAR)`); `mu = inf` is a linear
+  readout. It needs tanks, which filter the ON and OFF halves of their input apart. `Spec.build(..., "diff")` makes
+  difference edges: tied edges whose two ends share one map (P^b = -P^a), the sheaf's coboundary. G4 prices both,
+  and runs perfect edges in N1's world of large swings.
 - `count_parameters` read a tank's Fourier kernel shape as the reservoir's size and miscounted tank readouts while G1
   ran; it now counts from the reservoirs themselves, and G1's notebook counts its graphs from the architecture.
 - G2's reservoir-noise sampler keeps the senses' own white noise and lets the reservoirs supply only the rest of the
