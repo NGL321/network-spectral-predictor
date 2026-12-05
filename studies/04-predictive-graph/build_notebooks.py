@@ -1,0 +1,580 @@
+"""Build the G series' presentation notebooks (Part 2: the predictive graph), then execute and export.
+
+    python build_notebooks.py                     # write the .ipynb files
+    python build_notebooks.py --execute --html    # ... run them and export code-free HTML to notebooks/html/
+
+Notebooks only display and trigger: the machinery is in `nsp`, the experiment scripts and `figures.py`.
+Every number in a finding is computed from the results when the notebook runs.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from nsp.study import build, code, headers, md, setup_cell
+
+STUDY = Path(__file__).resolve().parent
+TAG = ("*G series of network-spectral-predictor · Part 2, the predictive graph: every vertex and edge a reservoir that "
+       "predicts its own next state · actual = generated world, nominal = prediction*")
+PART1 = ("Part 1 ended with one designed tank per body and one shared readout looking across the graph through the "
+         "sheaf: within 0.6% of the exact Kalman filter's error variance at the main noise level and 4.0% at the "
+         "quietest (R1w), up to 64 steps ahead within a few percent (R2), carried to unseen layouts almost free. But "
+         "the sheaf was given, not learned, and the graph lived only in the readout. N1 showed ReLU hinges help only "
+         "where the world bends.")
+IMPORTS = "from nsp import config, viz"
+
+G1_QUESTION = r"""## The question
+
+**The world** is R1's, on R1's layouts and runs (the same named random streams): spherical pendulums on springs that pull only along their own axes, small swings, only the tilts measured with sense noise $\sigma$ (1% of the swing), and random jolts to the rates. The best possible predictor is the exact Kalman filter, and scores are, as in Part 1, error variance on the clean next tilt over the exact filter's.
+
+**The predictive graph.** Every body is a vertex clamped to its reading $y_v(t)$. Every spring is served by edge nodes that read both of its ends. One tick, edges first:
+
+$$\underbrace{s_j=P^a_jy_a+P^b_jy_b}_{\text{project (learned)}}\ \to\ \underbrace{c_j(t)=W_ec_j(t-1)+U_e\operatorname{onoff}(s_j)}_{\text{edge reservoir (fixed)}}\ \to\ \underbrace{\hat s_j(t+1)=R_e^{\top}f_j(t)}_{\text{its own next state}}\ \to\ \underbrace{m_b=\textstyle\sum_jE^b_j\hat s_j}_{\text{embed, sum (learned)}}$$
+
+$$\underbrace{c_v(t)=W_vc_v(t-1)+U_v\operatorname{onoff}\big([y_v;m_v]\big)}_{\text{vertex reservoir (fixed): its reading and its edges' predictions}}\ \to\ \underbrace{\hat y_v(t+1)=R_v^{\top}f_v(t)}_{\text{its own next reading}}$$
+
+with $\operatorname{onoff}(z)=[\max(0,z);\max(0,-z)]$ an ON/OFF pair of ReLUs (it loses nothing: ON − OFF = $z$), $f=[\operatorname{onoff}(c);1]$ what a readout sees, $P$ an edge's projections of its two ends, $E$ its embedding into its target, $R$ a readout. Readouts are solved in closed form on each node's own error; projections and embeddings learn from the vertices' error on held-out training runs, starting from a closed-form conditional fit (the walkthrough of Part 2, Part 6). The walkthrough derives every piece.
+
+**Graphs compared** (all on the true springs unless noted; every reservoir a copy of R1w's designed tank, one readout per family, unless noted):
+
+| Variant | What changes |
+| --- | --- |
+| vertex | no edges: each vertex's own reading only |
+| free | two edge nodes per spring, $u\to v$ and $v\to u$, each writing its target only |
+| pair | one edge node per spring, writing both ends, one learned embedding per end |
+| tied | as pair, each embedding its end's projection transposed: the sheaf's return path |
+| free_bilinear | free, plus a product channel $(Q^ay_a)\odot(Q^by_b)$ per edge |
+| free_allpairs | free, on every pair of bodies: do the springs stand out? |
+| free_leaky | free, with dense leaky random reservoirs (128 units per vertex, 32 per edge, plus two input taps) |
+| free_local | free, every node its own readout instead of one per family |
+
+**References on the same data:** the exact Kalman filter; Part 1's shared tank readout through one and two hops of the given sheaf; and *perfect edges*: the vertex tank fed the true spring pull, $L_{\mathcal F}\,y$, instead of learned messages.
+
+**Decisions made before the run, on seed 9 (which G1 does not use).** With perfect edges, a vertex built on random dense reservoirs left 10 to 14 times the exact filter's error variance (64 units) and 2 to 3 times (256); leaky random reservoirs 8–16% more (main level) and 55–150% more (quietest, erratic between draws); the designed tank 3.9–4.7% and 24–26%. So the default reservoir is the tank, and leaky random is a variant. Per-node readouts paid about 20% for their own fitting noise, so one readout serves each family, and per-node is a variant. An edge must read the difference across its spring: with a shared readout, each body's own spring axes can only arrive through its edges (reading only the source left 58–77% more even along the true axes). With true axes, free, pair and tied edges reached the perfect-edges bound at the main level on seed 9 (the quietest was not checked before the run; G1s measures both on G1's layouts). And the prediction proved sharply sensitive to the edges' axes: a quarter of a degree doubled the excess. Pairwise covariances started the edges at random angles; a joint conditional fit found them to about 0.3°, and gradient refinement to below 0.1°. So learning is a closed-form start, then 60 gradient steps.
+
+**Predictions**, sent before the run (for the architecture as first described; the decisions above came after, on seed 9): every edge configuration beats vertices alone by a wide margin (pass: halves its excess, at both levels); free edges land within 10% of the exact filter at the main level; learned edges align with their springs (pass: median under 5°); bilinear ties lifted in a linear world (pass: within ±25% of its excess); on all pairs, the springs stand out at AUROC ≥ 0.9."""
+
+
+def g1():
+    return [
+        md(f"""# G1 · The predictive graph, memory only
+{TAG}
+
+Part 2 opens. Every pendulum becomes a vertex clamped to its sense, every spring one or two edge nodes, and every node, vertex or edge, gets a fixed reservoir and a readout that predicts its own next state. The edges' predictions feed the vertices' memories. G1 asks the first question of any rebuild: on the same data, how close does it come to the best possible predictor, and to Part 1?"""),
+        headers("Part 2, first rung: the flat model rebuilt as a predictive graph (vertices clamped to their senses, "
+                "edges as nodes, a fixed reservoir and a self-predicting readout at every node), on Part 1's linear "
+                "world and data, in its memory role only.", PART1,
+                "Everything about the graph learned, in an architecture where every node predicts its own next state, "
+                "so that it can later sample, be clamped and learn by predictive coding, and bend, at Part 1's "
+                "accuracy.",
+                "Eight graphs on R1's layouts and runs, against the exact Kalman filter, Part 1's readouts and perfect "
+                "edges. Every edge starts from a closed-form conditional fit and is refined by the gradient of the "
+                "vertices' error."),
+        setup_cell("g1", IMPORTS),
+        code('F.ledger("g1")'),
+        md(G1_QUESTION, slide=True),
+        code('runs = F.ensure_results("g1")\nsigma = runs[0]["metrics"]["sigma"]'),
+        md("## The headline", slide=True),
+        code("F.g1_gap(runs);"),
+        code("F.g1_table(runs)"),
+        code(G1_HEADLINE),
+        md("## Learning the edges", slide=True),
+        code("F.g1_learning(runs);"),
+        code("F.g1_axes(runs);"),
+        code(G1_LEARNING),
+        md("## How precisely the edges must point", slide=True),
+        code('sruns = F.ensure_results("g1s")\nF.g1s_sensitivity(sruns);'),
+        code(G1_SENS),
+        md(REACH_INTRO, slide=True),
+        code("F.g1_reach(runs, sruns);"),
+        code("F.g1_forms_table(runs, sruns)"),
+        code(G1_REACH),
+        md("## Wiring every pair", slide=True),
+        code("F.g1_graph(runs);"),
+        code(G1_GRAPH),
+        md("## Gradient refinement", slide=True),
+        code("F.g1_curves(runs);"),
+        md("## One run, up close", slide=True),
+        code("F.g1_example(runs, sigma);"),
+        md("## Inspection report", slide=True),
+        code(G1_REPORT),
+        md(G1_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+G1_HEADLINE = r"""import numpy as np
+qs = F.levels(runs)
+qm, qq = (q for q in sorted(qs, reverse=True))
+e = lambda m, q: 100 * F.median_excess(runs, q, m)
+fmt = lambda x: viz.fmt(x, 2) + "%"
+F.say(f"On R1's layouts and runs, free edges leave {fmt(e('free', qm))} more error variance than the exact Kalman filter "
+      f"at the main level and {fmt(e('free', qq))} at the quietest (medians over layouts). Part 1's shared tank readout "
+      f"leaves {fmt(e('tank_shared1', qm))} and {fmt(e('tank_shared1', qq))} through one hop of the given sheaf, "
+      f"{fmt(e('tank_shared2', qm))} and {fmt(e('tank_shared2', qq))} through two. Perfect edges (the true spring pull "
+      f"fed to the same vertex tank and readout) leave {fmt(e('oracle_edges', qm))} and {fmt(e('oracle_edges', qq))}: the mark "
+      f"for this vertex and readout, one hop per tick. Vertices alone: {fmt(e('vertex', qm))} and {fmt(e('vertex', qq))}.")
+F.say("Edge configurations, main and quietest level: " + "; ".join(
+      f"{F.NAMES[m]} {fmt(e(m, qm))} and {fmt(e(m, qq))}" for m in ("free", "pair", "tied", "free_bilinear",
+                                                                   "free_allpairs", "free_leaky", "free_local")) + ".")"""
+
+G1_LEARNING = r"""start = lambda m, q: 100 * np.median([row["variants"][m]["start_over_exact"] - 1 for row in F.rows(runs, q)])
+ang = lambda m, q, key: np.median([row["variants"][m][key]["Pa"]["median"] for row in F.rows(runs, q)])
+F.say("What each stage of edge learning gives (free edges, main and quietest level): the closed-form start leaves "
+      f"{fmt(start('free', qm))} and {fmt(start('free', qq))}, gradient refinement {fmt(e('free', qm))} and "
+      f"{fmt(e('free', qq))}. The source projections sit a median {viz.fmt(ang('free', qm, 'start_axis_error_deg'), 2)}° "
+      f"and {viz.fmt(ang('free', qq, 'start_axis_error_deg'), 2)}° off their springs' axes at the start, "
+      f"{viz.fmt(ang('free', qm, 'axis_error_deg'), 2)}° and {viz.fmt(ang('free', qq, 'axis_error_deg'), 2)}° after.")"""
+
+G1_SENS = r"""srows = [row for r in sruns for row in r["metrics"]["rows"]]
+sq = lambda q: [row for row in srows if float(row["q"]) == float(q)]
+at = lambda q, key, deg: 100 * np.median([row[key][row["angles"].index(deg)] for row in sq(q)])
+F.say("With free edges along the true axes the graph leaves " + " and ".join(
+      f"{fmt(at(q, 'turn_P', 0))} at the {F.level_name(runs, q)} level" for q in (qm, qq)) +
+      ". Turning every edge's projections by a quarter of a degree "
+      "gives " + " and ".join(fmt(at(q, 'turn_P', 0.25)) for q in (qm, qq)) + "; by one degree, " +
+      " and ".join(fmt(at(q, 'turn_P', 1)) for q in (qm, qq)) + "; turning the embeddings instead costs less: " +
+      " and ".join(fmt(at(q, 'turn_E', 1)) for q in (qm, qq)) + " at one degree. An edge reading only its source, "
+      "along the true axis, leaves " + " and ".join(fmt(100 * np.median([row['source_only'] for row in sq(q)]))
+                                                     for q in (qm, qq)) + ".")
+F.say("What the edges pass on, along the true axes: their predicted next state (as in G1) leaves " +
+      " and ".join(fmt(at(q, 'turn_P', 0)) for q in (qm, qq)) + "; their current state instead, " +
+      " and ".join(fmt(100 * np.median([row['current_state'] for row in sq(q)])) for q in (qm, qq)) +
+      "; the exact pull (perfect edges), " + " and ".join(fmt(e('oracle_edges', q)) for q in (qm, qq)) + ".")"""
+
+REACH_INTRO = r"""## Reach, and the readout's size
+
+Two things separate G1's graph from Part 1's readout besides learning the edges, and G1s prices both with perfect edges (the true spring pull, as above), so that learning is out of the picture.
+
+**Reach.** While the senses are clamped, an edge reads its ends' readings, so a vertex hears its neighbours and never their neighbours: one hop per tick, and no more. Part 1's best readout looked two hops out. G1s feeds the vertex tank the true pull through one, two and three hops ($L_{\mathcal F}y$, $L_{\mathcal F}^2y$, $L_{\mathcal F}^3y$), and once with the second hop a tick late: how it would arrive if edges also read their ends' memories, which hold those ends' own messages.
+
+**The readout's size.** G1's vertex readout is shared by every vertex, but it sees each vertex whole: both directions' readings and messages, through ON/OFF pairs on the input and on the states, so $2\times(8\text{ channels}\times14\text{ states})+1=225$ features for each of 2 outputs, 450 numbers. Part 1's readout was one weight per tank feature, the same for both directions: 28 numbers through one hop. Every number a readout fits from data costs prediction error, and the best filter's own error is small (a few percent of the sense noise's variance in the quietest world), so the excess over it is where a readout's fitting noise shows. G1s reads the same perfect pulls out four ways: whole vertices or split ones (each vertex as two copies of one column, one per tilt direction, one readout for every direction of every vertex), each with or without the ReLU pairs. Split and linear is Part 1's form."""
+
+G1_REACH = r"""rr = lambda q, key: 100 * np.median([row["reach"][key] for row in sq(q)])
+F.say("Perfect edges through G1's readout, main and quietest level (medians over layouts): " + "; ".join(
+      f"{F.REACH[k]} {fmt(rr(qm, k))} and {fmt(rr(qq, k))}" for k in ("whole/1", "whole/2", "whole/2late", "whole/3")) +
+      f". Part 1's readout on the given sheaf: {fmt(e('tank_shared1', qm))} and {fmt(e('tank_shared1', qq))} through one "
+      f"hop, {fmt(e('tank_shared2', qm))} and {fmt(e('tank_shared2', qq))} through two.")
+F.say("The same perfect edges read out in Part 1's form (split, no ReLU pairs): " + " and ".join(
+      f"{fmt(rr(qm, k))} and {fmt(rr(qq, k))} through {F.REACH[k]}" for k in ("split_linear/1", "split_linear/2")) +
+      "; split with the ReLU pairs kept (G1b's form): " + " and ".join(
+      f"{fmt(rr(qm, k))} and {fmt(rr(qq, k))} through {F.REACH[k]}" for k in ("split/1", "split/2")) + ".")"""
+
+G1_GRAPH = r"""au ={q: [row["variants"]["free_allpairs"]["auroc"] for row in F.rows(runs, q)] for q in qs}
+F.say("With every pair wired, cutting a spring's edges costs the vertices more than cutting a non-spring's at AUROC " +
+      " and ".join(f"{np.median(au[q]):.2f} (median; layouts {', '.join(f'{a:.2f}' for a in au[q])}) at the "
+                   f"{F.level_name(runs, q)} level" for q in (qm, qq)) +
+      ". Part 1's transfer entropy between tanks reached 1.00 conditioned on the rest and 0.75 pairwise (R1).")"""
+
+G1_REPORT = r"""edge_variants = ("free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local")
+halves = {m: all(e(m, q) <= 0.5 * e("vertex", q) for q in qs) for m in edge_variants}
+rep = [{"characteristic": "Every edge configuration halves vertices-alone's excess, at both levels",
+        "nominal": "all", "actual": f"{sum(halves.values())} of {len(halves)}", "tolerance": "—",
+        "status": "in" if all(halves.values()) else "out"},
+       {"characteristic": "Free edges over the exact filter, main level (median)", "nominal": "≤ 10%",
+        "actual": fmt(e("free", qm)), "tolerance": "10%", "status": "in" if e("free", qm) <= 10 else "out"},
+       {"characteristic": "Free edges' source projections off their springs' axes (median, main level)",
+        "nominal": "< 5°", "actual": f'{ang("free", qm, "axis_error_deg"):.3f}°', "tolerance": "5°",
+        "status": "in" if ang("free", qm, "axis_error_deg") < 5 else "out"}]
+ratio = {q: e("free_bilinear", q) / e("free", q) for q in qs}
+rep.append({"characteristic": "Bilinear ÷ lifted excess (worst level)", "nominal": "0.8 to 1.25",
+            "actual": f"{max(ratio.values(), key=lambda r: abs(np.log(r))):.2f}", "tolerance": "±25%",
+            "status": "in" if all(0.8 <= r <= 1.25 for r in ratio.values()) else "out"})
+rep.append({"characteristic": "All pairs: springs against the rest (median AUROC, worse level)", "nominal": "≥ 0.9",
+            "actual": f"{min(np.median(au[q]) for q in qs):.2f}", "tolerance": "—",
+            "status": "in" if min(np.median(au[q]) for q in qs) >= 0.9 else "out"})
+viz.inspection_report(rep, title="The predictive graph in its memory role, 1 seed × 3 layouts × 2 levels")"""
+
+G1_SAYS = r"""## What this says
+
+**The graph works, and it is learned.** Every edge configuration at least halves the excess of vertices alone, which leave 193% and 675% more error variance than the exact filter (main and quietest level). The edges are learned from data, not given: the closed-form conditional fit points them within about 0.6° of their springs, and the gradient of the vertices' error takes them to 0.08° (main) and 0.04° (quietest). Four of the five registered predictions hold; the fifth, finding the springs among all pairs, fails in the quietest world.
+
+**On identical data, Part 2 is behind Part 1.** Free edges leave 8.2% (main) and 39% (quietest); Part 1's readout, with the sheaf given, leaves 1.9% and 20% through one hop, 0.6% and 3.6% through two. G1s takes the gap apart with perfect edges, so that learning is out of the picture:
+
+- *Reach.* Clamped senses give one hop per tick. Through G1's readout a second hop is worth nothing at the main level (3.9% either way) but takes the quietest from 23% to 14%, and arriving a tick late costs nothing. A third hop adds more readout than information.
+- *The readout's size.* Through two hops, G1's readout (674 numbers) leaves 3.9% and 14%; split vertices, ReLU pairs kept (169), 1.2% and 6.6%; Part 1's form (43), 0.66% and 5.0%, near Part 1's own 0.6% and 3.6%.
+- *What an edge passes on.* G1's edges embed their predicted next state. Along the true axes that leaves 5.2% and 33%, against 3.9% and 23% for the exact pull. Passing their current state instead leaves 4.1% and 23%, as good as the exact pull: a prediction fitted to the edge's own next state filters away part of what its vertex needs, most of all in the quiet world.
+- *Learning the axes.* From the true axes to the learned ones costs 5.2% → 8.2% and 33% → 39%. The prediction is that sensitive: turning every edge a quarter of a degree off its spring leaves 10% and 79%.
+
+So nothing in the architecture holds Part 2 below Part 1: with perfect edges reaching two hops and Part 1's readout form, its vertex comes within 1.3 points of Part 1's own numbers. What separates them are choices, each now priced: reach, the readout's size, what an edge passes on, and the precision of the learned axes.
+
+**The configurations.** Tied edges, the sheaf's own return path, do best at both levels (6.4% and 37%) and learn the fewest numbers (32): the symmetric wiring is the most data-efficient. Pair and free follow closely. Bilinear edges tie lifted ones (1.10× and 1.09× the excess), as a linear world says they must. Per-node readouts cost 3.3× and 2.1× the excess of shared ones: copies of one column are what makes the data enough. Leaky random reservoirs cost 1.5× and 2×, and broke down on one of the six settings (5,539%), where the held-out runs chose the smallest ridge on the grid.
+
+**All pairs.** With every pair wired, cutting a spring's edges costs the vertices more than cutting a non-spring's at AUROC 0.93, 1.00 and 1.00 at the main level, but 0.64, 0.70 and 1.00 in the quietest world, where the spring edges end up 20° off their axes (median) and the extra edges cost accuracy (46% and 285%). Part 1's transfer entropy between tanks, conditioned on the rest, found every spring (R1). Learning the edges of a given graph works; finding the graph among all pairs does not yet, in a quiet world.
+
+## Next
+
+- **G1b, split vertices**: G1's graphs with a readout a quarter the size, each vertex two copies of one column (its own notebook).
+- **Closing the loop**: edges that also read their ends' memories, which hold those ends' own messages, so a second hop arrives a tick later.
+- **What edges pass on**: their current state beside their prediction.
+- **All pairs, pruned**: cut the pairs whose edges are worth least, then refit.
+- **G2**: the same graph as a sampler (its own notebook).
+
+## Log
+
+- **4 Dec, the only run**: 1 seed × 3 layouts × 2 levels, 81 minutes on 2 cores. After its first setting was seen (layout 0, quietest), and while the rest ran, G1s was extended with reach, the readout's four forms and the current-state check, and G1b was added, its split readout checked on seed 9 first.
+- The parameter counts in the table above are counted from the architecture: the run's own counts read a tank's Fourier kernel as its size (fixed in `count_parameters`).
+- The true-axes note under *The question* rested on seed 9 at the main level. On G1's layouts, true-axis edges leave more than the exact pull at both levels (G1s)."""
+
+G1B_NOW = ("G1: the predictive graph works and learns its edges from data to within 0.08° of the springs, but on "
+           "Part 1's data its free edges leave 8.2% (main) and 39% (quietest) more error variance than the exact "
+           "Kalman filter, against Part 1's 0.6% and 3.6% with the sheaf given. G1s priced the difference with perfect "
+           "edges: through two hops, G1's readout (674 numbers) leaves 3.9% and 14%, a split one (169) 1.2% and 6.6%.")
+
+G1B_QUESTION = r"""## The question
+
+**What changes: only the vertices' readout.** In G1 each vertex's reservoir reads its whole reading and message, both directions, and one readout shared by every vertex maps its 225 features to both directions' next readings: 450 numbers. Here each vertex is two copies of one column, one per tilt direction $i$:
+
+$$\underbrace{c_{v,i}(t)=W\,c_{v,i}(t-1)+U\operatorname{onoff}\big([\,y_{v,i}(t);\ m_{v,i}(t)\,]\big)}_{\text{copy }(v,i)\text{: direction }i\text{ of its reading and of its message}}\quad\to\quad\underbrace{\hat y_{v,i}(t+1)=R^{\top}\big[\operatorname{onoff}(c_{v,i}(t));\,1\big]}_{\text{one readout }R\text{ for every vertex }v\text{ and direction }i}$$
+
+so the readout has 113 numbers, and every row of every direction of every vertex fits the same weights. The ReLU pairs stay. In the world's frame a pendulum is the same in every direction, so its own dynamics need no terms across directions; what couples the directions (a spring pulls along its own axis) arrives through the message, $m_v=\sum_jE_j\hat s_j$, whose embedding the edge learns. The edges, their closed-form start and their gradient refinement are G1's, and each graph is rebuilt from G1's own random stream, so every score pairs with G1's on the same layout and runs.
+
+**Why.** G1's notebook (*Reach, and the readout's size*) prices the readout with perfect edges: through the same pulls, G1's readout leaves far more than Part 1's form, and most of the difference is its size, not its ReLU pairs.
+
+**Decided before the run.** The split readout was found with perfect edges on G1's layout 0 (no learned edges seen with split vertices), then checked on seed 9, which G1 does not use: through two hops, split vertices with ReLU pairs left 7.9% and 8.0% (quietest level, two layouts) and 1.0% and 1.5% (main level), against 14.6%, 15.9%, 4.1% and 6.0% for G1's readout; Part 1's form (split, no ReLU pairs) gave Part 1's own numbers.
+
+**Predictions**, registered before the run: split free edges cut G1's free-edge excess by at least a quarter at the main level and do no worse at the quietest (medians over layouts); perfect edges into split vertices beat perfect edges into whole ones at both levels."""
+
+G1B_HEADLINE = r"""import numpy as np
+qs = F.levels(bruns)
+qm, qq = (q for q in sorted(qs, reverse=True))
+med = lambda r, q, m: 100 * F.median_excess(r, q, m)
+fmt = lambda x: viz.fmt(x, 2) + "%"
+F.say("Free edges, main and quietest level (medians over layouts): G1 " + f"{fmt(med(runs, qm, 'free'))} and "
+      f"{fmt(med(runs, qq, 'free'))}, split {fmt(med(bruns, qm, 'free_split'))} and {fmt(med(bruns, qq, 'free_split'))}. "
+      f"Tied: {fmt(med(runs, qm, 'tied'))} and {fmt(med(runs, qq, 'tied'))}, split {fmt(med(bruns, qm, 'tied_split'))} "
+      f"and {fmt(med(bruns, qq, 'tied_split'))}. Perfect edges: {fmt(med(runs, qm, 'oracle_edges'))} and "
+      f"{fmt(med(runs, qq, 'oracle_edges'))}, split {fmt(med(bruns, qm, 'oracle_split'))} and "
+      f"{fmt(med(bruns, qq, 'oracle_split'))}. Part 1 through one hop: {fmt(med(bruns, qm, 'tank_shared1'))} and "
+      f"{fmt(med(bruns, qq, 'tank_shared1'))}; through two: {fmt(med(bruns, qm, 'tank_shared2'))} and "
+      f"{fmt(med(bruns, qq, 'tank_shared2'))}.")
+ang = lambda r, m, q, key: np.median([row["variants"][m][key]["Pa"]["median"] for row in F.rows(r, q)])
+F.say("Where the split free edges point (source projection off the spring's axis, median over edges, then layouts): "
+      f"{viz.fmt(ang(bruns, 'free_split', qm, 'start_axis_error_deg'), 2)}° and "
+      f"{viz.fmt(ang(bruns, 'free_split', qq, 'start_axis_error_deg'), 2)}° at the closed-form start, "
+      f"{viz.fmt(ang(bruns, 'free_split', qm, 'axis_error_deg'), 2)}° and "
+      f"{viz.fmt(ang(bruns, 'free_split', qq, 'axis_error_deg'), 2)}° after refinement (G1: "
+      f"{viz.fmt(ang(runs, 'free', qm, 'axis_error_deg'), 2)}° and {viz.fmt(ang(runs, 'free', qq, 'axis_error_deg'), 2)}°).")"""
+
+G1B_REPORT = r"""ratio = {q: F.median_excess(bruns, q, "free_split") / F.median_excess(runs, q, "free") for q in qs}
+perf = {q: F.median_excess(bruns, q, "oracle_split") / F.median_excess(runs, q, "oracle_edges") for q in qs}
+rep = [{"characteristic": "Split free edges ÷ G1's free edges, main level (median excess)", "nominal": "≤ 0.75",
+        "actual": f"{ratio[qm]:.2f}", "tolerance": "0.75", "status": "in" if ratio[qm] <= 0.75 else "out"},
+       {"characteristic": "Split free edges ÷ G1's free edges, quietest level (median excess)", "nominal": "≤ 1",
+        "actual": f"{ratio[qq]:.2f}", "tolerance": "1", "status": "in" if ratio[qq] <= 1 else "out"},
+       {"characteristic": "Perfect edges, split ÷ whole vertices (both levels)", "nominal": "< 1",
+        "actual": ", ".join(f"{perf[q]:.2f}" for q in (qm, qq)), "tolerance": "1",
+        "status": "in" if all(v < 1 for v in perf.values()) else "out"}]
+viz.inspection_report(rep, title="Split vertices against whole ones, 1 seed × 3 layouts × 2 levels")"""
+
+G1B_SAYS = r"""## What this says
+
+**A smaller readout helps wherever reach does not bind.** At the main level, split vertices improve every graph on every layout: free edges from 8.2% to 5.9%, pair from 7.9% to 5.3%, tied from 6.4% to 3.5%, perfect edges from 3.9% to 2.5%. Tied edges with split vertices are now within a factor of two of Part 1's one-hop readout (1.9%). In the quietest world they change almost nothing for learned edges (free 39% → 40%, tied 37% → 37%, each better on two layouts of three and worse on one), while perfect edges improve from 23% to 21%. There one hop is the binding limit: in G1s the split readout's large gain came with the second hop (21% → 6.6%).
+
+**As registered:** free edges at the main level land at 0.73 times G1's excess (pass mark 0.75), perfect edges improve at both levels, and at the quietest level free edges miss "no worse" by 3% (1.03 times G1's), within the spread between layouts.
+
+**Vertices alone get worse when split** (193% → 206%, 675% → 722%). A vertex alone can still use the coupling between its own two directions, which its springs' fixed axes create, and a split vertex cannot see it. With edges that coupling arrives in the messages, as the derivation assumed.
+
+**The edges learn just as well.** The closed-form start and the gradient point the split graphs' edges as precisely as G1's: 0.08° and 0.03° after refinement.
+
+So the split readout is worth keeping. It costs nothing where reach binds, removes a quarter to a half of the excess where it does not, and, by G1s, it is the readout that makes a second hop pay.
+
+## Next
+
+- **G3, the fixes together**: split vertices, edges that pass their current state beside their prediction, and the loop closed so that a second hop arrives a tick later.
+
+## Log
+
+- **4 Dec, the only run**, one thread, 43 minutes. Designed while G1 ran, after G1's first setting and a perfect-edge comparison of readouts on G1's layout 0 (now part of G1s); the split readout was checked on seed 9 before this run."""
+
+
+def g1b():
+    return [
+        md(f"""# G1b · Split vertices: one small readout for every direction
+{TAG}
+
+G1's graphs, with one change: each vertex becomes two copies of one column, one per tilt direction, so one readout of 113 numbers serves every direction of every vertex, where G1's served whole vertices with 450. Everything else, edges and learning and data, is G1's."""),
+        headers("Part 2, first rung, second look: the predictive graph with a readout the size of the data.",
+                G1B_NOW,
+                "Everything about the graph learned, in an architecture where every node predicts its own next state, "
+                "at Part 1's accuracy.",
+                "G1's four main graphs (vertices alone, free, tied and pair edges) and perfect edges, rebuilt from G1's "
+                "random streams with split vertices, against G1 itself, the exact Kalman filter and Part 1."),
+        setup_cell("g1b", IMPORTS),
+        code('F.ledger("g1b")'),
+        md(G1B_QUESTION, slide=True),
+        code('runs = F.ensure_results("g1")\nbruns = F.ensure_results("g1b")'),
+        md("## The headline", slide=True),
+        code("F.g1b_pairs(runs, bruns);"),
+        code("F.g1b_table(runs, bruns)"),
+        code(G1B_HEADLINE),
+        md("## Inspection report", slide=True),
+        code(G1B_REPORT),
+        md(G1B_SAYS),
+        code("F.log(bruns)"),
+    ]
+
+
+G3_NOW = ("G1 and G1b: learned edges leave 8.2% (free) and 6.4% (tied) more error variance than the exact Kalman filter at "
+          "the main level, 5.9% and 3.5% with split vertices, and 37–40% at the quietest either way, against Part 1's 0.6% "
+          "and 3.6% with the sheaf given. G1s traced what split vertices leave to reach (a vertex hears its neighbours, "
+          "never theirs) and to edges that pass on their prediction rather than their state.")
+
+G3_QUESTION = r"""## The question
+
+**What changes.** Three things G1s and G1b priced, together. Each vertex is split (G1b). Each edge passes on its current state beside its prediction. And each edge also reads, through the same projections, the messages its two ends received a tick earlier from their own springs: a second hop. One tick, for edge $j$ with ends $a$ and $b$:
+
+$$\underbrace{s^{(1)}_j(t)=P^a_jy_a(t)+P^b_jy_b(t)}_{\text{first hop: the readings}}\qquad\underbrace{n_v(t)=\sum_{j\text{ writing }v}E_j\,s^{(1)}_j(t)}_{\text{what vertex }v\text{ hears from its springs now}}\qquad\underbrace{s^{(2)}_j(t)=P^a_j\,n_a(t-1)+P^b_j\,n_b(t-1)}_{\text{second hop: what the ends heard, a tick late}}$$
+
+The edge's reservoir reads both, $s_j=[\,s^{(1)}_j;\ s^{(2)}_j\,]$, and its readout predicts both, $\hat s_j(t+1)$. Each vertex copy $(v,i)$ then reads direction $i$ of its reading and of four messages, the current state and the prediction of each hop, all through the same embedding:
+
+$$\underbrace{c_{v,i}(t)=W\,c_{v,i}(t-1)+U\operatorname{onoff}\Big(\big[\,y_{v,i};\ \underbrace{m^{(1)}_{v,i};\ \hat m^{(1)}_{v,i}}_{\text{first hop: now, next}};\ \underbrace{m^{(2)}_{v,i};\ \hat m^{(2)}_{v,i}}_{\text{second hop: now, next}}\,\big](t)\Big)}_{\text{the split vertex's reservoir, fixed}},\qquad m^{(h)}_v=\sum_jE_j\,s^{(h)}_j(t),\quad \hat m^{(h)}_v=\sum_jE_j\,\hat s^{(h)}_j(t+1)$$
+
+**Why it should work.** For tied edges along the springs' axes ($P^a=n^{\top}/\sqrt2$, $P^b=-n^{\top}/\sqrt2$, $E=P^{\top}$) the first hop sends $\tfrac12L_{\mathcal F}\,y(t)$ and the second $\tfrac14L_{\mathcal F}^2\,y(t-1)$ (tested): the pull, and the pull on the pull, which G1s found worth as much a tick late as on time. Nothing new is learned: the second hop reuses each edge's projection and embedding, and the gradient of the vertices' error flows through both hops.
+
+**Graphs compared** (all split vertices, every reservoir a copy of R1w's tank, closed-form start and gradient refinement as in G1):
+
+| Variant | Edges | Sent | Hops |
+| --- | --- | --- | --- |
+| tied_both_2 | tied (the sheaf's return path) | current state and prediction | 2 |
+| free_both_2 | free (two directed nodes per spring) | current state and prediction | 2 |
+| tied_now_2 | tied | current state only | 2 |
+| tied_both_1 | tied | current state and prediction | 1 |
+
+**References on the same data:** the exact Kalman filter; Part 1 through one and two hops of the given sheaf; perfect edges into split vertices through one hop, and through two with the second a tick late (the true pulls; G1s's oracle). The last is what this design could do with its edges exact.
+
+**Predictions**, registered before the run: (1) the published pass mark, tied edges with state and prediction through two hops within twice Part 1's two-hop excess at both levels, which we expect to fail, since perfect edges in this design leave about 1.3% and 6.5% (G1s); (2) learning costs at most 1.5 times perfect edges at the main level and 2 times at the quietest; (3) the second hop cuts the quietest excess to at most 0.6 times one hop's; (4) the prediction adds nothing beside the state (state and prediction at least 0.95 times state only, both levels); (5) tied edges do at least as well as free ones, both levels."""
+
+G3_HEADLINE = r"""import numpy as np
+qs = F.levels(runs)
+qm, qq = (q for q in sorted(qs, reverse=True))
+e = lambda m, q: 100 * F.median_excess(runs, q, m)
+fmt = lambda x: viz.fmt(x, 2) + "%"
+F.say("Medians over layouts, main and quietest level: " + "; ".join(
+      f"{F.G3_NAMES[m]} {fmt(e(m, qm))} and {fmt(e(m, qq))}"
+      for m in ("tied_both_2", "free_both_2", "tied_now_2", "tied_both_1", "perfect_2late", "perfect_1",
+                "tank_shared2", "tank_shared1")) + ".")
+ang = lambda m, q, key: np.median([row["variants"][m][key]["Pa"]["median"] for row in F.rows(runs, q)])
+F.say("Where the tied edges point (projection off the spring's axis, median over edges, then layouts): "
+      f"{viz.fmt(ang('tied_both_2', qm, 'start_axis_error_deg'), 2)}° and "
+      f"{viz.fmt(ang('tied_both_2', qq, 'start_axis_error_deg'), 2)}° at the closed-form start, "
+      f"{viz.fmt(ang('tied_both_2', qm, 'axis_error_deg'), 2)}° and {viz.fmt(ang('tied_both_2', qq, 'axis_error_deg'), 2)}° "
+      "after refinement through both hops.")"""
+
+G3_TRUE_INTRO = r"""## Learning, or the machinery?
+
+Between learned edges and perfect ones sit two things: learning the axes, and the machinery itself (each edge's reservoir and readout, the embedding's scale, what is sent). G3s sets every edge of G3's graphs along its spring's true axis, learns nothing but the readouts, and so measures the machinery alone."""
+
+G3_TRUE = r"""srows = [row for r in sruns for row in r["metrics"]["rows"]]
+true = lambda m, q: 100 * np.median([row["true_axes"][m] for row in srows if float(row["q"]) == float(q)])
+F.say("Tied edges, state and prediction, two hops, main and quietest level: learned " +
+      f"{fmt(e('tied_both_2', qm))} and {fmt(e('tied_both_2', qq))}; along the true axes {fmt(true('tied_both_2', qm))} "
+      f"and {fmt(true('tied_both_2', qq))}; perfect edges {fmt(e('perfect_2late', qm))} and "
+      f"{fmt(e('perfect_2late', qq))}.")"""
+
+G3_REPORT = r"""mark = {q: 2 * e("tank_shared2", q) for q in qs}
+learn = {q: e("tied_both_2", q) / e("perfect_2late", q) for q in qs}
+hop = e("tied_both_2", qq) / e("tied_both_1", qq)
+pred = {q: e("tied_both_2", q) / e("tied_now_2", q) for q in qs}
+rep = [{"characteristic": "Tied, state + prediction, 2 hops ÷ Part 1's two-hop excess (both levels)",
+        "nominal": "≤ 2", "actual": ", ".join(f"{e('tied_both_2', q) / e('tank_shared2', q):.1f}" for q in (qm, qq)),
+        "tolerance": "2", "status": "in" if all(e("tied_both_2", q) <= mark[q] for q in qs) else "out"},
+       {"characteristic": "Learned ÷ perfect edges in the same design (main, quietest)", "nominal": "≤ 1.5, ≤ 2",
+        "actual": f"{learn[qm]:.2f}, {learn[qq]:.2f}", "tolerance": "—",
+        "status": "in" if learn[qm] <= 1.5 and learn[qq] <= 2 else "out"},
+       {"characteristic": "Two hops ÷ one hop, quietest level (tied, state + prediction)", "nominal": "≤ 0.6",
+        "actual": f"{hop:.2f}", "tolerance": "0.6", "status": "in" if hop <= 0.6 else "out"},
+       {"characteristic": "State + prediction ÷ state only (tied, 2 hops; both levels)", "nominal": "≥ 0.95",
+        "actual": ", ".join(f"{pred[q]:.2f}" for q in (qm, qq)), "tolerance": "—",
+        "status": "in" if all(v >= 0.95 for v in pred.values()) else "out"},
+       {"characteristic": "Tied ÷ free (2 hops, state + prediction; both levels)", "nominal": "≤ 1",
+        "actual": ", ".join(f"{e('tied_both_2', q) / e('free_both_2', q):.2f}" for q in (qm, qq)), "tolerance": "1",
+        "status": "in" if all(e("tied_both_2", q) <= e("free_both_2", q) for q in qs) else "out"}]
+viz.inspection_report(rep, title="The fixes together, 1 seed × 3 layouts × 2 levels")"""
+
+G3_SAYS = r"""## What this says
+
+**The second hop is what the quiet world needed.** With one hop, tied edges leave 26% more error variance than the exact filter at the quietest level (G1b's split tied edges: 37%). With the second hop, arriving a tick late, they leave 8.9% sending state and prediction, and 6.5% sending the state alone. At the main level the second hop takes 3.4% to 2.7% (2.3% state only).
+
+**Sending the state is enough; the prediction only adds readout.** State and prediction leave 1.15 times (main) and 1.36 times (quietest) the excess of the state alone. The prediction carries nothing the vertex's own reservoir cannot make from the state, and its extra channels enlarge the vertex readout from 169 numbers to 281.
+
+**As registered,** the published pass mark fails: the G3 graph leaves 2.7% and 8.9%, 4.5 and 2.4 times Part 1's 0.6% and 3.6%, against a mark of 2. Learning costs 2.0 times perfect edges at the main level (mark 1.5) and 1.4 times at the quietest (mark 2). The other three hold: the second hop (0.34 times one hop's excess at the quietest), the prediction's uselessness (1.15 and 1.36) and tied over free (0.64 and 0.54 times).
+
+**The best learned graph,** tied edges sending the state alone through two hops, leaves 2.3% and 6.5%. In the quietest world that is within twice Part 1's excess (6.5% against 7.2%) and as good as perfect edges (6.5%); at the main level it is 3.9 times Part 1.
+
+**What is left is at the main level, and it is two things.** The first is learning. Along the true axes (G3s) the two-hop graphs leave 1.4–1.5% at the main level and 5.0–6.4% at the quietest, so learning costs the tied graphs 1.6 to 1.9 times at the main level and 1.3 to 1.5 times at the quietest. The angle of the learned axes probably explains little of that: they sit 0.04–0.06° off, and in G1's graph turning every edge by 0.1° cost 1.24 times at the main level (G1s). Other things are learned too, among them the lengths of each edge's two projections, which must match for the edge to read the pure difference across its spring (a 1% mismatch leaks as much of one end's motion as a 0.6° turn). Which of them costs is not yet measured. The second is the readout's ReLU pairs. Even with exact axes the design stays at about two and a half times Part 1 at the main level, and G1s puts most of that remainder in the pairs, on the readout's input and on its states, which make it four times the size of Part 1's linear form: perfect edges through two hops leave 1.2% with them and 0.66% without.
+
+**Tied beats free again, by more than before** (2.7% against 4.2%, 8.9% against 16%). Along the true axes the two do the same (1.4% and 6.0% tied, 1.5% and 6.4% free), so the difference is learning: free edges learn three times the numbers (96 against 32). Their source projections learn as well as tied edges' (0.08° and 0.02° off), but their projection of the end they write into does not improve (0.39° to 0.42° at the main level, 0.28° to 0.40° at the quietest), probably because that end's own reading stands in for it and little gradient reaches it.
+
+## Next
+
+- **The Part 2 baseline is now** tied edges, split vertices, the state alone, two hops.
+- **Close the learning gap at the main level**: first find what in the learned edges costs it, by putting the true value back one part at a time (each map's angle, each edge's two lengths), then a longer or better-conditioned refinement aimed at that part. This needs the learned edges, which G3 did not keep; the next run saves them.
+- **A readout that is linear unless the data says otherwise**: ON/OFF weights held together until the world bends, to remove the ReLU pairs' price in a linear world and keep them for one that bends.
+- **Then the same graph where it matters**: in N1's world of large swings, and as a sampler (G2).
+
+## Log
+
+- **4 Dec, the only run**: 68 minutes, one setting at a time on both cores. A first attempt ran two settings at once and one was killed for memory (3.4 GB each against a 6 GB limit); the setting it had finished (layout 0, main level) matched this run exactly. G3s ran afterwards, 3 minutes."""
+
+
+def g3():
+    return [
+        md(f"""# G3 · The fixes together: split vertices, current states, a second hop
+{TAG}
+
+G1 found the learned graph behind Part 1, and G1s and G1b took the gap apart. G3 puts the fixes together: split vertices, edges that pass on their current state beside their prediction, and a second hop that arrives a tick late, all learned from the data as in G1."""),
+        headers("Part 2, first rung, third look: G1's graph with the three fixes G1s and G1b priced, together.",
+                G3_NOW,
+                "Everything about the graph learned, at Part 1's accuracy: within twice its two-hop excess at both "
+                "levels.",
+                "Tied and free edges with all three fixes, two ablations (no prediction in the message, no second "
+                "hop), and perfect edges in the same design, on G1's layouts and runs."),
+        setup_cell("g3", IMPORTS),
+        code('F.ledger("g3")'),
+        md(G3_QUESTION, slide=True),
+        code('runs = F.ensure_results("g3")'),
+        md("## The headline", slide=True),
+        code("F.g3_gap(runs);"),
+        code("F.g3_table(runs)"),
+        code(G3_HEADLINE),
+        md(G3_TRUE_INTRO, slide=True),
+        code('sruns = F.ensure_results("g3s")\nF.g3_true_table(runs, sruns)'),
+        code(G3_TRUE),
+        md("## Inspection report", slide=True),
+        code(G3_REPORT),
+        md(G3_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+G2_SAYS = r"""## What this says
+
+**As a sampler, the graph is already good.** One step ahead, the free graph's Gaussian finds the next reading only 0.005 (main) and 0.009 (quietest) nats per tilt less likely than the exact filter's predictive distribution does, and its 90% intervals hold 89.9% and 89.8% of readings. Run on its own for 20 seconds, its prediction plus noise becoming the next reading, it matches the real runs' spectrum and the springs' coupling about as closely as the world's own dynamics do. Vertices alone, with the same kind of noise, get the coupling 16 and 47 times more wrong: the coupling is what the edges carry.
+
+**Why one step ahead looks so close.** The next reading's spread is mostly sense noise: the exact filter's own error on the clean tilt is 13% (main) and 4% (quietest) of the sense noise's variance. The free graph's 8% and 39% more clean error widen the predictive variance by only about 1% and 1.5%, which is 0.005 and 0.009 nats per tilt. Part 1's two-hop readout is closer still (+0.0006 and +0.0010). The log-likelihood tests calibration well and accuracy weakly; G1's clean-tilt score is the sharp test.
+
+**Noise in the reservoirs.** With the senses keeping only their own white noise, the reservoirs had to supply 11% (main) and 5% (quietest) of the one-step spread: about 3×10⁻⁵ and 1.5×10⁻⁵ per unit per tick. At the quietest level that sampler does as well as noise at the senses (spectrum 1.04 times the world's own distance, coupling error 0.003). At the main level it misses the registered mark, 2.3 times the world's own distance against 2. All samplers' spectra stay within 0.08 log₁₀ units of the real one at every frequency, though, and the world's own distance varies twofold between layouts, so with ten test runs this measure separates little but vertices alone.
+
+**Free runs test the dynamics more than the noise.** Every sampler starts at the end of the burn-in, where the swing is already set, and over twenty seconds a lightly damped world changes little: in the example above the generated runs lie on top of the real one. So variance (every sampler, vertices alone included, within 1% of the real runs'), spectrum and coupling mostly say whether a model's own dynamics carry the swing correctly; what they do show clearly is that without edges the springs' coupling is lost. Runs from rest, or minutes long, would test the noise itself.
+
+## Next
+
+- **Noise shaped like the world's**: in the reservoirs' fast modes, or along the directions the readout uses, rather than every unit alike.
+- **Longer free runs, from rest**, so that variance and drift can tell samplers apart.
+- **Sampling with split vertices and with the loop closed**, once those are in place.
+
+## Log
+
+- **4 Dec, the only run.** Before it, the reservoir sampler was changed to keep the senses' own white noise (above about 0.05 cycles per tick the readings' spectrum is sense noise). G1's graphs were rebuilt from G1's streams on one thread instead of two, so their numbers can differ from G1's in the last digits."""
+
+
+def g2():
+    return [
+        md(f"""# G2 · The predictive graph as a sampler
+{TAG}
+
+G1 used each node's readout for its mean. In your design each reservoir stands in for what cannot be measured, so that sampling it through the readout should look like sampling the senses. G2 tests that, in short order after G1, while the memory role is fresh: one step ahead as a distribution, and running on its own."""),
+        headers("Part 2, second rung: G1's graph in its sampling role, beside the memory role.",
+                "G1: see its notebook. " + PART1,
+                "A predictive graph whose prediction, plus its own noise, can stand in for the senses: the same "
+                "distribution one step ahead, and runs that look like the world's when it runs on its own.",
+                "G1's free graph and vertices alone (rebuilt from G1's streams) and Part 1's best readout, each turned "
+                "into a Gaussian one step ahead and a free-running generator, against the exact filter's predictive "
+                "distribution and the world's own dynamics. Noise enters at the senses or in the reservoirs."),
+        setup_cell("g2", IMPORTS),
+        code('F.ledger("g2")'),
+        md(G2_QUESTION, slide=True),
+        code('runs = F.ensure_results("g2")'),
+        md("## One step ahead, as a distribution", slide=True),
+        code("F.g2_one_step(runs);"),
+        code(G2_ONE),
+        md("## Running on its own", slide=True),
+        code("F.g2_free_run(runs);"),
+        code("F.g2_example(runs, world.dt);"),
+        code(G2_FREE),
+        md("## Inspection report", slide=True),
+        code(G2_REPORT),
+        md(G2_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+G2_QUESTION = r"""## The question
+
+**One step ahead.** Each model's prediction becomes the mean of a Gaussian over the next readings of all $2n$ tilts, with the model's own one-step error covariance $\Sigma$ on the training runs as its spread:
+
+$$p\big(y(t+1)\,\big|\,y(\le t)\big)=\mathcal N\big(\hat y(t+1),\,\Sigma\big)\qquad\text{against the best possible:}\qquad\mathcal N\big(C\hat x(t+1|t),\ \underbrace{CP(t+1|t)C^{\top}+\sigma^2I}_{\text{the exact filter's predictive covariance}}\big)$$
+
+with $\hat x(t+1|t)$ and $P(t+1|t)$ the exact Kalman filter's prediction and its covariance, $C$ picking the tilts out of the state. Scored by the negative log-likelihood of the actual next reading (nats per tilt, over the exact filter's), and by how often each reading falls in its central 90% interval.
+
+**Running on its own.** From the end of the burn-in each model runs the rest of the run on its own: its prediction plus noise becomes the next reading (`Stepper`, walkthrough Part 8). Noise enters
+
+- *at the senses:* a draw from $\mathcal N(0,\Sigma)$ added to each prediction; or
+- *mostly in the reservoirs:* the senses keep only their own white noise ($\sigma^2$ per tilt, known), and Gaussian noise added to every vertex reservoir unit each tick supplies the rest of $\Sigma$, the part the unmeasured world adds: it is scaled so that, teacher-forced on the training runs, it adds $\operatorname{tr}\Sigma/2n-\sigma^2$ of variance per tilt to the predictions. This is the sampler the design asks for: the reservoirs stand in for what cannot be measured, and their own fluctuations, carried by the readout, should look like the world's.
+
+The runs each sampler generates are compared with the real test runs over the same span: variance (ratio), spectrum (RMS distance of log₁₀ power up to 0.1 cycles per tick; the pendulums sit near 0.016), and how strongly each spring's two ends move together along its axis (error in their correlation). The world's own dynamics, started from the exact filter's estimate, is the best possible sampler: its distance from the real runs is the sampling noise.
+
+**Samplers:** G1's free graph (noise at the senses, and in the reservoirs), G1's vertices alone (noise at the senses), Part 1's two-hop tank readout stepped in closed loop (noise at the senses), and the world's own dynamics.
+
+**Decided before the run, from the world's noise alone:** the senses' white noise ($\sigma^2$ per tilt, flat) is the readings' whole spectrum above about 0.05 cycles per tick, where the swings' power falls below it. A reservoir sampler that emitted bare predictions would sit about 0.75 log₁₀ units off there however right its dynamics, so the senses keep their own noise in every sampler, and the reservoirs supply only the rest.
+
+**Predictions**, registered before the run: one step ahead, the free graph's distribution sits within 0.05 nats per tilt of the exact filter's at both levels, and its 90% intervals hold 88–92% of readings; running on its own with noise at the senses, its variance is within 25% of the real runs' and its spectrum distance within twice the world's own (the sampling-noise floor); noise in the reservoirs does as well; vertices alone get the springs' coupling worse than the free graph."""
+
+G2_ONE = r"""import numpy as np
+qs = F.levels(runs)
+qm, qq = (q for q in sorted(qs, reverse=True))
+med = lambda q, m, key: np.median([row["one_step"][m][key] for row in F.rows(runs, q)])
+F.say("One step ahead, extra nats per tilt over the exact filter (medians over layouts, main and quietest level): " +
+      "; ".join(f"{F.G2_NAMES[m]} {med(qm, m, 'excess_nll'):+.3f} and {med(qq, m, 'excess_nll'):+.3f}"
+                for m in ("free", "tank_shared2", "vertex")) + ". Share of readings inside the 90% interval: " +
+      "; ".join(f"{F.G2_NAMES[m]} {100 * med(qm, m, 'coverage'):.1f}% and {100 * med(qq, m, 'coverage'):.1f}%"
+                for m in ("exact", "free", "tank_shared2", "vertex")) + ".")"""
+
+G2_FREE = r"""fr = lambda q, m, key: np.median([row["free_run"][m][key] for row in F.rows(runs, q)])
+names = ("true_model", "free_sense", "free_reservoir", "tank_shared2", "vertex_sense")
+F.say("Running on their own (medians over layouts, main and quietest level). Variance over the real runs': " +
+      "; ".join(f"{F.G2_NAMES[m]} {fr(qm, m, 'var_ratio'):.2f} and {fr(qq, m, 'var_ratio'):.2f}" for m in names) +
+      ". Spectrum distance: " + "; ".join(f"{F.G2_NAMES[m]} {fr(qm, m, 'spectrum_distance'):.3f} and "
+                                          f"{fr(qq, m, 'spectrum_distance'):.3f}" for m in names) +
+      ". Error in the springs' coupling: " + "; ".join(f"{F.G2_NAMES[m]} {fr(qm, m, 'coupling_error'):.3f} and "
+                                                      f"{fr(qq, m, 'coupling_error'):.3f}" for m in names) + ".")
+share = lambda q: 100 * np.median([row["reservoir_share"] for row in F.rows(runs, q)])
+scale = lambda q: np.median([row["reservoir_noise_scale"] for row in F.rows(runs, q)])
+F.say(f"Noise in the reservoirs supplied {share(qm):.0f}% (main) and {share(qq):.0f}% (quietest) of the one-step spread, the "
+      f"senses' own white noise the rest: {viz.fmt(scale(qm), 2)} and {viz.fmt(scale(qq), 2)} per unit per tick (medians "
+      f"over layouts), against tilts of about 0.1.")"""
+
+G2_REPORT = r"""worst = lambda m, key, f=max: f(med(q, m, key) for q in qs)
+rep = [{"characteristic": "Free graph: extra nats per tilt over the exact filter (worse level)", "nominal": "≤ 0.05",
+        "actual": f'{worst("free", "excess_nll"):.4f}', "tolerance": "0.05",
+        "status": "in" if worst("free", "excess_nll") <= 0.05 else "out"},
+       {"characteristic": "Free graph: share inside the 90% interval (both levels)", "nominal": "88–92%",
+        "actual": f"{100 * med(qm, 'free', 'coverage'):.1f}%, {100 * med(qq, 'free', 'coverage'):.1f}%",
+        "tolerance": "±2 points",
+        "status": "in" if all(0.88 <= med(q, "free", "coverage") <= 0.92 for q in qs) else "out"}]
+for m, label in (("free_sense", "noise at the senses"), ("free_reservoir", "noise in the reservoirs")):
+    vr = [fr(q, m, "var_ratio") for q in qs]
+    sd = [fr(q, m, "spectrum_distance") / fr(q, "true_model", "spectrum_distance") for q in qs]
+    rep.append({"characteristic": f"Free graph, {label}: variance ÷ real (both levels)", "nominal": "0.75 to 1.25",
+                "actual": ", ".join(f"{v:.2f}" for v in vr), "tolerance": "±25%",
+                "status": "in" if all(0.75 <= v <= 1.25 for v in vr) else "out"})
+    rep.append({"characteristic": f"Free graph, {label}: spectrum distance ÷ the world's own (both levels)",
+                "nominal": "≤ 2", "actual": ", ".join(f"{v:.2f}" for v in sd), "tolerance": "2",
+                "status": "in" if all(v <= 2 for v in sd) else "out"})
+ce = [(fr(q, "vertex_sense", "coupling_error"), fr(q, "free_sense", "coupling_error")) for q in qs]
+rep.append({"characteristic": "Vertices alone get the coupling worse than the free graph (both levels)",
+            "nominal": "worse", "actual": ", ".join(f"{a:.3f} vs {b:.3f}" for a, b in ce), "tolerance": "—",
+            "status": "in" if all(a > b for a, b in ce) else "out"})
+viz.inspection_report(rep, title="The predictive graph as a sampler, 1 seed × 3 layouts × 2 levels")"""
+
+NOTEBOOKS = {"g1_memory": g1, "g1b_split": g1b, "g3_closed": g3, "g2_sampling": g2}
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--execute", action="store_true")
+    ap.add_argument("--html", action="store_true")
+    args = ap.parse_args()
+    build(STUDY, NOTEBOOKS, args.names, args.execute, args.html)

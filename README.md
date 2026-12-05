@@ -10,10 +10,13 @@ The goal of this project is to create a fully linear network approach to solving
 ```
 src/nsp/                  the library: graphs, world, model, fit, lifts, detect, context, metrics, viz, results, config,
                           export (notebook to HTML with font-free math),
-                          sheaf and sphere (stage 1.5), sense (step 2), reservoir and neural (the R series), study
+                          sheaf and sphere (stage 1.5), sense (step 2), reservoir and neural (the R series), study,
+                          pgraph (Part 2: the predictive graph, in PyTorch)
 tests/                    what the code is held to (pytest)
-tools/build_math_notebook.py   builds notebooks/00_math_walkthrough.ipynb from the library
-notebooks/                00_math_walkthrough.ipynb: the math, next to the library's own code (runs no Python)
+tools/build_math_notebook.py   builds notebooks/00_math_walkthrough.ipynb from the library (Part 1)
+tools/build_graph_walkthrough.py   builds notebooks/01_predictive_graph_walkthrough.ipynb (Part 2)
+notebooks/                the math walkthroughs, next to the library's own code (they run no Python): 00 for Part 1,
+                          01 for Part 2
 studies/01-multibody/     step 1: pendulums on springs
     configs/              one TOML per experiment, E0 to E6
     experiments/          one script per experiment; run_all.py runs every (experiment, seed) in parallel
@@ -30,6 +33,11 @@ studies/03-reservoir/     the R series: reservoirs as tanks, one identical bank 
                           the sheaf only in the readout
     configs/, experiments/, results/, figures.py, build_notebooks.py
     notebooks/            r1_tanks, r1w_waves, r2_horizons, n1_relu, executed
+studies/04-predictive-graph/   Part 2, the G series: every vertex (clamped to its sense) and every edge a node with a
+                          fixed reservoir and a readout that predicts its own next state; the edges' predictions feed
+                          the vertices' reservoirs
+    configs/, experiments/, results/, figures.py, build_notebooks.py
+    notebooks/            g1_memory, g1b_split, g3_closed, g2_sampling, executed
 ```
 
 `nsp.study` holds the plumbing a study folder needs (configs, results, ledgers, logs, building the notebooks). Study 02 uses it; study 01 predates it and keeps its own copy.
@@ -37,7 +45,7 @@ studies/03-reservoir/     the R series: reservoirs as tanks, one identical bank 
 ## Running
 
 ```bash
-pip install -e ".[notebooks,dev]"
+pip install -e ".[notebooks,dev,graph]"             # graph = PyTorch, for Part 2
 python -m pytest                                    # the closed forms, fitting, detection and recall
 cd studies/01-multibody
 python experiments/run_all.py                       # every experiment and seed (or a subset: run_all.py e2 e5)
@@ -49,6 +57,9 @@ cd ../01b-sheaf
 python experiments/run_all.py                       # A1 to A6, three seeds each (about 3 minutes)
 cd ../03-reservoir
 python experiments/run_all.py && python build_notebooks.py --execute --html   # R1, R1w, R2 (5 minutes), N1 (30 minutes)
+cd ../04-predictive-graph
+python experiments/run_all.py && python build_notebooks.py --execute --html   # G1 (about 1.5 hours on 2 cores), G1s, G1b, G3 (about 1 hour), G3s, G2
+python ../../tools/build_graph_walkthrough.py --html  # Part 2's walkthrough
 ```
 
 A notebook whose results are missing runs its experiment first, so `build_notebooks.py --execute` also works from a clean checkout.
@@ -105,3 +116,41 @@ Metrology terms, inverted on purpose: **actual** is the generated world (determi
 - Transfer entropy is computed in the Gaussian form, half the log ratio of held-out residual covariances without and
   with the source tank (Barnett, Barrett & Seth 2009), both pairwise and conditioned on every other tank.
 
+
+## Notes on Part 2 (the G series)
+
+- Part 2 is a rebuild, not a next rung: the world, the yardstick (the exact Kalman filter, scored on the clean next
+  tilt) and the notebooks' format are Part 1's, and G1 runs on R1's layouts and runs (the same named random streams),
+  so every number pairs with a Part 1 number on identical data. The model is new: `nsp.pgraph`.
+- Every reservoir is linear inside, with ON/OFF ReLU pairs on its input and on its states. While the senses are
+  clamped, every reservoir's input is known for the whole run, so training filters every node of every run at once
+  with FFTs (`filt`); `Stepper` runs the same graph one tick at a time, to close the loop (G2). The two agree to
+  floating-point precision (tested).
+- Readouts are solved in closed form (ridge chosen on held-out training runs). Projections and embeddings are learned
+  by gradient of the vertices' error with PyTorch's autograd, which computes the gradient a local rule would follow;
+  replacing it with local rules is a later step. Edges start from a joint least-squares fit of every vertex's next
+  reading on its own reservoir and on the differences to all its candidate sources (`granger_init`), because
+  pairwise covariances in a coupled system point the edges at random.
+- Decisions made on seed 9 before G1 ran, and kept as variants in G1: designed tanks rather than random dense
+  reservoirs (random ones were a far poorer memory here), one readout per family of nodes rather than one per node
+  (per-node readouts paid about 20% for their own fitting noise), and edges that read the difference across their
+  spring.
+- While the senses are clamped, an edge reads its ends' readings, so a vertex hears its neighbours and never theirs: the
+  graph reaches one hop per tick, where Part 1's best readout looked two hops out. G1s prices reach with perfect edges.
+- G1's vertex readout is shared by every vertex but sees each vertex whole (both directions, ON/OFF pairs on the input
+  and the states: 450 numbers). `Graph.make(..., split=True)` makes each vertex two copies of one column, one per tilt
+  direction, with one readout for every direction of every vertex (113 numbers); G1b runs G1's graphs that way. The
+  split readout was found with perfect edges on G1's layout 0 and checked on seed 9 before G1b ran.
+- `Graph.make(..., hops=2)` lets every edge also read, through the same projections, the messages its two ends
+  received a tick earlier from their own springs: a second hop, a tick late (for tied edges along the springs, a
+  quarter of L^2 y(t - 1); tested). `send` chooses what an edge passes on: its predicted next state (`next`, G1's),
+  its current state (`now`), or both. Every input is still known for the whole run, so training still filters whole
+  runs at once. G3 runs the three fixes together, one setting at a time (each takes about 3.4 GB). G3s sets the
+  same graphs' edges along the springs' true axes and learns only the readouts, to separate learning from the
+  machinery.
+- `count_parameters` read a tank's Fourier kernel shape as the reservoir's size and miscounted tank readouts while G1
+  ran; it now counts from the reservoirs themselves, and G1's notebook counts its graphs from the architecture.
+- G2's reservoir-noise sampler keeps the senses' own white noise and lets the reservoirs supply only the rest of the
+  one-step spread: sense noise is the readings' whole spectrum above about 0.05 cycles per tick.
+- PyTorch is an optional dependency (`graph`); everything else in `nsp` runs without it, and `tests/test_pgraph.py`
+  skips when it is missing.

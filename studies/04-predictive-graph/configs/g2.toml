@@ -1,0 +1,46 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0]
+
+[g2]
+# G1's world, layouts, runs and models (the same streams), now used to sample
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01
+r1_levels = [1e-8, 1e-7, 1e-6]
+levels = [1e-8, 1e-7]
+main_q = 1e-7
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4
+test_runs = 10
+g1_variants = ["vertex", "free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local"]
+samplers = ["vertex", "free"]        # G1's models rebuilt here (same streams), then sampled
+share = true
+reservoir = "tank"
+leaky_vertex_units = 128
+leaky_edge_units = 32
+leak = 0.1
+r = 1
+rb = 1
+adam_steps = 60
+learning_rate = 0.003
+stride = 2
+traces = 7
+ring_decay = 32.0
+ring_scale = 1.0
+# sampling
+coverage = 0.9                       # central interval checked for calibration
+band = 0.1                           # spectra compared up to this frequency (cycles per tick; the pendulums sit near 0.016)
+segment = 128                        # Welch segments (ticks)
+calibration_scale = 1e-3             # reservoir noise used once to measure its effect on the readings, then rescaled

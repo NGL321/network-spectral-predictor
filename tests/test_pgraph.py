@@ -1,0 +1,181 @@
+"""The predictive graph (Part 2): reservoirs as filters, ON/OFF pairs, edges, messages and learning."""
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from nsp import pgraph as pg  # noqa: E402
+from nsp import reservoir as rs  # noqa: E402
+from nsp import sheaf  # noqa: E402
+
+
+def test_fft_filter_is_the_recurrence_for_random_and_designed_reservoirs():
+    rng = np.random.default_rng(0)
+    T, c = 200, 3
+    A = rng.normal(size=(T, c))
+    mus = rs.Tank.with_ringing(4, [30.0, 12.0], 16.0).mus + (0j,)
+    leaky = pg.LinearReservoir.join(pg.LinearReservoir.taps(c), pg.LinearReservoir.leaky(16, c, 0.1, rng))
+    for res in (pg.LinearReservoir.random(20, c, 0.9, rng), pg.LinearReservoir.tank(c, mus), leaky):
+        G = pg.spectra([res], T)
+        fast = pg.filt(torch.from_numpy(A.T[None, None]), G)[0, 0].numpy().T
+        assert np.allclose(fast, res.run(A), atol=1e-12)
+    # a tank filters channel by channel: the cheap path gives the same states
+    by_channel = pg.filt(torch.from_numpy(A.T[None, None]), pg.tank_spectra(mus, 1, T))[0, 0].numpy().T
+    assert np.allclose(by_channel, pg.LinearReservoir.tank(c, mus).run(A), atol=1e-12)
+
+
+def test_designed_reservoir_reproduces_the_part_1_tank():
+    """The tank of Part 1 summarises y up to t - 1; the reservoir's version includes y(t): one step ahead of it."""
+    rng = np.random.default_rng(1)
+    y = rng.normal(size=120)
+    tank = rs.Tank.with_ringing(5, [25.0], 20.0)
+    old = tank.run(y)                    # (T, features): y(t), then Re z for every mode, then Im z for the ringing one
+    res = pg.LinearReservoir.tank(1, tank.mus).run(y[:, None])   # states: the 5 decays, then the ringing (Re, Im)
+    assert np.allclose(res[:-1, :5], old[1:, 1:6], atol=1e-12)
+    assert np.allclose(res[:-1, 5], old[1:, 6], atol=1e-12)
+    assert np.allclose(res[:-1, 6], old[1:, 7], atol=1e-12)
+
+
+def test_on_off_pair_loses_nothing():
+    z = torch.linspace(-2, 2, 9)[None, :]
+    pair = pg.onoff(z, 0)
+    assert torch.allclose(pair[0] - pair[1], z[0])
+    assert torch.all(pair >= 0)
+
+
+def test_tied_messages_of_exact_stretches_are_half_the_sheaf_laplacian():
+    """Tied edges reading each spring's stretch along its axis, and predicting it perfectly, send the sheaf's pull."""
+    rng = np.random.default_rng(2)
+    P = sheaf.layout(5, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    spec = pg.Spec.build(5, edges, "tied")
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    t = lambda x: torch.from_numpy(np.asarray(x, float))
+    p = pg.Params(t(n_ax[:, None, :]), t(-n_ax[:, None, :]), t(np.zeros((spec.m, 0, 2))), t(np.zeros((spec.m, 0, 2))),
+                  t(np.zeros((spec.m, 2, 1))), t(np.zeros((spec.m, 2, 1))))
+    y = rng.normal(size=(1, 5, 2, 4))
+    s = pg.edge_states(spec, p, t(y))
+    M = pg.messages(spec, p, s).numpy()
+    L = sheaf.sheaf_laplacian(P, [tuple(e) for e in spec.ends])
+    want = (L @ y[0].reshape(10, 4)).reshape(5, 2, 4)  # bodies x directions, as the Laplacian orders them
+    assert np.allclose(M[0], 0.5 * want, atol=1e-12)
+
+
+def test_ridge_readout_matches_least_squares():
+    rng = np.random.default_rng(3)
+    F = rng.normal(size=(2, 1, 6, 50))
+    Y = rng.normal(size=(2, 1, 2, 50))
+    R = pg.ridge(torch.from_numpy(F), torch.from_numpy(Y), 1e-12)[0].numpy()
+    A = F[:, 0].transpose(0, 2, 1).reshape(-1, 6)
+    want = np.linalg.lstsq(A, Y[:, 0].transpose(0, 2, 1).reshape(-1, 2), rcond=None)[0]
+    assert np.allclose(R, want, atol=1e-8)
+
+
+def test_learning_the_edge_lowers_the_held_out_energy_of_two_coupled_bodies():
+    """Two bodies, one spring: body 1's next reading depends on body 0's. The edge should learn to carry it."""
+    rng = np.random.default_rng(4)
+    T, runs = 300, 6
+    Y = np.zeros((runs, 2, 2, T))
+    for t in range(2, T):
+        Y[..., t] = 1.6 * Y[..., t - 1] - 0.8 * Y[..., t - 2] + rng.normal(0, 0.1, (runs, 2, 2))
+        Y[:, 1, :, t] += 0.5 * Y[:, 0, :, t - 1] * np.array([1.0, 0.0])
+    Y = torch.from_numpy(Y)
+    spec = pg.Spec.build(2, [(0, 1)], "free")
+    g = pg.Graph.make(spec, 2, 2, T, rng, kind="leaky", vertex_units=24, edge_units=8, share=False)
+    fit, val = slice(0, 4), slice(4, 6)
+    with torch.no_grad():
+        before = float(pg.energy(Y, g.forward(Y, fit, 30)["yhat"], val, 30))
+    out = pg.train(g, Y, fit, val, 30, steps=60, lr=0.05)
+    assert out["best"] < before
+    imp = pg.edge_importance(g, Y, fit, val, 30)
+    into_1 = int(np.flatnonzero(spec.ends[:, 1] == 1)[0])
+    assert imp[into_1] > imp[1 - into_1]
+
+
+def test_stepping_one_tick_at_a_time_reproduces_the_teacher_forced_pass():
+    rng = np.random.default_rng(5)
+    T, runs, n = 120, 3, 3
+    Y = rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    cases = [(config, rb, kind, False) for config, rb in (("free", 1), ("pair", 0), ("tied", 0))
+             for kind in ("tank", "leaky")]
+    cases += [("free", 0, "tank", True), ("pair", 0, "leaky", True), (None, 0, "tank", False), (None, 0, "tank", True)]
+    for config, rb, kind, split in cases:
+        spec = None if config is None else pg.Spec.build(n, [(0, 1), (1, 2)], config, rb=rb)
+        g = pg.Graph.make(spec, n, 2, T, rng, kind=kind, tank_mus=mus, vertex_units=10, edge_units=6, split=split)
+        with torch.no_grad():
+            out = g.forward(torch.from_numpy(Y), slice(0, runs), 10)
+        st = pg.Stepper(g, out)
+        st.reset(runs)
+        preds = np.stack([st.step(Y[..., t]) for t in range(T)], -1)            # (runs, n, 2, T)
+        assert np.allclose(preds, out["yhat"].numpy(), atol=1e-9), (config, kind, split)
+
+
+def test_split_vertices_share_one_readout_across_directions_and_count_their_numbers():
+    """A split graph predicts each direction from that direction's reading and message alone, with one readout for
+    every direction of every vertex; its readout is a quarter the size of a whole vertex's (d = 2)."""
+    rng = np.random.default_rng(6)
+    T, runs, n = 80, 2, 3
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)      # 3 decays, 1 ringing, the current input: 6 states
+    spec = pg.Spec.build(n, [(0, 1), (1, 2)], "free")
+    whole = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus)
+    split = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True)
+    split.params = whole.params
+    assert pg.count_parameters(whole) == {"gradient": 4 * 6, "readouts": (2 * 8 * 6 + 1) * 2 + (2 * 2 * 6 + 1)}
+    assert pg.count_parameters(split) == {"gradient": 4 * 6, "readouts": (2 * 4 * 6 + 1) + (2 * 2 * 6 + 1)}
+    Y = torch.from_numpy(rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1)
+    with torch.no_grad():
+        out = split.forward(Y, slice(0, runs), 10)
+    assert out["yhat"].shape == Y.shape
+    assert out["Rv"].shape == (n * 2, 2 * 4 * 6 + 1, 1) and torch.equal(out["Rv"][0], out["Rv"][-1])
+    # copy (v, i) = index v * d + i reads direction i of vertex v's reading and message, and predicts that direction
+    M = torch.from_numpy(rng.normal(size=Y.shape))
+    X, target = split.vertex_view(Y, M)
+    assert X.shape == (runs, n * 2, 2, T) and target.shape == (runs, n * 2, 1, T)
+    assert torch.equal(X[:, 3, 0], Y[:, 1, 1]) and torch.equal(X[:, 3, 1], M[:, 1, 1])
+    assert torch.equal(target[:, 3, 0], Y[:, 1, 1])
+
+
+def test_two_hops_of_tied_edges_along_the_springs_send_a_quarter_of_l_squared_a_tick_late():
+    """With hops = 2 an edge also reads the messages its ends received a tick earlier, through the same projections.
+    Tied edges along the springs' axes, sending their current state: the first hop is (1/2) L y(t), the second
+    (1/4) L^2 y(t - 1), with L the sheaf Laplacian."""
+    rng = np.random.default_rng(7)
+    P = sheaf.layout(5, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    spec = pg.Spec.build(5, edges, "tied")
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    t = lambda x: torch.from_numpy(np.asarray(x, float))
+    p = pg.Params(t(n_ax[:, None, :] / np.sqrt(2)), t(-n_ax[:, None, :] / np.sqrt(2)), t(np.zeros((spec.m, 0, 2))),
+                  t(np.zeros((spec.m, 0, 2))), t(np.zeros((spec.m, 2, 1))), t(np.zeros((spec.m, 2, 1))))
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    g = pg.Graph.make(spec, 5, 2, 6, rng, tank_mus=mus, split=True, hops=2, send="now")
+    Y = rng.normal(size=(1, 5, 2, 6))
+    first, second = g.sent(p, g.edge_view(t(Y), p), None)
+    L = sheaf.sheaf_laplacian(P, [tuple(e) for e in spec.ends])
+    LY = (L @ Y[0].reshape(10, 6)).reshape(5, 2, 6)
+    LLY = (L @ LY.reshape(10, 6)).reshape(5, 2, 6)
+    assert np.allclose(first[0].numpy(), 0.5 * LY, atol=1e-12)
+    assert np.allclose(second[0].numpy()[..., 1:], 0.25 * LLY[..., :-1], atol=1e-12)
+    assert np.allclose(second[0].numpy()[..., 0], 0.0)
+    # sizes: a split copy reads 3 channels (reading, two hops), an edge 2 (two hops); 6 tank states per channel
+    assert pg.count_parameters(g) == {"gradient": spec.m * 4, "readouts": (2 * 2 * 3 * 6 + 1) + (2 * 2 * 2 * 6 + 1) * 2}
+
+
+def test_stepping_reproduces_the_teacher_forced_pass_with_two_hops_and_current_states():
+    rng = np.random.default_rng(8)
+    T, runs, n = 90, 2, 4
+    Y = rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    for config, kind, split, send in (("tied", "tank", True, "both"), ("free", "tank", False, "now"),
+                                      ("pair", "leaky", True, "next")):
+        spec = pg.Spec.build(n, [(0, 1), (1, 2), (2, 3), (0, 3)], config)
+        g = pg.Graph.make(spec, n, 2, T, rng, kind=kind, tank_mus=mus, vertex_units=10, edge_units=6, split=split,
+                          hops=2, send=send)
+        with torch.no_grad():
+            out = g.forward(torch.from_numpy(Y), slice(0, runs), 10)
+        st = pg.Stepper(g, out)
+        st.reset(runs)
+        preds = np.stack([st.step(Y[..., t]) for t in range(T)], -1)
+        assert np.allclose(preds, out["yhat"].numpy(), atol=1e-9), (config, kind, split, send)
