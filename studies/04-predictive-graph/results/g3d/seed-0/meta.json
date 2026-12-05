@@ -1,0 +1,86 @@
+{
+ "code": "1df8720+dirty",
+ "time_utc": "2026-12-05T08:21:05+00:00",
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "config": {
+  "world": {
+   "omega0": 2.0,
+   "kappa": 1.0,
+   "dt": 0.05,
+   "d": 2
+  },
+  "run": {
+   "seeds": [
+    0
+   ]
+  },
+  "g3d": {
+   "n": 6,
+   "chords": 2,
+   "box": 2.0,
+   "min_sep": 0.45,
+   "layouts": 3,
+   "amplitude": 0.1,
+   "noise": 0.01,
+   "r1_levels": [
+    1e-08,
+    1e-07,
+    1e-06
+   ],
+   "levels": [
+    1e-08,
+    1e-07
+   ],
+   "main_q": 1e-07,
+   "burn": 256,
+   "steps": 656,
+   "train_runs": 20,
+   "val_runs": 4,
+   "test_runs": 10,
+   "g1_variants": [
+    "vertex",
+    "free",
+    "pair",
+    "tied",
+    "free_bilinear",
+    "free_allpairs",
+    "free_leaky",
+    "free_local"
+   ],
+   "variant": "tied_now_2",
+   "split": true,
+   "reservoir": "tank",
+   "share": true,
+   "r": 1,
+   "adam_steps": 60,
+   "learning_rate": 0.003,
+   "stride": 2,
+   "traces": 7,
+   "ring_decay": 32.0,
+   "ring_scale": 1.0,
+   "fine_ridges": [
+    1e-12,
+    1e-11,
+    1e-10,
+    1e-09,
+    1e-08,
+    1e-07,
+    1e-06,
+    0.0001,
+    0.01
+   ],
+   "fixed_ridge": 1e-08,
+   "references": [
+    "whole/1",
+    "whole/2",
+    "split/1",
+    "split/2",
+    "split/2late",
+    "split_linear/2",
+    "split_linear/2late"
+   ]
+  }
+ }
+}

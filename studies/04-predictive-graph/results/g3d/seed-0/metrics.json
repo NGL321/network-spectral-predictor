@@ -1,0 +1,1021 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-10,
+    "perfect[whole/2]": 1e-09,
+    "perfect[split/1]": 1e-09,
+    "perfect[split/2]": 1e-09,
+    "perfect[split/2late]": 1e-10,
+    "perfect[split_linear/2]": 1e-10,
+    "perfect[split_linear/2late]": 1e-10,
+    "g3": 1e-10,
+    "learned": 1e-09,
+    "learned+common": 1e-09,
+    "learned+relative": 1e-09,
+    "learned+ratio": 1e-09,
+    "learned+common+relative": 1e-09,
+    "learned+common+ratio": 1e-09,
+    "learned+relative+ratio": 1e-09,
+    "learned+common+relative+ratio": 1e-09
+   },
+   "seconds": {
+    "references": 14.535918235778809,
+    "training": 114.93341565132141,
+    "put_back": 62.79836559295654
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.44653114669549815,
+     "max": 0.8118029580199406
+    },
+    "arm_b_deg": {
+     "median": 0.44653114669549815,
+     "max": 0.8118029580199406
+    },
+    "common_deg": {
+     "median": 0.44653114669549815,
+     "max": 0.8118029580199406
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.016777969006589885,
+     "max": 0.05305256396320138
+    },
+    "arm_b_deg": {
+     "median": 0.002424657258809692,
+     "max": 0.00935776290473789
+    },
+    "common_deg": {
+     "median": 0.010434849006392037,
+     "max": 0.0254485979150688
+    },
+    "relative_deg": {
+     "median": 0.015196945683387456,
+     "max": 0.055207932096265164
+    },
+    "ratio_pct": {
+     "median": 0.08491696845372432,
+     "max": 0.39655970638875493
+    }
+   },
+   "best_energy": 1.0648275138021272e-06,
+   "clean": {
+    "exact": 0.04440923980059987,
+    "part1": 0.046016466525605516,
+    "perfect[whole/1]_fixed": 0.05450083998203787,
+    "perfect[whole/1]": 0.055095225413400645,
+    "perfect[whole/2]_fixed": 0.049782939089387815,
+    "perfect[whole/2]": 0.049857656513329886,
+    "perfect[split/1]_fixed": 0.05340607195283593,
+    "perfect[split/1]": 0.053536604201707104,
+    "perfect[split/2]_fixed": 0.04698130950995209,
+    "perfect[split/2]": 0.046421163430118775,
+    "perfect[split/2late]_fixed": 0.0470339735086055,
+    "perfect[split/2late]": 0.046631294712508924,
+    "perfect[split_linear/2]_fixed": 0.046223968077581744,
+    "perfect[split_linear/2]": 0.04589101102783953,
+    "perfect[split_linear/2late]_fixed": 0.04623268025731492,
+    "perfect[split_linear/2late]": 0.045893022518971316,
+    "g3": 0.04699125138252815,
+    "learned": 0.04688566233845609,
+    "learned+common": 0.046693988587691915,
+    "learned+relative": 0.047058177041667634,
+    "learned+ratio": 0.046865807808858836,
+    "learned+common+relative": 0.046822192349060175,
+    "learned+common+ratio": 0.046460688827510366,
+    "learned+relative+ratio": 0.04697422900288429,
+    "learned+common+relative+ratio": 0.04652434597972104
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.0361912685788406,
+    "perfect[whole/1]_fixed": 1.2272410027001113,
+    "perfect[whole/1]": 1.2406252766492174,
+    "perfect[whole/2]_fixed": 1.1210040818738662,
+    "perfect[whole/2]": 1.1226865566083486,
+    "perfect[split/1]_fixed": 1.2025891952357746,
+    "perfect[split/1]": 1.2055284990711312,
+    "perfect[split/2]_fixed": 1.0579174451285582,
+    "perfect[split/2]": 1.0453041672983496,
+    "perfect[split/2late]_fixed": 1.0591033244385817,
+    "perfect[split/2late]": 1.050035869154397,
+    "perfect[split_linear/2]_fixed": 1.0408637545954427,
+    "perfect[split_linear/2]": 1.0333662821947167,
+    "perfect[split_linear/2late]_fixed": 1.0410599340340525,
+    "perfect[split_linear/2late]": 1.0334115766231018,
+    "g3": 1.058141314589524,
+    "learned": 1.0557636777611035,
+    "learned+common": 1.0514475995840213,
+    "learned+relative": 1.0596483356382962,
+    "learned+ratio": 1.0553165967102591,
+    "learned+common+relative": 1.0543344709185434,
+    "learned+common+ratio": 1.046194193733593,
+    "learned+relative+ratio": 1.057758007428215,
+    "learned+common+relative+ratio": 1.047627615077811
+   }
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-08,
+    "perfect[whole/2]": 1e-08,
+    "perfect[split/1]": 1e-08,
+    "perfect[split/2]": 1e-09,
+    "perfect[split/2late]": 1e-09,
+    "perfect[split_linear/2]": 1e-09,
+    "perfect[split_linear/2late]": 1e-09,
+    "g3": 1e-08,
+    "learned": 1e-08,
+    "learned+common": 1e-08,
+    "learned+relative": 1e-08,
+    "learned+ratio": 1e-08,
+    "learned+common+relative": 1e-08,
+    "learned+common+ratio": 1e-08,
+    "learned+relative+ratio": 1e-08,
+    "learned+common+relative+ratio": 1e-08
+   },
+   "seconds": {
+    "references": 12.579341650009155,
+    "training": 138.80557656288147,
+    "put_back": 77.4093701839447
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.41834250331003997,
+     "max": 0.8646138710837706
+    },
+    "arm_b_deg": {
+     "median": 0.41834250331003997,
+     "max": 0.8646138710837706
+    },
+    "common_deg": {
+     "median": 0.41834250331003997,
+     "max": 0.8646138710837706
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.05752092605191399,
+     "max": 0.141819446196415
+    },
+    "arm_b_deg": {
+     "median": 0.0606177796028603,
+     "max": 0.1446370947474303
+    },
+    "common_deg": {
+     "median": 0.027266306155264042,
+     "max": 0.10274672543379283
+    },
+    "relative_deg": {
+     "median": 0.08439372594535277,
+     "max": 0.24518021313405033
+    },
+    "ratio_pct": {
+     "median": 0.24908750778940836,
+     "max": 2.2642526080629333
+    }
+   },
+   "best_energy": 1.1204481062381079e-06,
+   "clean": {
+    "exact": 0.130066297302654,
+    "part1": 0.13076644213479038,
+    "perfect[whole/1]_fixed": 0.1351024197871376,
+    "perfect[whole/1]": 0.1351024197871376,
+    "perfect[whole/2]_fixed": 0.13511404405471117,
+    "perfect[whole/2]": 0.13511404405471117,
+    "perfect[split/1]_fixed": 0.13327140110355243,
+    "perfect[split/1]": 0.13327140110355243,
+    "perfect[split/2]_fixed": 0.1316811120843496,
+    "perfect[split/2]": 0.13156470948421659,
+    "perfect[split/2late]_fixed": 0.13178333871062592,
+    "perfect[split/2late]": 0.13167356353492887,
+    "perfect[split_linear/2]_fixed": 0.13088297503708948,
+    "perfect[split_linear/2]": 0.13064556472184916,
+    "perfect[split_linear/2late]_fixed": 0.1308644503890041,
+    "perfect[split_linear/2late]": 0.13063839071193398,
+    "g3": 0.1330944119231098,
+    "learned": 0.133094411923765,
+    "learned+common": 0.13311865735123865,
+    "learned+relative": 0.13269594321156714,
+    "learned+ratio": 0.1332061845531154,
+    "learned+common+relative": 0.13245165196991587,
+    "learned+common+ratio": 0.13341758875771093,
+    "learned+relative+ratio": 0.13166317391929197,
+    "learned+common+relative+ratio": 0.13160412456980627
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.005382984267686,
+    "perfect[whole/1]_fixed": 1.0387196575048565,
+    "perfect[whole/1]": 1.0387196575048565,
+    "perfect[whole/2]_fixed": 1.0388090293699332,
+    "perfect[whole/2]": 1.0388090293699332,
+    "perfect[split/1]_fixed": 1.0246420776739757,
+    "perfect[split/1]": 1.0246420776739757,
+    "perfect[split/2]_fixed": 1.0124153206109807,
+    "perfect[split/2]": 1.0115203723995916,
+    "perfect[split/2late]_fixed": 1.0132012784524533,
+    "perfect[split/2late]": 1.0123572844434472,
+    "perfect[split_linear/2]_fixed": 1.0062789342925256,
+    "perfect[split_linear/2]": 1.0044536319646837,
+    "perfect[split_linear/2late]_fixed": 1.0061365096331822,
+    "perfect[split_linear/2late]": 1.004398475401731,
+    "g3": 1.0232813163998173,
+    "learned": 1.0232813164048546,
+    "learned+common": 1.023467724628787,
+    "learned+relative": 1.0202177348279098,
+    "learned+ratio": 1.0241406676101121,
+    "learned+common+relative": 1.018339529276453,
+    "learned+common+ratio": 1.0257660249008145,
+    "learned+relative+ratio": 1.0122774050599914,
+    "learned+common+relative+ratio": 1.0118234108223583
+   }
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-08,
+    "perfect[whole/2]": 1e-09,
+    "perfect[split/1]": 1e-09,
+    "perfect[split/2]": 1e-09,
+    "perfect[split/2late]": 1e-09,
+    "perfect[split_linear/2]": 1e-09,
+    "perfect[split_linear/2late]": 1e-09,
+    "g3": 1e-10,
+    "learned": 1e-09,
+    "learned+common": 1e-09,
+    "learned+relative": 1e-09,
+    "learned+ratio": 1e-09,
+    "learned+common+relative": 1e-09,
+    "learned+common+ratio": 1e-09,
+    "learned+relative+ratio": 1e-09,
+    "learned+common+relative+ratio": 1e-09
+   },
+   "seconds": {
+    "references": 18.711153745651245,
+    "training": 124.04077053070068,
+    "put_back": 95.30541038513184
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.4022144075156663,
+     "max": 0.9532906242677175
+    },
+    "arm_b_deg": {
+     "median": 0.4022144075156663,
+     "max": 0.9532906242677175
+    },
+    "common_deg": {
+     "median": 0.4022144075156663,
+     "max": 0.9532906242677175
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.023295538202282605,
+     "max": 0.0922694572079609
+    },
+    "arm_b_deg": {
+     "median": 0.0184277862638085,
+     "max": 0.06239683706154614
+    },
+    "common_deg": {
+     "median": 0.017045406450464845,
+     "max": 0.04501377766155289
+    },
+    "relative_deg": {
+     "median": 0.03467480372705593,
+     "max": 0.09451135909281601
+    },
+    "ratio_pct": {
+     "median": 0.07510183849718244,
+     "max": 0.15907133379335914
+    }
+   },
+   "best_energy": 1.0389094778700526e-06,
+   "clean": {
+    "exact": 0.042997702273780185,
+    "part1": 0.0448477419321077,
+    "perfect[whole/1]_fixed": 0.05304539483762233,
+    "perfect[whole/1]": 0.05304539483762233,
+    "perfect[whole/2]_fixed": 0.049891897754102195,
+    "perfect[whole/2]": 0.04981020761092208,
+    "perfect[split/1]_fixed": 0.052720062628729435,
+    "perfect[split/1]": 0.05256614124818056,
+    "perfect[split/2]_fixed": 0.0464402210295987,
+    "perfect[split/2]": 0.04580310496390408,
+    "perfect[split/2late]_fixed": 0.04627505497088913,
+    "perfect[split/2late]": 0.04562543266365705,
+    "perfect[split_linear/2]_fixed": 0.04548893309010488,
+    "perfect[split_linear/2]": 0.04486063587655511,
+    "perfect[split_linear/2late]_fixed": 0.04548591547400044,
+    "perfect[split_linear/2late]": 0.0448578473745186,
+    "g3": 0.04643746713676329,
+    "learned": 0.04646466015543913,
+    "learned+common": 0.046442737241112385,
+    "learned+relative": 0.046465971380836045,
+    "learned+ratio": 0.0465409218964927,
+    "learned+common+relative": 0.04586425836081769,
+    "learned+common+ratio": 0.0466963694577445,
+    "learned+relative+ratio": 0.04604525350382956,
+    "learned+common+relative+ratio": 0.045621429758976824
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.0430264772416842,
+    "perfect[whole/1]_fixed": 1.2336797557196255,
+    "perfect[whole/1]": 1.2336797557196255,
+    "perfect[whole/2]_fixed": 1.160338695226653,
+    "perfect[whole/2]": 1.158438822934409,
+    "perfect[split/1]_fixed": 1.2261134860891836,
+    "perfect[split/1]": 1.2225337278135249,
+    "perfect[split/2]_fixed": 1.0800628539148185,
+    "perfect[split/2]": 1.0652454094467885,
+    "perfect[split/2late]_fixed": 1.076221577521538,
+    "perfect[split/2late]": 1.0611132746848952,
+    "perfect[split_linear/2]_fixed": 1.057938696362476,
+    "perfect[split_linear/2]": 1.043326352438859,
+    "perfect[split_linear/2late]_fixed": 1.0578685154936187,
+    "perfect[split_linear/2late]": 1.0432615000888716,
+    "g3": 1.0799988064729835,
+    "learned": 1.0806312360503292,
+    "learned+common": 1.0801213735886759,
+    "learned+relative": 1.0806617312937392,
+    "learned+ratio": 1.0824048596864944,
+    "learned+common+relative": 1.0666676574665601,
+    "learned+common+ratio": 1.0860201124333042,
+    "learned+relative+ratio": 1.0708770717710598,
+    "learned+common+relative+ratio": 1.0610201789037592
+   }
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-08,
+    "perfect[whole/2]": 1e-08,
+    "perfect[split/1]": 1e-12,
+    "perfect[split/2]": 1e-12,
+    "perfect[split/2late]": 1e-12,
+    "perfect[split_linear/2]": 1e-12,
+    "perfect[split_linear/2late]": 1e-12,
+    "g3": 1e-10,
+    "learned": 1e-10,
+    "learned+common": 1e-10,
+    "learned+relative": 1e-10,
+    "learned+ratio": 1e-10,
+    "learned+common+relative": 1e-10,
+    "learned+common+ratio": 1e-10,
+    "learned+relative+ratio": 1e-10,
+    "learned+common+relative+ratio": 1e-09
+   },
+   "seconds": {
+    "references": 10.362284421920776,
+    "training": 138.84441685676575,
+    "put_back": 74.05809783935547
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.4229947752708536,
+     "max": 0.8326656724399033
+    },
+    "arm_b_deg": {
+     "median": 0.4229947752708536,
+     "max": 0.8326656724399033
+    },
+    "common_deg": {
+     "median": 0.4229947752708536,
+     "max": 0.8326656724399033
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.06525304555334051,
+     "max": 0.1291432581646145
+    },
+    "arm_b_deg": {
+     "median": 0.04289080419418897,
+     "max": 0.09602429834719914
+    },
+    "common_deg": {
+     "median": 0.0307029093892836,
+     "max": 0.06651497390561643
+    },
+    "relative_deg": {
+     "median": 0.0724869989379949,
+     "max": 0.18767810863183226
+    },
+    "ratio_pct": {
+     "median": 0.15187585854213315,
+     "max": 0.5962124804202107
+    }
+   },
+   "best_energy": 1.1582739769944254e-06,
+   "clean": {
+    "exact": 0.13451184652544432,
+    "part1": 0.1353146791888661,
+    "perfect[whole/1]_fixed": 0.14075823266966375,
+    "perfect[whole/1]": 0.14075823266966375,
+    "perfect[whole/2]_fixed": 0.14145782472820478,
+    "perfect[whole/2]": 0.14145782472820478,
+    "perfect[split/1]_fixed": 0.13823144210107619,
+    "perfect[split/1]": 0.13781808141588467,
+    "perfect[split/2]_fixed": 0.13688431495476372,
+    "perfect[split/2]": 0.136556066595361,
+    "perfect[split/2late]_fixed": 0.13700812018392702,
+    "perfect[split/2late]": 0.1367169933331111,
+    "perfect[split_linear/2]_fixed": 0.135726795000821,
+    "perfect[split_linear/2]": 0.13531173645636524,
+    "perfect[split_linear/2late]_fixed": 0.13573399642857548,
+    "perfect[split_linear/2late]": 0.135365925059629,
+    "g3": 0.13764106917926106,
+    "learned": 0.13764106920440788,
+    "learned+common": 0.13805862997994361,
+    "learned+relative": 0.13736087866648802,
+    "learned+ratio": 0.13711133440300025,
+    "learned+common+relative": 0.1378040617738467,
+    "learned+common+ratio": 0.1372096139656233,
+    "learned+relative+ratio": 0.13661624803000505,
+    "learned+common+relative+ratio": 0.1367331803006029
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.0059684903906954,
+    "perfect[whole/1]_fixed": 1.0464374425418201,
+    "perfect[whole/1]": 1.0464374425418201,
+    "perfect[whole/2]_fixed": 1.0516384123940083,
+    "perfect[whole/2]": 1.0516384123940083,
+    "perfect[split/1]_fixed": 1.0276525501040406,
+    "perfect[split/1]": 1.0245795071277604,
+    "perfect[split/2]_fixed": 1.0176376169876653,
+    "perfect[split/2]": 1.0151973236760972,
+    "perfect[split/2late]_fixed": 1.018558020895286,
+    "perfect[split/2late]": 1.0163936996229523,
+    "perfect[split_linear/2]_fixed": 1.00903227861902,
+    "perfect[split_linear/2]": 1.0059466132655432,
+    "perfect[split_linear/2late]_fixed": 1.0090858161173186,
+    "perfect[split_linear/2late]": 1.0063494670264832,
+    "g3": 1.0232635469265141,
+    "learned": 1.023263547113463,
+    "learned+common": 1.0263678147770308,
+    "learned+relative": 1.0211805295565903,
+    "learned+ratio": 1.0193253452740625,
+    "learned+common+relative": 1.0244752810510234,
+    "learned+common+ratio": 1.0200559839885084,
+    "learned+relative+ratio": 1.0156447298800755,
+    "learned+common+relative+ratio": 1.0165140382244207
+   }
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-08,
+    "perfect[whole/2]": 1e-10,
+    "perfect[split/1]": 1e-08,
+    "perfect[split/2]": 1e-10,
+    "perfect[split/2late]": 1e-10,
+    "perfect[split_linear/2]": 1e-10,
+    "perfect[split_linear/2late]": 1e-10,
+    "g3": 1e-10,
+    "learned": 1e-11,
+    "learned+common": 1e-11,
+    "learned+relative": 1e-12,
+    "learned+ratio": 1e-12,
+    "learned+common+relative": 1e-11,
+    "learned+common+ratio": 1e-12,
+    "learned+relative+ratio": 1e-12,
+    "learned+common+relative+ratio": 1e-12
+   },
+   "seconds": {
+    "references": 10.511990547180176,
+    "training": 135.395681142807,
+    "put_back": 55.284912109375
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.46494145283964994,
+     "max": 1.1723963020616561
+    },
+    "arm_b_deg": {
+     "median": 0.46494145283964994,
+     "max": 1.1723963020616561
+    },
+    "common_deg": {
+     "median": 0.46494145283964994,
+     "max": 1.1723963020616561
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.013999431306412478,
+     "max": 0.06494685105136278
+    },
+    "arm_b_deg": {
+     "median": 0.011911967758468369,
+     "max": 0.03346043988860841
+    },
+    "common_deg": {
+     "median": 0.006577454331606865,
+     "max": 0.0352636007572193
+    },
+    "relative_deg": {
+     "median": 0.029562706599241532,
+     "max": 0.07976836242924819
+    },
+    "ratio_pct": {
+     "median": 0.026010750303939734,
+     "max": 0.1528287483070323
+    }
+   },
+   "best_energy": 1.0452874858690962e-06,
+   "clean": {
+    "exact": 0.04377304925648304,
+    "part1": 0.044824357697378275,
+    "perfect[whole/1]_fixed": 0.0547000029535901,
+    "perfect[whole/1]": 0.0547000029535901,
+    "perfect[whole/2]_fixed": 0.050092165450785195,
+    "perfect[whole/2]": 0.04972228422454995,
+    "perfect[split/1]_fixed": 0.05290399902022244,
+    "perfect[split/1]": 0.05290399902022244,
+    "perfect[split/2]_fixed": 0.046653143861324575,
+    "perfect[split/2]": 0.045492416904822884,
+    "perfect[split/2late]_fixed": 0.046634769569396495,
+    "perfect[split/2late]": 0.045465653028952356,
+    "perfect[split_linear/2]_fixed": 0.04594605903340468,
+    "perfect[split_linear/2]": 0.04478891707231517,
+    "perfect[split_linear/2late]_fixed": 0.04594262537786015,
+    "perfect[split_linear/2late]": 0.044784115168747425,
+    "g3": 0.04661880433575761,
+    "learned": 0.04663290045094282,
+    "learned+common": 0.04678008496483207,
+    "learned+relative": 0.04614321218954608,
+    "learned+ratio": 0.046133990694712315,
+    "learned+common+relative": 0.0461955122115535,
+    "learned+common+ratio": 0.0461692227397545,
+    "learned+relative+ratio": 0.045562240029758706,
+    "learned+common+relative+ratio": 0.045497104815703494
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.0240172539668237,
+    "perfect[whole/1]_fixed": 1.2496274278970574,
+    "perfect[whole/1]": 1.2496274278970574,
+    "perfect[whole/2]_fixed": 1.1443608864732278,
+    "perfect[whole/2]": 1.1359109102317289,
+    "perfect[split/1]_fixed": 1.208597525619878,
+    "perfect[split/1]": 1.208597525619878,
+    "perfect[split/2]_fixed": 1.065796069813779,
+    "perfect[split/2]": 1.039279138135098,
+    "perfect[split/2late]_fixed": 1.065376307146106,
+    "perfect[split/2late]": 1.0386677145234207,
+    "perfect[split_linear/2]_fixed": 1.0496426411646387,
+    "perfect[split_linear/2]": 1.0232076090902367,
+    "perfect[split_linear/2late]_fixed": 1.0495641989358506,
+    "perfect[split_linear/2late]": 1.0230979090887675,
+    "g3": 1.06501157967315,
+    "learned": 1.065333606934779,
+    "learned+common": 1.0686960529235616,
+    "learned+relative": 1.0541466261391879,
+    "learned+ratio": 1.0539359601017424,
+    "learned+common+relative": 1.0553414257452416,
+    "learned+common+ratio": 1.0547408399454048,
+    "learned+relative+ratio": 1.0408742549049328,
+    "learned+common+relative+ratio": 1.0393862339614166
+   }
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "ridges": {
+    "perfect[whole/1]": 1e-08,
+    "perfect[whole/2]": 1e-09,
+    "perfect[split/1]": 1e-11,
+    "perfect[split/2]": 1e-10,
+    "perfect[split/2late]": 1e-10,
+    "perfect[split_linear/2]": 1e-10,
+    "perfect[split_linear/2late]": 1e-10,
+    "g3": 1e-10,
+    "learned": 1e-09,
+    "learned+common": 1e-09,
+    "learned+relative": 1e-09,
+    "learned+ratio": 1e-09,
+    "learned+common+relative": 1e-09,
+    "learned+common+ratio": 1e-09,
+    "learned+relative+ratio": 1e-09,
+    "learned+common+relative+ratio": 1e-09
+   },
+   "seconds": {
+    "references": 9.16901183128357,
+    "training": 114.72288966178894,
+    "put_back": 54.95568370819092
+   },
+   "arms_start": {
+    "arm_a_deg": {
+     "median": 0.652388670470214,
+     "max": 1.1845226973119767
+    },
+    "arm_b_deg": {
+     "median": 0.652388670470214,
+     "max": 1.1845226973119767
+    },
+    "common_deg": {
+     "median": 0.652388670470214,
+     "max": 1.1845226973119767
+    },
+    "relative_deg": {
+     "median": 0.0,
+     "max": 0.0
+    },
+    "ratio_pct": {
+     "median": 0.0,
+     "max": 0.0
+    }
+   },
+   "arms_learned": {
+    "arm_a_deg": {
+     "median": 0.05805834281167431,
+     "max": 0.0701577401983097
+    },
+    "arm_b_deg": {
+     "median": 0.034552020036843586,
+     "max": 0.0915467593429788
+    },
+    "common_deg": {
+     "median": 0.0109375400023724,
+     "max": 0.03882382367904883
+    },
+    "relative_deg": {
+     "median": 0.06396038324422737,
+     "max": 0.1594579272936307
+    },
+    "ratio_pct": {
+     "median": 0.07950602955043018,
+     "max": 0.18456234045604036
+    }
+   },
+   "best_energy": 1.1294900879382938e-06,
+   "clean": {
+    "exact": 0.1327144672003004,
+    "part1": 0.13381976130466935,
+    "perfect[whole/1]_fixed": 0.1374991423662615,
+    "perfect[whole/1]": 0.1374991423662615,
+    "perfect[whole/2]_fixed": 0.13764092061984806,
+    "perfect[whole/2]": 0.13815764656072613,
+    "perfect[split/1]_fixed": 0.13529466546053956,
+    "perfect[split/1]": 0.13572060681637088,
+    "perfect[split/2]_fixed": 0.13414220789830686,
+    "perfect[split/2]": 0.13451870215993375,
+    "perfect[split/2late]_fixed": 0.134213633104619,
+    "perfect[split/2late]": 0.1346454355126824,
+    "perfect[split_linear/2]_fixed": 0.13358895170371357,
+    "perfect[split_linear/2]": 0.1337268964122397,
+    "perfect[split_linear/2late]_fixed": 0.13359338901940923,
+    "perfect[split_linear/2late]": 0.133782432233672,
+    "g3": 0.13485075297707513,
+    "learned": 0.13470061885030657,
+    "learned+common": 0.13434118479481238,
+    "learned+relative": 0.1347185031915556,
+    "learned+ratio": 0.1350798911325917,
+    "learned+common+relative": 0.13437335750429374,
+    "learned+common+ratio": 0.1346717925290849,
+    "learned+relative+ratio": 0.13490599680214233,
+    "learned+common+relative+ratio": 0.13450682847418555
+   },
+   "over_exact": {
+    "exact": 1.0,
+    "part1": 1.0083283618409196,
+    "perfect[whole/1]_fixed": 1.036052400818818,
+    "perfect[whole/1]": 1.036052400818818,
+    "perfect[whole/2]_fixed": 1.0371206962094974,
+    "perfect[whole/2]": 1.0410142125063921,
+    "perfect[split/1]_fixed": 1.0194417256435577,
+    "perfect[split/1]": 1.0226511824934161,
+    "perfect[split/2]_fixed": 1.0107579883951283,
+    "perfect[split/2]": 1.013594862698053,
+    "perfect[split/2late]_fixed": 1.0112961754354632,
+    "perfect[split/2late]": 1.014549795158863,
+    "perfect[split_linear/2]_fixed": 1.0065892176027302,
+    "perfect[split_linear/2]": 1.0076286273327781,
+    "perfect[split_linear/2late]_fixed": 1.0066226526591282,
+    "perfect[split_linear/2late]": 1.0080470882783246,
+    "g3": 1.0160968568223276,
+    "learned": 1.0149656001482383,
+    "learned+common": 1.0122572740472737,
+    "learned+relative": 1.0151003581865012,
+    "learned+ratio": 1.0178234067633432,
+    "learned+common+relative": 1.0124996945622338,
+    "learned+common+ratio": 1.0147483945803015,
+    "learned+relative+ratio": 1.0165131175829862,
+    "learned+common+relative+ratio": 1.0135053947900046
+   }
+  }
+ ],
+ "summary": {
+  "1e-08": {
+   "exact": 1.0,
+   "part1": 1.0361912685788406,
+   "perfect[whole/1]_fixed": 1.2336797557196255,
+   "perfect[whole/1]": 1.2406252766492174,
+   "perfect[whole/2]_fixed": 1.1443608864732278,
+   "perfect[whole/2]": 1.1359109102317289,
+   "perfect[split/1]_fixed": 1.208597525619878,
+   "perfect[split/1]": 1.208597525619878,
+   "perfect[split/2]_fixed": 1.065796069813779,
+   "perfect[split/2]": 1.0453041672983496,
+   "perfect[split/2late]_fixed": 1.065376307146106,
+   "perfect[split/2late]": 1.050035869154397,
+   "perfect[split_linear/2]_fixed": 1.0496426411646387,
+   "perfect[split_linear/2]": 1.0333662821947167,
+   "perfect[split_linear/2late]_fixed": 1.0495641989358506,
+   "perfect[split_linear/2late]": 1.0334115766231018,
+   "g3": 1.06501157967315,
+   "learned": 1.065333606934779,
+   "learned+common": 1.0686960529235616,
+   "learned+relative": 1.0596483356382962,
+   "learned+ratio": 1.0553165967102591,
+   "learned+common+relative": 1.0553414257452416,
+   "learned+common+ratio": 1.0547408399454048,
+   "learned+relative+ratio": 1.057758007428215,
+   "learned+common+relative+ratio": 1.047627615077811
+  },
+  "1e-07": {
+   "exact": 1.0,
+   "part1": 1.0059684903906954,
+   "perfect[whole/1]_fixed": 1.0387196575048565,
+   "perfect[whole/1]": 1.0387196575048565,
+   "perfect[whole/2]_fixed": 1.0388090293699332,
+   "perfect[whole/2]": 1.0410142125063921,
+   "perfect[split/1]_fixed": 1.0246420776739757,
+   "perfect[split/1]": 1.0245795071277604,
+   "perfect[split/2]_fixed": 1.0124153206109807,
+   "perfect[split/2]": 1.013594862698053,
+   "perfect[split/2late]_fixed": 1.0132012784524533,
+   "perfect[split/2late]": 1.014549795158863,
+   "perfect[split_linear/2]_fixed": 1.0065892176027302,
+   "perfect[split_linear/2]": 1.0059466132655432,
+   "perfect[split_linear/2late]_fixed": 1.0066226526591282,
+   "perfect[split_linear/2late]": 1.0063494670264832,
+   "g3": 1.0232635469265141,
+   "learned": 1.023263547113463,
+   "learned+common": 1.023467724628787,
+   "learned+relative": 1.0202177348279098,
+   "learned+ratio": 1.0193253452740625,
+   "learned+common+relative": 1.018339529276453,
+   "learned+common+ratio": 1.0200559839885084,
+   "learned+relative+ratio": 1.0156447298800755,
+   "learned+common+relative+ratio": 1.0135053947900046
+  }
+ },
+ "sigma": 0.001
+}
