@@ -449,6 +449,67 @@ G1 found the learned graph behind Part 1, and G1s and G1b took the gap apart. G3
     ]
 
 
+G3D_NOW = ("G3: tied edges sending their current state through two hops leave 2.3% (main) and 6.5% (quietest) more "
+           "error variance than the exact Kalman filter; the same graph along the true axes (G3s) 1.5% and 5.0%; Part 1, "
+           "with the sheaf given, 0.6% and 3.6%. G1s's and G3's perfect edges solved their readout with a fixed ridge, "
+           "while every learned graph chose its ridge on held-out runs.")
+
+G3D_QUESTION = r"""## The question
+
+**Two things to measure, on G3's layouts and runs.**
+
+*The footing.* Every learned graph chooses its readouts' ridge on the four held-out training runs, then solves its readouts again on all twenty. G1s's and G3's perfect edges solved theirs once, with a fixed ridge of $10^{-8}$ times the features' mean power. A ridge that suits one set of features need not suit another: if the fixed one was too large for the perfect edges, every comparison with them flattered the learned graphs. Here every perfect-edge reference is solved both ways, with the fixed ridge (reproducing the published numbers) and with its ridge chosen from a finer grid exactly as the graphs choose theirs.
+
+*What learning costs.* A tied edge $j$ on a spring with unit axis $\mathbf n_j$ (at angle $\theta_j$) reads its two ends through two arms,
+
+$$\underbrace{P^a_j=a_j\,\mathbf u(\theta_j+\delta^a_j)}_{\text{arm on end }a},\qquad \underbrace{P^b_j=-\,b_j\,\mathbf u(\theta_j+\delta^b_j)}_{\text{arm on end }b},\qquad \mathbf u(\phi)=\begin{bmatrix}\cos\phi\\ \sin\phi\end{bmatrix}^{\!\top}$$
+
+with $a_j,b_j$ the arms' lengths and $\delta^a_j,\delta^b_j$ their angles off the axis. The edge's overall size is divided out (`nsp.pgraph.projections`), so three numbers per edge remain:
+
+$$\underbrace{\tfrac12(\delta^a_j+\delta^b_j)}_{\text{common angle}},\qquad \underbrace{\delta^a_j-\delta^b_j}_{\text{relative angle}},\qquad \underbrace{a_j/b_j}_{\text{length ratio}}$$
+
+Along the true axes all three are at their true values, $0$, $0$ and $1$, and the edge reads the pure difference across its spring, $\mathbf n_j^{\top}(y_a-y_b)$ up to scale. G3 did not keep its learned edges, so G3d trains G3's best graph again on G3's streams (it reproduces G3's run), keeps the edges, and puts the true value of each part back, alone and in every combination, choosing the ridge afresh each time. All three put back is the true-axis graph.
+
+**Expectations written down before the run** (a diagnosis has no pass mark): (a) with their ridge chosen like the graphs', perfect edges do better at the quietest level, where a quick check on G3's data had already shown it; (b) the length ratio carries most of the learning cost, since a 1% mismatch leaks as much of one end's motion as a 0.6° turn, while the learned angles, 0.04–0.06° off, should cost little by G1s's sensitivity curve (G3's notebook)."""
+
+G4_NOW = ("G3d, every ridge chosen the same way: G3's best learned graph leaves 2.3% (main) and 6.5% (quietest), the "
+          "same graph along the true axes 1.35% and 4.8%, perfect edges in G3's design 1.46% and 5.0%, the same perfect "
+          "edges read linearly 0.64% and 3.3%, and Part 1 0.60% and 3.6%. At the main level the gap is the readout's ReLU "
+          "pairs (about 0.8 points) and learning (about 1.0); the two parts of a learned edge that break a spring's "
+          "action and reaction, the angle between its arms and their length ratio, carry about four fifths of the "
+          "learning cost there.")
+
+G4_QUESTION = r"""## The question
+
+**Two changes, from G3d's diagnosis, priced alone and together.**
+
+*A readout linear unless the world bends.* A tank fed an ON/OFF pair holds, per state, its response $S^+$ to the ON half of its input and $S^-$ to the OFF half. The readout's features are rewritten in a basis that puts the linear part first (walkthrough Part 3), and the two blocks get their own ridges:
+
+$$\underbrace{\big[\,S^+-S^-,\ 1\,\big]}_{f_{\text{lin}}:\ \text{ridge }\lambda}\qquad\underbrace{\big[\,S^++S^-,\ |S^+|,\ |S^-|\,\big]}_{f_{\text{bend}}:\ \text{ridge }\mu}\qquad\mu\in\{10^{-8},10^{-6},10^{-4},10^{-2},1,\infty\}$$
+
+Both are chosen together on the held-out training runs; at $\mu=\infty$ the readout is linear. Every readout of a graph (vertices and edges) is built this way. It can express exactly what G3's readout can; only the price of bending changes.
+
+*Difference edges.* A tied edge whose two ends share one map, $P^b_j=-P^a_j$: it reads only the difference across its spring, as the sheaf's coboundary does, so a uniform shift of both ends sends nothing (action and reaction), with half a tied edge's numbers (16 for the 8 springs, against 32). It starts from the same closed-form edges as a tied one (whose start already reads the difference) and keeps that symmetry while it learns.
+
+**Compared, on G3's layouts and runs** (split vertices, the state alone, two hops; every ridge chosen on the held-out runs from the same grid):
+
+| | G3's readout (ReLU pairs) | linear | linear by default |
+| --- | --- | --- | --- |
+| perfect edges (G3's design) | ✓ | ✓ | ✓ |
+| tied edges along the true axes | ✓ | ✓ | ✓ |
+| G3's learned tied edges, read afresh | ✓ | ✓ | ✓ |
+| tied edges, learned with this readout | ✓ |  | ✓ |
+| difference edges, learned with this readout | ✓ |  | ✓ |
+
+Learning is G3's (closed-form start on G3's stream, then 60 gradient steps, G3's ridge grid while training); the first learned graph is G3's own run once more. **And in a world that bends:** N1's large swings, 0.1, 0.3 and 0.5 rod lengths, on N1's two layouts and runs, where N1 found nonlinear readouts paying one step ahead (0.85–0.90 of a linear readout's error with a trained network). There perfect edges are read all three ways; there is no exact filter there, so scores are against the linear readout.
+
+**Predictions**, registered before the run (after a two-minute smoke run on one setting, layout 0 at the main level, with two gradient steps):
+1. With fixed edges in this linear world, perfect and along the true axes, the default readout leaves within 10% of the linear readout's excess (medians, both levels).
+2. Tied edges learned with the default readout leave at most 1.6% (main) and 5.5% (quietest).
+3. Difference edges learn at least as well as tied ones, with either readout, at both levels (medians).
+4. The best learned graph meets G3's mark: within twice Part 1's excess at both levels (1.19% and 7.24%).
+5. In the world of large swings, the default readout keeps a finite nonlinear ridge in most layouts at swings 0.3 and 0.5, and does within 5% of the better of G3's readout and the linear one at every swing (median error ratios)."""
+
 G2_SAYS = r"""## What this says
 
 **As a sampler, the graph is already good.** One step ahead, the free graph's Gaussian finds the next reading only 0.005 (main) and 0.009 (quietest) nats per tilt less likely than the exact filter's predictive distribution does, and its 90% intervals hold 89.9% and 89.8% of readings. Run on its own for 20 seconds, its prediction plus noise becoming the next reading, it matches the real runs' spectrum and the springs' coupling about as closely as the world's own dynamics do. Vertices alone, with the same kind of noise, get the coupling 16 and 47 times more wrong: the coupling is what the edges carry.

@@ -1,0 +1,54 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0]
+
+
+[g4]
+# G3's world, layouts, runs and learning (the same named random streams)
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+main_q = 1e-7
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # of the training runs: the held-out runs edges learn from and ridges are chosen on
+test_runs = 10
+g1_variants = ["vertex", "free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local"]
+split = true
+reservoir = "tank"
+share = true
+r = 1
+adam_steps = 60                      # G3's learning, with G3's ridge grid while training
+learning_rate = 0.003
+stride = 2
+traces = 7                           # R1w's ringing tank, as G3
+ring_decay = 32.0
+ring_scale = 1.0
+# Every predictor's ridge is chosen on the held-out training runs from nsp.pgraph.FINE_RIDGES, and a readout that is
+# linear by default chooses its nonlinear block's ridge jointly, from nsp.pgraph.NONLINEAR (1e-8 ... 1, and inf: a
+# linear readout); then every readout is solved again on all the training runs.
+# readouts: "relu" G3's (ON/OFF pairs, one ridge), "linear" the linear block alone, "default" linear by default
+readouts = ["relu", "linear", "default"]
+# learned graphs, edges_sent_hops_readout, every one started from G3's closed-form start on G3's stream for tied edges
+# (difference edges start from the same edges: granger_init's start already reads the difference)
+learned = ["tied_now_2_relu", "tied_now_2_default", "diff_now_2_relu", "diff_now_2_default"]
+
+# A world that bends: N1's large swings (stage 1.5's A4 world, RATTLE, no jolts), on N1's layouts and runs
+swing_layouts = 2                    # N1's
+swing_box = 3.0
+swing_min_sep = 0.9
+swing_amplitudes = [0.1, 0.3, 0.5]   # tilt scale, rod lengths (0.5 is about 30 degrees)
+swing_world_index = [1, 2, 3]        # each amplitude's place in N1's list of worlds: it names N1's random streams
+substeps = 50                        # RATTLE substeps per sample

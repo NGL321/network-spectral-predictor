@@ -17,7 +17,7 @@ from nsp import config
 
 HERE = Path(__file__).resolve().parent
 EXPERIMENTS = {"g1": "g1_memory", "g1s": "g1s_sensitivity", "g1b": "g1b_split", "g3": "g3_closed", "g3s": "g3s_true_axes", "g3d": "g3d_learning",
-               "g2": "g2_sampling"}
+               "g4": "g4_readout", "g2": "g2_sampling"}
 
 
 def _run(name: str, seed: int) -> str:

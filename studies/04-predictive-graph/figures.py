@@ -49,9 +49,23 @@ DESCRIBE = {
     "angles": "degrees each edge is turned off its spring's axis (a random direction per edge)",
     "split": "each vertex as two copies of one column, one per tilt direction, one readout for all of them",
     "workers": "settings (layout, level) run at once, sharing the cores",
+    "variant": "the graph diagnosed: edges_sent_hops (G3's best)",
+    "fine_ridges": "every predictor's ridge is chosen on the held-out runs from these (× the features' mean power)",
+    "fixed_ridge": "the ridge G1s's and G3's perfect edges used, kept to reproduce their numbers",
+    "references": "perfect edges, form/hops: whole = G1's vertices, split = G1b's, _linear = without ReLU pairs, "
+                  "late = the second hop a tick late",
+    "readouts": "relu: G3's readout; linear: its linear block alone; default: linear by default (its own ridge on "
+                "the rest)",
+    "learned": "graphs learned: edges_sent_hops_readout",
+    "swing_layouts": "layouts per swing (N1's)", "swing_box": "pivots' box in the swing world (rod lengths)",
+    "swing_min_sep": "closest two pivots in the swing world (rod lengths)",
+    "swing_amplitudes": "tilt scale of each swing world (rod lengths; 0.5 is about 30°)",
+    "swing_world_index": "each swing's place in N1's list of worlds: it names N1's random streams",
+    "substeps": "RATTLE substeps per sample in the swing world",
 }
 S = study.Study(STUDY, {"g1": "g1_memory", "g1s": "g1s_sensitivity", "g1b": "g1b_split", "g3": "g3_closed",
-                        "g3s": "g3s_true_axes", "g2": "g2_sampling"}, DESCRIBE)
+                        "g3s": "g3s_true_axes", "g3d": "g3d_learning", "g4": "g4_readout", "g2": "g2_sampling"},
+                DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 
@@ -550,6 +564,275 @@ def g3_true_table(runs, sruns):
     cells = [f"— · {viz.fmt(100 * median_excess(runs, q, 'perfect_2late'), 2)}%" for q in qs]
     lines.append("| perfect edges, split vertices, 2 hops (the true pulls) | " + " | ".join(cells) + " |")
     return Markdown("\n".join(lines))
+
+# --------------------------------------------------------------------------------------------------- G3d
+
+G3D_REFS = {"whole/1": "G1's readout, 1 hop", "whole/2": "G1's readout, 2 hops",
+            "split/1": "split vertices, 1 hop", "split/2": "split vertices, 2 hops",
+            "split/2late": "split vertices, 2 hops, the 2nd a tick late (G3's design)",
+            "split_linear/2": "Part 1's readout form (linear), 2 hops",
+            "split_linear/2late": "Part 1's readout form, 2 hops, the 2nd a tick late"}
+PUT_BACK = {"learned": "learned (G3's graph)", "learned+common": "common angle put back",
+            "learned+relative": "relative angle put back", "learned+ratio": "length ratio put back",
+            "learned+common+relative": "both angles put back", "learned+common+ratio": "common angle and ratio put back",
+            "learned+relative+ratio": "relative angle and ratio put back",
+            "learned+common+relative+ratio": "all put back: the true axes"}
+
+
+def _room(axes, values):
+    """Log x limits that leave space for the labels right of the marks."""
+    lo, hi = min(values), max(values)
+    for ax in np.atleast_1d(axes):
+        ax.set_xlim(lo * 0.6, hi * 3.2)
+        plain_log(ax, "x")
+
+
+def g3d_refs(druns):
+    """Every perfect-edge reference with the fixed ridge G1s and G3 used (open) and with its ridge chosen on the
+    held-out runs as the graphs' is (filled): medians over layouts, per level, with Part 1 for scale."""
+    qs = levels(druns)
+    names = list(G3D_REFS)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.5 * len(names) + 1.9), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(names):
+            fixed = 100 * median_excess(druns, q, f"perfect[{m}]_fixed")
+            chosen = 100 * median_excess(druns, q, f"perfect[{m}]")
+            seen += [fixed, chosen]
+            ax.plot([fixed, chosen], [y, y], color=C["off"], lw=1.5, zorder=2)
+            ax.scatter([fixed], [y], s=42, facecolor="white", edgecolor=C["nominal"], lw=1.5, zorder=3)
+            ax.scatter([chosen], [y], s=42, color=C["nominal"], zorder=4)
+            ax.text(max(fixed, chosen) * 1.15, y, f"{viz.fmt(fixed, 2)}% → {viz.fmt(chosen, 2)}%", fontsize=8.5,
+                    va="center", color=C["actual"])
+        p1 = 100 * median_excess(druns, q, "part1")
+        seen.append(p1)
+        ax.axvline(p1, color=C["spring"], ls="--", lw=1.1)
+        ax.text(p1 * 1.03, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom")
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(druns, q)})", pad=16)
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, seen)
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(names)))
+    ax0.set_yticklabels([G3D_REFS[m] for m in names], fontsize=9.5)
+    ax0.set_ylim(len(names) - 0.5, -1.0)
+    fig.suptitle("Perfect edges: the fixed ridge (open) and a ridge chosen like the graphs' (filled)", x=0.01,
+                 ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def g3d_refs_table(druns):
+    """The references' medians with both ridges, and the ridge each chose (median over layouts)."""
+    qs = levels(druns)
+    lines = ["| Perfect edges | " + " | ".join(f"{level_name(druns, q)}: fixed → chosen" for q in qs) +
+             " | ridge chosen (main, quietest) |", "| --- " * (2 + len(qs)) + "|"]
+    for m in G3D_REFS:
+        cells = [f"{viz.fmt(100 * median_excess(druns, q, f'perfect[{m}]_fixed'), 2)}% → "
+                 f"{viz.fmt(100 * median_excess(druns, q, f'perfect[{m}]'), 2)}%" for q in qs]
+        lam = [float(np.median([row["ridges"][f"perfect[{m}]"] for row in rows(druns, q)])) for q in qs]
+        lines.append(f"| {G3D_REFS[m]} | " + " | ".join(cells) + " | " + ", ".join(f"{v:.0e}" for v in lam) + " |")
+    cells = [f"{viz.fmt(100 * median_excess(druns, q, 'part1'), 2)}%" for q in qs]
+    lines.append("| Part 1: the sheaf given, 2 hops (least squares, no ridge) | " + " | ".join(cells) + " | — |")
+    return Markdown("\n".join(lines))
+
+
+def g3d_putback(druns):
+    """G3's learned graph with the true value of its edges' parts put back, alone and together: per layout (dots) and
+    median (bar), against perfect edges in the same design and Part 1."""
+    qs = levels(druns)
+    names = list(PUT_BACK)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.5 * len(names) + 1.9), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(names):
+            v = 100 * np.clip(excess(druns, q, m), 1e-3, None)
+            seen += list(v)
+            ax.scatter(v, np.full(len(v), y), s=22, color=C["nominal"], alpha=0.75, zorder=3)
+            med = np.median(v)
+            ax.plot([med, med], [y - 0.32, y + 0.32], color=C["nominal"], lw=2.6, zorder=4)
+            ax.text(max(v) * 1.12, y, viz.fmt(med, 2) + "%", fontsize=8.5, color=C["actual"], va="center")
+        for m, col, label in (("perfect[split/2late]", C["near"], "perfect edges"), ("part1", C["spring"], "Part 1")):
+            v = 100 * median_excess(druns, q, m)
+            seen.append(v)
+            ax.axvline(v, color=col, ls="--", lw=1.1)
+            ax.text(v * 1.03, -0.75, label, color=col, fontsize=8.5, va="bottom")
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(druns, q)})", pad=16)
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, seen)
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(names)))
+    ax0.set_yticklabels([PUT_BACK[m] for m in names], fontsize=9.5)
+    ax0.set_ylim(len(names) - 0.5, -1.0)
+    fig.suptitle("What learning costs: G3's learned edges with their true parts put back", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def g3d_putback_table(druns):
+    """Medians over layouts of the put-back graphs, and how far the learned arms sit from the true ones."""
+    qs = levels(druns)
+    lines = ["| Graph | " + " | ".join(f"{level_name(druns, q)}" for q in qs) + " |", "| --- " * (1 + len(qs)) + "|"]
+    for m, label in PUT_BACK.items():
+        lines.append(f"| {label} | " + " | ".join(viz.fmt(100 * median_excess(druns, q, m), 2) + "%" for q in qs) + " |")
+    arm = lambda q, key: float(np.median([row["arms_learned"][key]["median"] for row in rows(druns, q)]))
+    start = lambda q, key: float(np.median([row["arms_start"][key]["median"] for row in rows(druns, q)]))
+    lines += ["", "| The learned arms (median over edges, then layouts) | " +
+              " | ".join(f"{level_name(druns, q)}: start → learned" for q in qs) + " |", "| --- " * (1 + len(qs)) + "|"]
+    for key, label, unit in (("common_deg", "common angle off the axis", "°"),
+                             ("relative_deg", "angle between the two arms", "°"),
+                             ("ratio_pct", "length mismatch, |a/b − 1|", "%")):
+        lines.append(f"| {label} | " + " | ".join(f"{start(q, key):.3f}{unit} → {arm(q, key):.3f}{unit}" for q in qs)
+                     + " |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- G4
+
+READOUT_NAMES = {"relu": "G3's readout (ReLU pairs)", "linear": "linear", "default": "linear by default"}
+READOUT_COLOR = {"relu": C["out"], "linear": C["spring"], "default": C["nominal"]}
+G4_EDGES = {"perfect": "perfect edges (G3's design)", "true": "tied edges along the true axes",
+            "g3edges": "G3's learned tied edges"}
+G4_LEARNED = {"tied_now_2_relu": "tied edges, G3's readout", "tied_now_2_default": "tied edges, linear by default",
+              "diff_now_2_relu": "difference edges, G3's readout",
+              "diff_now_2_default": "difference edges, linear by default"}
+
+
+def _dots(ax, y, v, col, label=True):
+    v = 100 * np.clip(v, 1e-3, None)
+    ax.scatter(v, np.full(len(v), y), s=22, color=col, alpha=0.75, zorder=3)
+    med = np.median(v)
+    ax.plot([med, med], [y - 0.32, y + 0.32], color=col, lw=2.6, zorder=4)
+    if label:
+        ax.text(max(v) * 1.12, y, viz.fmt(med, 2) + "%", fontsize=8.5, color=C["actual"], va="center")
+    return list(v)
+
+
+def g4_readouts(gruns):
+    """Fixed edges read three ways: per layout (dots) and median (bar), with Part 1 for scale."""
+    qs = levels(gruns)
+    series = [(f"{e}_{r}", f"{G4_EDGES[e]}: {READOUT_NAMES[r]}", READOUT_COLOR[r]) for e in G4_EDGES
+              for r in READOUT_NAMES]
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.42 * len(series) + 1.9), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, (m, _, col) in enumerate(series):
+            seen += _dots(ax, y, excess(gruns, q, m), col)
+        p1 = 100 * median_excess(gruns, q, "part1")
+        seen.append(p1)
+        ax.axvline(p1, color=C["spring"], ls="--", lw=1.1)
+        ax.text(p1 * 1.03, -0.75, "Part 1", color=C["spring"], fontsize=8.5, va="bottom")
+        for edge in (2.5, 5.5):
+            ax.axhline(edge, color=C["off"], lw=1)
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(gruns, q)})", pad=16)
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, seen)
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(series)))
+    ax0.set_yticklabels([label for _, label, _ in series], fontsize=9.5)
+    ax0.set_ylim(len(series) - 0.5, -1.0)
+    fig.suptitle("The same edges, read three ways", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def g4_learned(gruns):
+    """The four learned graphs, with the true-axis graph read linearly by default, perfect edges and Part 1."""
+    qs = levels(gruns)
+    series = [(m, label, C["nominal"] if m.endswith("default") else C["out"]) for m, label in G4_LEARNED.items()]
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.5 * len(series) + 2.0), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, (m, _, col) in enumerate(series):
+            seen += _dots(ax, y, excess(gruns, q, m), col)
+        for m, col, label, at in (("part1", C["spring"], "Part 1", -0.75),
+                                  ("true_default", C["near"], "true axes,\nlinear by default", -0.75)):
+            v = 100 * median_excess(gruns, q, m)
+            seen.append(v)
+            ax.axvline(v, color=col, ls="--", lw=1.1)
+            ax.text(v * 1.03, at, label, color=col, fontsize=8.5, va="bottom")
+        mark = 2 * median_excess(gruns, q, "part1") * 100
+        seen.append(mark)
+        ax.axvline(mark, color=C["out"], ls=":", lw=1.1)
+        ax.text(mark * 1.03, len(series) - 0.55, "twice Part 1", color=C["out"], fontsize=8.5, va="bottom")
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(gruns, q)})", pad=26)
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, seen)
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(series)))
+    ax0.set_yticklabels([label for _, label, _ in series], fontsize=9.5)
+    ax0.set_ylim(len(series) - 0.5, -1.0)
+    fig.suptitle("Learned graphs: tied or difference edges, G3's readout or one linear by default", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def stays_linear(mu) -> bool:
+    """Whether a chosen nonlinear ridge is infinite (stored as inf, 'inf' or 'Infinity')."""
+    return mu is not None and (str(mu).lower() in ("inf", "infinity") or (isinstance(mu, float) and np.isinf(mu)))
+
+
+def g4_table(gruns):
+    """Medians over layouts of everything G4 compares, and how often the default readout stayed linear."""
+    qs = levels(gruns)
+    head = "| Predictor | " + " | ".join(f"{level_name(gruns, q)} (q = {q:.0e})" for q in qs) + \
+           " | default readout: settings kept linear |"
+    lines = [head, "| --- " * (2 + len(qs)) + "|", "| Part 1: the sheaf given, 2 hops | " +
+             " | ".join(viz.fmt(100 * median_excess(gruns, q, "part1"), 2) + "%" for q in qs) + " | — |"]
+    every = rows(gruns)
+    for edge, label in G4_EDGES.items():
+        for r, rname in READOUT_NAMES.items():
+            m = f"{edge}_{r}"
+            kept = f"{sum(stays_linear(row['ridges'][m][1]) for row in every)} of {len(every)}" if r == "default" else "—"
+            lines.append(f"| {label}: {rname} | " +
+                         " | ".join(viz.fmt(100 * median_excess(gruns, q, m), 2) + "%" for q in qs) + f" | {kept} |")
+    for m, label in G4_LEARNED.items():
+        kept = f"{sum(stays_linear(row['ridges'][m][1]) for row in every)} of {len(every)}" if m.endswith("default") else "—"
+        lines.append(f"| learned: {label} | " +
+                     " | ".join(viz.fmt(100 * median_excess(gruns, q, m), 2) + "%" for q in qs) + f" | {kept} |")
+    return Markdown("\n".join(lines))
+
+
+def swing_rows(gruns, amp=None):
+    out = [row for r in gruns for row in r["metrics"]["swings"]]
+    return [row for row in out if amp is None or float(row["swing"]) == float(amp)]
+
+
+def g4_swing(gruns):
+    """N1's world of large swings: each readout's clean one-step error over the linear readout's, per layout (dots)
+    and median (bar), with the nonlinear ridge the default readout chose."""
+    amps = sorted({float(row["swing"]) for row in swing_rows(gruns)})
+    series = (("perfect_relu", READOUT_NAMES["relu"], READOUT_COLOR["relu"]),
+              ("perfect_default", READOUT_NAMES["default"], READOUT_COLOR["default"]),
+              ("part1", "Part 1: the sheaf given, 2 hops", C["spring"]))
+    fig, axes = plt.subplots(1, len(amps), figsize=(13, 3.4), sharey=True)
+    for ax, amp in zip(np.atleast_1d(axes), amps):
+        sel = swing_rows(gruns, amp)
+        for y, (m, _, col) in enumerate(series):
+            v = np.array([row["over_linear"][m] for row in sel])
+            ax.scatter(v, np.full(len(v), y), s=26, color=col, alpha=0.8, zorder=3)
+            med = np.median(v)
+            ax.plot([med, med], [y - 0.32, y + 0.32], color=col, lw=2.6, zorder=4)
+            ax.text(med, y - 0.38, f"{med:.3f}", fontsize=8.5, color=C["actual"], ha="center", va="bottom")
+        ax.axvline(1.0, color=C["off"], lw=1.2)
+        chosen = [row["ridges"]["perfect_default"][1] for row in sel]
+        ax.set_title(f"swing {amp:g} rod lengths\nnonlinear ridge chosen: " + ", ".join("∞" if stays_linear(c) else f"{float(c):g}" for c in chosen),
+                     fontsize=10)
+        ax.set_xlabel("clean one-step error ÷ the linear readout's")
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(series)))
+    ax0.set_yticklabels([label for _, label, _ in series], fontsize=9.5)
+    ax0.set_ylim(len(series) - 0.5, -0.8)
+    fig.suptitle("A world that bends: perfect edges read three ways (below 1: better than linear)", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
 
 # --------------------------------------------------------------------------------------------------- G2
 
