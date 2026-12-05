@@ -50,13 +50,39 @@ class Study:
         return viz.ledger(rows)
 
 
+def reproduced(rec: dict | None) -> str:
+    """One line on a rerun's check of a run (`tools/compare_runs.py --record`), for the log."""
+    if not rec:
+        return ""
+    head = f"at `{rec['rerun_at']}` ({rec['rerun_utc'][:10]}): "
+    n, same = rec["numbers"], rec["identical"]
+    loose = rec["one_side"] or rec["shape"] or rec["other"]
+    line = head + (f"all {n:,} numbers identical" if same == n else
+                   f"{same:,} of {n:,} numbers identical, the rest within {rec['max_rel']:.1g} relative")
+    if loose:
+        line += f"; {len(loose)} entries on one side only or of another shape or kind"
+    ex = rec.get("expected")
+    if ex and ex["differ"]:
+        line += f"; {len(ex['differ'])} differ as expected: {ex['note']}"
+    return line
+
+
 def log(runs: list[dict]):
+    """Each run's provenance: seed (and experiment, when the runs come from several), the code version it ran at, when,
+    the libraries, and a rerun's check of it, if one was recorded."""
     from IPython.display import Markdown
-    lines = ["| Seed | Code version | Run at (UTC) | Python | NumPy | SciPy |", "| --- | --- | --- | --- | --- | --- |"]
+    many = len({r["dir"].parent.name for r in runs}) > 1
+    checked = any(r.get("reproduced") for r in runs)
+    cols = (["Experiment"] if many else []) + ["Seed", "Code version", "Run at (UTC)", "Python", "NumPy", "SciPy"] + \
+        (["Reproduced"] if checked else [])
+    lines = ["| " + " | ".join(cols) + " |", "|" + " --- |" * len(cols)]
     for r in runs:
         m = r["meta"]
-        lines.append(f"| {r['dir'].name.split('-')[1]} | `{m['code']}` | {m['time_utc']} | {m['python']} | "
-                     f"{m['numpy']} | {m['scipy']} |")
+        name = r["dir"].parent.name
+        cells = ([name[:1].upper() + name[1:]] if many else []) + \
+            [r["dir"].name.split("-")[1], f"`{m['code']}`", m["time_utc"], m["python"], m["numpy"], m["scipy"]] + \
+            ([reproduced(r.get("reproduced"))] if checked else [])
+        lines.append("| " + " | ".join(cells) + " |")
     return Markdown("\n".join(lines))
 
 

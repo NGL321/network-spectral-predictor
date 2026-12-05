@@ -100,7 +100,7 @@ Part 2 opens. Every pendulum becomes a vertex clamped to its sense, every spring
         md("## Inspection report", slide=True),
         code(G1_REPORT),
         md(G1_SAYS),
-        code("F.log(runs)"),
+        code("F.log(runs + sruns)"),
     ]
 
 
@@ -316,7 +316,7 @@ G1's graphs, with one change: each vertex becomes two copies of one column, one 
         md("## Inspection report", slide=True),
         code(G1B_REPORT),
         md(G1B_SAYS),
-        code("F.log(bruns)"),
+        code("F.log(runs + bruns)"),
     ]
 
 
@@ -451,7 +451,7 @@ G1 found the learned graph behind Part 1, and G1s and G1b took the gap apart. G3
         md("## Inspection report", slide=True),
         code(G3_REPORT),
         md(G3_SAYS),
-        code("F.log(runs)"),
+        code("F.log(runs + sruns)"),
     ]
 
 
@@ -581,7 +581,7 @@ G3 left its best learned graph at 2.3% and 6.5% more error variance than the exa
         code("F.g3d_putback_table(druns)"),
         code(G3D_PUT_SAY),
         md(G3D_SAYS),
-        code("F.log(druns)"),
+        code("F.log(druns + g3runs)"),
     ]
 
 
