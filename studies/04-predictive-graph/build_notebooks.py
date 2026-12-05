@@ -678,7 +678,13 @@ viz.inspection_report(rep, title="Two more seeds: G4 replicated on six new layou
 
 G4_SEEDS_SAYS = r"""### What the seeds say
 
-(To be written from the results.)"""
+**The two changes replicate; "level with Part 1" does not, at the main level.** Over all nine layouts, difference edges with the default readout leave 1.0% (main) and 4.7% (quietest) more error variance than the exact filter; Part 1, given the sheaf, leaves 0.60% and 4.3%: 1.7 and 1.1 times its excess (ratios of the medians). Layout by layout the ratio runs from 0.96 to 2.55 at the main level (median 1.5) and from 0.99 to 1.55 at the quietest (median 1.1). Seed 0's three layouts were the most favorable at the main level: on the six new ones the best graph is 1.8 times Part 1's excess there.
+
+**As registered** (six new layouts), three of the four expectations hold. Within twice Part 1 at both levels: yes (1.8 and 1.1 times); within 1.25 times over all nine: no, at the main level (1.7). Better than either change alone, at both levels: yes (1.07% against 1.74% and 1.78%; 5.0% against 6.7% and 6.9%). The default readout within 10% of a linear one with fixed edges: yes (1.00 to 1.07 times). In the large swings it kept a finite nonlinear ridge in all 8 new settings at swings of 0.3 and 0.5, and did what G3's readout does.
+
+**What is left is learning the axes, at the main level.** Given the true axes, the design matches Part 1 everywhere: over all nine layouts it leaves 0.65% and 4.3% with the default readout, against Part 1's 0.60% and 4.3%. Learned, the difference edges cost 1.5 times that at the main level (median over layouts; 0.88 to 3.7) and 1.2 times at the quietest (0.99 to 1.6). Their axes sit 0.015–0.05° off the springs at the main level, but how much that costs varies widely by layout, and the median angle explains little of it (correlation 0.35 across the nine): some springs' errors matter far more than others'.
+
+**What this changes.** Part 2 remains the main line: on every seed each change helps, and given the axes it matches Part 1. But with its axes learned it does not yet match Part 1 at the main noise level, and seed 0 alone overstated how close it was. Next is the edges' learning: they learn from the vertices' error on four held-out runs, and cross-fitting over all twenty would give them five times the data."""
 
 G4_SAYS = r"""## What this says, from seed 0
 
