@@ -44,6 +44,7 @@ Edge types: lifted (a linear projection, r numbers) or bilinear (that, plus the 
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -167,16 +168,59 @@ def features(states: torch.Tensor) -> torch.Tensor:
     return torch.cat([torch.relu(states), torch.relu(-states), ones], 2)     # onoff(states, 2), then 1: one copy
 
 
-def ridge(F: torch.Tensor, Y: torch.Tensor, lam: float, shared: bool = False) -> torch.Tensor:
-    """Readouts in closed form: R = argmin ||Y - R^T F||^2 + lam' ||R||^2, with lam' = lam times the mean diagonal of
-    F F^T. F (B, m, f, T) features, Y (B, m, k, T) targets, aligned in time. Returns (m, f, k): one readout per node,
-    or, if `shared`, one readout fitted on every node's rows and copied to all of them."""
+def linear_first(states: torch.Tensor) -> torch.Tensor:
+    """The features of `features`, in a basis that puts the linear part first, for a tank fed an ON/OFF pair.
+    `filt` lays a tank's states out channel by channel, so its states are [S+; S-]: its response to the ON half of its
+    input and to the OFF half. Then
+
+        [S+ - S-, 1 | S+ + S-, |S+|, |S-|]
+
+    S+ - S- is the tank's response to the signed input itself (the tank is linear and ON minus OFF gives the input
+    back), so a readout of the first block alone is linear in the input; the second block adds what the ReLU pairs
+    add. Per state, the four spans relu(S+), relu(-S+), relu(S-), relu(-S-), the same as `features`.
+    (B, m, N, T) -> 2N + 1, the linear block (N / 2 + 1) first."""
+    h = states.shape[2] // 2
+    on, off = states[:, :, :h], states[:, :, h:]
+    ones = torch.ones(states.shape[:2] + (1,) + states.shape[3:], dtype=states.dtype)
+    return torch.cat([on - off, ones, on + off, on.abs(), off.abs()], 2)
+
+
+def gram(F: torch.Tensor, Y: torch.Tensor, shared: bool = False):
+    """The normal equations' two sides: F F^T (m, f, f) and F Y^T (m, f, k), summed over nodes if `shared`."""
     G = torch.einsum("bmit,bmjt->mij", F, F)
     C = torch.einsum("bmit,bmkt->mik", F, Y)
     if shared:
         G, C = G.sum(0, keepdim=True), C.sum(0, keepdim=True)
-    scale = G.diagonal(dim1=-2, dim2=-1).mean(-1)[:, None, None]
-    R = torch.linalg.solve(G + lam * scale * torch.eye(G.shape[-1]), C)
+    return G, C
+
+
+def solve(G: torch.Tensor, C: torch.Tensor, lam: float, mu: float | None = None, linear: int | None = None):
+    """`ridge` from its normal equations (`gram`), so one Gram matrix serves every ridge tried."""
+    if mu is not None and math.isinf(mu):
+        R = solve(G[:, :linear, :linear], C[:, :linear], lam)
+        return torch.cat([R, torch.zeros(R.shape[0], G.shape[-1] - linear, R.shape[2], dtype=R.dtype)], 1)
+    if mu is None:
+        scale = G.diagonal(dim1=-2, dim2=-1).mean(-1)[:, None, None]
+        return torch.linalg.solve(G + lam * scale * torch.eye(G.shape[-1]), C)
+    scale = G[:, :linear, :linear].diagonal(dim1=-2, dim2=-1).mean(-1)[:, None, None]
+    pen = torch.cat([torch.full((linear,), lam), torch.full((G.shape[-1] - linear,), mu)]).to(G.dtype)
+    return torch.linalg.solve(G + scale * torch.diag(pen), C)
+
+
+def ridge(F: torch.Tensor, Y: torch.Tensor, lam: float, shared: bool = False, mu: float | None = None,
+          linear: int | None = None) -> torch.Tensor:
+    """Readouts in closed form: R = argmin ||Y - R^T F||^2 + lam' ||R||^2, with lam' = lam times the mean diagonal of
+    F F^T. F (B, m, f, T) features, Y (B, m, k, T) targets, aligned in time. Returns (m, f, k): one readout per node,
+    or, if `shared`, one readout fitted on every node's rows and copied to all of them.
+
+    Linear by default (`mu` given, F from `linear_first`): the first `linear` features (the linear block and the
+    constant) take the ridge lam and the rest mu, both times the linear block's mean power, so a large mu keeps the
+    readout linear unless the data pay for the rest. mu = inf solves on the linear block alone (the rest weigh 0)."""
+    if mu is not None and math.isinf(mu):
+        R = solve(*gram(F[:, :, :linear], Y, shared), lam)
+        R = torch.cat([R, torch.zeros(R.shape[0], F.shape[2] - linear, R.shape[2], dtype=R.dtype)], 1)
+    else:
+        R = solve(*gram(F, Y, shared), lam, mu, linear)
     return R.expand(F.shape[1], -1, -1) if shared else R
 
 
@@ -204,13 +248,15 @@ class Spec:
 
     @staticmethod
     def build(n: int, pairs, config: str = "free", d: int = 2, r: int = 1, rb: int = 0) -> "Spec":
-        """Edge nodes for unordered pairs {u, v}: two directed nodes per pair if free, one per pair otherwise."""
+        """Edge nodes for unordered pairs {u, v}: two directed nodes per pair if free, one per pair otherwise. Tied
+        edges write back along their projections transposed; difference edges are tied edges whose two ends share one
+        map (P^b = -P^a): they read only the difference across the pair, the sheaf's coboundary."""
         pairs = [tuple(sorted(p)) for p in pairs]
         if config == "free":
             ends = [(u, v) for u, v in pairs] + [(v, u) for u, v in pairs]
-        elif config in ("pair", "tied"):
+        elif config in ("pair", "tied", "diff"):
             ends = list(pairs)
-            if config == "tied" and rb:
+            if config in ("tied", "diff") and rb:
                 raise ValueError("tied embeddings are defined for lifted edges only")
         else:
             raise ValueError(f"unknown edge configuration {config!r}")
@@ -241,17 +287,18 @@ class Params:
         return Params(*[t.detach().clone() for t in self.tensors()])
 
 
-def projections(p: Params):
+def projections(p: Params, config: str | None = None):
     """Unit-norm rows: each linear channel reads [P^a, P^b] as one direction in the pair's joint space; each product
-    channel's two factors are unit vectors."""
-    norm = torch.sqrt((p.Pa ** 2).sum(-1, keepdim=True) + (p.Pb ** 2).sum(-1, keepdim=True))
+    channel's two factors are unit vectors. Difference edges (`config` "diff") read P^b = -P^a, whatever P^b holds."""
+    Pb = -p.Pa if config == "diff" else p.Pb
+    norm = torch.sqrt((p.Pa ** 2).sum(-1, keepdim=True) + (Pb ** 2).sum(-1, keepdim=True))
     unit = lambda Q: Q / torch.sqrt((Q ** 2).sum(-1, keepdim=True))
-    return p.Pa / norm, p.Pb / norm, unit(p.Qa), unit(p.Qb)
+    return p.Pa / norm, Pb / norm, unit(p.Qa), unit(p.Qb)
 
 
 def edge_states(spec: Spec, p: Params, Y: torch.Tensor) -> torch.Tensor:
     """Every edge node's state from its two ends' readings. Y (B, n, d, T) -> (B, m, k, T)."""
-    Pa, Pb, Qa, Qb = projections(p)
+    Pa, Pb, Qa, Qb = projections(p, spec.config)
     Ya, Yb = Y[:, spec.ends[:, 0]], Y[:, spec.ends[:, 1]]
     s = torch.einsum("mrd,bmdt->bmrt", Pa, Ya) + torch.einsum("mrd,bmdt->bmrt", Pb, Yb)
     if spec.rb:
@@ -261,8 +308,8 @@ def edge_states(spec: Spec, p: Params, Y: torch.Tensor) -> torch.Tensor:
 
 def embeddings(spec: Spec, p: Params):
     """(E into end a or None, E into end b), each (m, d, k)."""
-    if spec.config == "tied":
-        Pa, Pb, _, _ = projections(p)
+    if spec.config in ("tied", "diff"):
+        Pa, Pb, _, _ = projections(p, spec.config)
         return Pa.transpose(1, 2), Pb.transpose(1, 2)
     return (p.Ea if spec.config == "pair" else None), p.Eb
 
@@ -313,6 +360,7 @@ class Graph:
     split: bool = False               # each vertex as d copies of one column, one per direction (see `vertex_view`)
     hops: int = 1                     # 2: edges also read the messages their ends received a tick earlier
     send: str = "next"                # what an edge passes on: its predicted next state, its current state, or both
+    mu: float | None = None           # linear by default: the ridge on the readouts' nonlinear block (None: ReLU pairs)
     vertex_reservoirs: list = field(default_factory=list)
     edge_reservoirs: list = field(default_factory=list)
 
@@ -323,11 +371,15 @@ class Graph:
     @staticmethod
     def make(spec: Spec | None, n: int, d: int, T: int, rng, kind: str = "tank", tank_mus=None,
              vertex_units: int = 128, edge_units: int = 32, leak: float = 0.1, share: bool = True,
-             lam: float = 1e-8, split: bool = False, hops: int = 1, send: str = "next") -> "Graph":
+             lam: float = 1e-8, split: bool = False, hops: int = 1, send: str = "next",
+             mu: float | None = None) -> "Graph":
         """Draw (or build) the reservoirs and the initial maps. A vertex's reservoir reads its reading and its messages
         (one per hop and per part sent, each d channels; ON/OFF doubles them); an edge's reads its state, one channel
         set per hop (2 hops k channels, doubled). Split: one reservoir per vertex and direction, reading that
-        direction's reading and messages."""
+        direction's reading and messages. `mu`: every readout linear by default (see `linear_first` and `ridge`),
+        which needs tanks: they filter the ON and OFF halves of their input apart."""
+        if mu is not None and kind != "tank":
+            raise ValueError("a readout that is linear by default needs tank reservoirs")
         if spec is not None and hops == 2 and spec.rb:
             raise ValueError("two hops are defined for lifted edges only")
         if hops not in (1, 2) or send not in ("next", "now", "both"):
@@ -336,7 +388,7 @@ class Graph:
         inputs = 1 + (hops * sent if spec is not None else 0)    # the reading, then one message per hop and part sent
         copies, cv = (n * d, 2 * inputs) if split else (n, 2 * d * inputs)
         ce = 2 * hops * spec.k if spec is not None else 0
-        opts = dict(share=share, lam=lam, split=split, hops=hops, send=send)
+        opts = dict(share=share, lam=lam, split=split, hops=hops, send=send, mu=mu)
         if kind == "tank":     # channel by channel: the same filters, far cheaper than a dense kernel
             m = spec.m if spec is not None else 0
             Gv, Ge = tank_spectra(tank_mus, copies, T), (tank_spectra(tank_mus, m, T) if m else None)
@@ -364,6 +416,18 @@ class Graph:
         X = torch.stack([Y] + Ms, 3)                                              # (B, n, d, c, T)
         return X.reshape(B, n * d, X.shape[3], T), Y.reshape(B, n * d, 1, T)
 
+    def features(self, states: torch.Tensor) -> torch.Tensor:
+        """What every readout of this graph sees: `features`, or with `mu`, the same in `linear_first`'s basis."""
+        return features(states) if self.mu is None else linear_first(states)
+
+    def linear(self, F: torch.Tensor) -> int | None:
+        """How many of the features F are the linear block and the constant (None: ReLU pairs, no blocks)."""
+        return None if self.mu is None else (F.shape[2] - 1) // 4 + 1
+
+    def readout(self, F: torch.Tensor, Y: torch.Tensor) -> torch.Tensor:
+        """Every readout of this graph, solved in closed form (`ridge`)."""
+        return ridge(F, Y, self.lam, self.share, self.mu, self.linear(F))
+
     def edge_view(self, Y: torch.Tensor, p: Params, mask=None) -> torch.Tensor:
         """Every edge's state. One hop: its projections of its ends' readings. Two hops: also the same projections of
         the messages its ends received a tick earlier from their first-hop edges (each edge's current state, embedded):
@@ -384,30 +448,47 @@ class Graph:
         return [messages(self.spec, p, what[part][:, :, h * k:(h + 1) * k], mask)
                 for h in range(self.hops) for part in self.parts]
 
-    def forward(self, Y: torch.Tensor, fit, burn: int, params: Params | None = None, mask=None,
-                stride: int = 1) -> dict:
-        """Teacher-forced pass over whole runs. Readouts are solved on the runs `fit` (rows t = burn .. T-2, each
-        predicting t + 1; every `stride`-th row, to save time while training) and applied to every run. Returns each
-        node's prediction of its next state (index t predicts t + 1), the edge states, and the readouts."""
+    def vertices(self, Y: torch.Tensor, fit, burn: int, params: Params | None = None, mask=None,
+                 stride: int = 1):
+        """Everything before the vertices' readout: the edges (states, readouts solved on the runs `fit`, predictions,
+        messages) and what the vertex readouts see. Returns their features, targets, the rows t = burn .. T-2 that
+        readouts are solved on (every `stride`-th), and the edges' parts."""
         p = params if params is not None else self.params
         rows = torch.arange(burn, Y.shape[-1] - 1, stride)
         if self.spec is None:
             M = s = shat = Re = None
         else:
             s = self.edge_view(Y, p, mask)
-            fe = features(filt(onoff(s, 2), self.Ge))
-            Re = ridge(fe[fit][..., rows], s[fit][..., rows + 1], self.lam, self.share)
+            fe = self.features(filt(onoff(s, 2), self.Ge))
+            Re = self.readout(fe[fit][..., rows], s[fit][..., rows + 1])
             shat = torch.einsum("mfk,bmft->bmkt", Re, fe)
             M = self.sent(p, s, shat, mask)
         inputs, targets = self.vertex_view(Y, M)
-        fv = features(filt(onoff(inputs, 2), self.Gv))
-        Rv = ridge(fv[fit][..., rows], targets[fit][..., rows + 1], self.lam, self.share)
+        fv = self.features(filt(onoff(inputs, 2), self.Gv))
+        return fv, targets, rows, {"shat": shat, "s": s, "Re": Re}
+
+    def forward(self, Y: torch.Tensor, fit, burn: int, params: Params | None = None, mask=None,
+                stride: int = 1) -> dict:
+        """Teacher-forced pass over whole runs. Readouts are solved on the runs `fit` (rows t = burn .. T-2, each
+        predicting t + 1; every `stride`-th row, to save time while training) and applied to every run. Returns each
+        node's prediction of its next state (index t predicts t + 1), the edge states, and the readouts."""
+        fv, targets, rows, edges = self.vertices(Y, fit, burn, params, mask, stride)
+        Rv = self.readout(fv[fit][..., rows], targets[fit][..., rows + 1])
         yhat = torch.einsum("vfd,bvft->bvdt", Rv, fv).reshape(Y.shape)
-        return {"yhat": yhat, "shat": shat, "s": s, "Rv": Rv, "Re": Re}
+        return {"yhat": yhat, "Rv": Rv, **edges}
 
 
 def _onoff(z: np.ndarray) -> np.ndarray:
     return np.concatenate([np.maximum(z, 0.0), np.maximum(-z, 0.0)], -1)
+
+
+def _features(c: np.ndarray, mu) -> np.ndarray:
+    """`features` (mu None) or `linear_first` of one tick's states (..., N)."""
+    one = np.ones(c.shape[:-1] + (1,))
+    if mu is None:
+        return np.concatenate([_onoff(c), one], -1)
+    on, off = np.split(c, 2, axis=-1)
+    return np.concatenate([on - off, one, on + off, np.abs(on), np.abs(off)], -1)
 
 
 class Stepper:
@@ -417,12 +498,12 @@ class Stepper:
     vertices' reservoirs (added to their states, then carried by the readout)."""
 
     def __init__(self, g: Graph, out: dict):
-        self.spec, self.split, self.hops, self.parts = g.spec, g.split, g.hops, g.parts
+        self.spec, self.split, self.hops, self.parts, self.mu = g.spec, g.split, g.hops, g.parts, g.mu
         self.Wv = np.stack([r.W for r in g.vertex_reservoirs])
         self.Uv = np.stack([r.U for r in g.vertex_reservoirs])
         self.Rv = out["Rv"].detach().numpy()
         if g.spec is not None:
-            self.Pa, self.Pb, self.Qa, self.Qb = (t.detach().numpy() for t in projections(g.params))
+            self.Pa, self.Pb, self.Qa, self.Qb = (t.detach().numpy() for t in projections(g.params, g.spec.config))
             Ea, Eb = embeddings(g.spec, g.params)
             self.Ea = None if Ea is None else Ea.detach().numpy()
             self.Eb = Eb.detach().numpy()
@@ -463,7 +544,7 @@ class Stepper:
                 s = np.concatenate([s, self._states(self.n1)], -1)
                 self.n1 = n1
             self.ce = np.einsum("mij,Rmj->Rmi", self.We, self.ce) + np.einsum("mij,Rmj->Rmi", self.Ue, _onoff(s))
-            fe = np.concatenate([_onoff(self.ce), np.ones(self.ce.shape[:2] + (1,))], -1)
+            fe = _features(self.ce, self.mu)
             shat = np.einsum("mfk,Rmf->Rmk", self.Re, fe)
             k, what = self.spec.k, {"now": s, "next": shat}
             parts = [y] + [self._embed(what[part][:, :, h * k:(h + 1) * k], y.shape)
@@ -477,7 +558,7 @@ class Stepper:
         self.cv = np.einsum("vij,Rvj->Rvi", self.Wv, self.cv) + np.einsum("vij,Rvj->Rvi", self.Uv, _onoff(inputs))
         if reservoir_noise is not None:
             self.cv = self.cv + reservoir_noise
-        fv = np.concatenate([_onoff(self.cv), np.ones(self.cv.shape[:2] + (1,))], -1)
+        fv = _features(self.cv, self.mu)
         return np.einsum("vfd,Rvf->Rvd", self.Rv, fv).reshape(y.shape)
 
     def run(self, Y: np.ndarray, start: int, steps: int, rng=None, sense_cov=None, reservoir_scale: float = 0.0):
@@ -575,26 +656,41 @@ def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng) -> Params:
 
 
 RIDGES = (1e-10, 1e-8, 1e-6, 1e-4, 1e-2)
+FINE_RIDGES = (1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-4, 1e-2)
+NONLINEAR = (1e-8, 1e-6, 1e-4, 1e-2, 1.0, math.inf)     # the nonlinear block's ridge; inf: a linear readout
 
 
-def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES) -> float:
+def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES, mus=None) -> float:
     """Choose the readouts' ridge on held-out runs: readouts solved on `fit`, the vertices' energy measured on `val`.
-    Random reservoirs give nearly collinear features, so a ridge too small lets the readouts fit the noise."""
+    Random reservoirs give nearly collinear features, so a ridge too small lets the readouts fit the noise. A graph
+    whose readouts are linear by default (`g.mu` set) chooses its nonlinear block's ridge too, from `mus`, jointly."""
+    pairs = [(lam, g.mu) for lam in grid] if mus is None or g.mu is None else [(lam, mu) for mu in mus for lam in grid]
     with torch.no_grad():
         scores = []
-        for lam in grid:
-            g.lam = lam
-            scores.append(float(energy(Y, g.forward(Y, fit, burn)["yhat"], val, burn)))
-    g.lam = grid[int(np.nanargmin(scores))]
+        if g.spec is None or g.send == "now":
+            # nothing the vertices read depends on a readout: build their features once, try every ridge on them
+            fv, targets, rows, _ = g.vertices(Y, fit, burn)
+            G, C = gram(fv[fit][..., rows], targets[fit][..., rows + 1], g.share)
+            for lam, mu in pairs:
+                R = solve(G, C, lam, mu, None if mu is None else (fv.shape[2] - 1) // 4 + 1)
+                R = R.expand(fv.shape[1], -1, -1) if g.share else R
+                yv = torch.einsum("vfd,bvft->bvdt", R, fv[val][..., burn:-1])
+                scores.append(float(((targets[val][..., burn + 1:] - yv) ** 2).mean()))
+        else:
+            for lam, mu in pairs:
+                g.lam, g.mu = lam, mu
+                scores.append(float(energy(Y, g.forward(Y, fit, burn)["yhat"], val, burn)))
+    g.lam, g.mu = pairs[int(np.nanargmin(scores))]
     return g.lam
 
 
 def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: float = 0.03, stride: int = 1,
-          log=None) -> dict:
+          log=None, grid=RIDGES, mus=None) -> dict:
     """Learn the projections and embeddings by gradient of the vertices' energy on the held-out runs `val`, with
     every readout re-solved on the runs `fit` inside each step. Keeps the best maps seen. The readouts' ridge is chosen
-    on the same held-out runs before and after. Returns the curve."""
-    select_ridge(g, Y, fit, val, burn)
+    on the same held-out runs before and after (from `grid`, and `mus` for a readout linear by default). Returns the
+    curve."""
+    select_ridge(g, Y, fit, val, burn, grid, mus)
     if g.spec is None:
         return {"curve": [], "ridge": g.lam}
     leaves = [t.clone().requires_grad_(True) for t in g.params.tensors()]
@@ -614,7 +710,7 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
         if log and step % 25 == 0:
             log(step, curve[-1])
     g.params = best[1]
-    return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn)}
+    return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn, grid, mus)}
 
 
 # --------------------------------------------------------------------------------------------------- reading the maps
@@ -622,7 +718,7 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
 def axis_alignment(spec: Spec, p: Params, axes: np.ndarray, pairs) -> dict:
     """How well each edge's learned maps line up with its spring's axis n (|cosine|, 1 = along the axis). For an edge
     with ends (a, b): the projection of each end and the embedding into b (and into a for pair edges)."""
-    Pa, Pb, _, _ = (t.detach().numpy() for t in projections(p))
+    Pa, Pb, _, _ = (t.detach().numpy() for t in projections(p, spec.config))
     Ea, Eb = (None if t is None else t.detach().numpy() for t in embeddings(spec, p))
     index = {tuple(sorted(q)): i for i, q in enumerate(pairs)}
     cos = lambda x, n: float(min(abs(x @ n) / max(np.linalg.norm(x), 1e-300), 1.0))
@@ -662,15 +758,16 @@ def edge_importance(g: Graph, Y: torch.Tensor, fit, val, burn: int) -> np.ndarra
 def count_parameters(g: Graph) -> dict:
     """Numbers learned by gradient (projections, embeddings) and solved in closed form (readouts; shared readouts
     count once). A readout sees 2 x states + 1 features (the ON/OFF pair of every state, and a constant) and predicts
-    its node's own next state."""
+    its node's own next state; a linear readout (mu = inf) sees its linear block only, states / 2 + 1."""
     nodes = lambda count: 1 if g.share else count
+    seen = lambda units: units // 2 + 1 if g.mu is not None and math.isinf(g.mu) else 2 * units + 1
     vr = g.vertex_reservoirs[0]
     outputs = 1 if g.split else (g.spec.d if g.spec is not None else vr.U.shape[1] // 2)
-    readouts = nodes(len(g.vertex_reservoirs)) * (2 * vr.W.shape[0] + 1) * outputs
+    readouts = nodes(len(g.vertex_reservoirs)) * seen(vr.W.shape[0]) * outputs
     if g.spec is None:
         return {"gradient": 0, "readouts": int(readouts)}
     s, er = g.spec, g.edge_reservoirs[0]
-    grad = s.m * (2 * s.r * s.d + 2 * s.rb * s.d)
-    grad += {"free": 1, "pair": 2, "tied": 0}[s.config] * s.m * s.d * s.k
-    edge = nodes(s.m) * (2 * er.W.shape[0] + 1) * g.hops * s.k
+    grad = s.m * ((1 if s.config == "diff" else 2) * s.r * s.d + 2 * s.rb * s.d)
+    grad += {"free": 1, "pair": 2, "tied": 0, "diff": 0}[s.config] * s.m * s.d * s.k
+    edge = nodes(s.m) * seen(er.W.shape[0]) * g.hops * s.k
     return {"gradient": int(grad), "readouts": int(readouts + edge)}

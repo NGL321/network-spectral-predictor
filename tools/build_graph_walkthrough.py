@@ -65,6 +65,20 @@ TEST_NOTES = {
     "test_split_vertices_share_one_readout_across_directions_and_count_their_numbers":
         "a split vertex's copy reads one direction of its reading and message, one readout serves every direction of "
         "every vertex, and readouts are counted from the reservoirs themselves (Part 3)",
+    "test_linear_first_spans_the_relu_pairs_and_leads_with_the_tanks_response_to_the_signed_input":
+        "the linear-first basis spans exactly the ReLU pairs' features, and its first block is the tank's response to "
+        "the signed input (Part 3)",
+    "test_a_readout_linear_by_default_at_mu_inf_is_the_linear_ridge_on_the_tank_and_counts_only_that":
+        "at μ = ∞ a readout linear by default is the plain linear ridge on the tank and counts only its linear block; "
+        "μ is chosen with λ; dense reservoirs refuse it (Part 3)",
+    "test_stepping_reproduces_the_teacher_forced_pass_with_readouts_linear_by_default":
+        "the one-tick stepper reproduces the batched pass with readouts linear by default, for tied, pair and free "
+        "edges (Part 8)",
+    "test_choosing_the_ridges_on_one_gram_matrix_picks_what_full_passes_pick":
+        "choosing the ridges from one Gram matrix picks what a full pass per ridge picks (Part 3)",
+    "test_difference_edges_share_one_map_and_along_the_springs_send_half_the_sheaf_laplacian":
+        "difference edges read P^b = −P^a whatever P^b holds, send ½ L_F y along the springs, and learn half a tied "
+        "edge's numbers (Part 4)",
 }
 
 
@@ -205,6 +219,13 @@ def numbers() -> dict:
     LY = (L @ Y3[0].reshape(10, 3)).reshape(5, 2, 3)
     LLY = (L @ LY.reshape(10, 3)).reshape(5, 2, 3)
     N["two_m2"], N["two_LL"] = bmat(second[0, 0, :, 2].numpy()[:, None], 4), bmat(0.25 * LLY[0, :, 1][:, None], 4)
+    # linear first: one tank state's ReLU-pair features, and the same in the basis that leads with the linear part
+    S = torch.tensor([0.3, -0.1], dtype=torch.float64).reshape(1, 1, 2, 1)    # S+ (to the ON half), S- (to the OFF)
+    relu = pg.features(S)[0, 0, [0, 2, 1, 3], 0].numpy()        # relu(S+), relu(-S+), relu(S-), relu(-S-)
+    first = pg.linear_first(S)[0, 0, [0, 2, 3, 4], 0].numpy()   # S+ - S-, S+ + S-, |S+|, |S-| (the constant left out)
+    Mb = np.array([[1, -1, -1, 1], [1, -1, 1, -1], [1, 1, 0, 0], [0, 0, 1, 1]], float)
+    assert np.allclose(Mb @ relu, first)
+    N["lf_relu"], N["lf_first"], N["lf_det"] = bmat(relu[:, None], 2), bmat(first[:, None], 2), f"{np.linalg.det(Mb):.0f}"
     return N
 
 
@@ -324,9 +345,19 @@ with $\lambda'$ a small ridge, chosen on held-out training runs (random reservoi
 
 **Split vertices.** A vertex's two tilt directions can be copies of one column too: copy $(v,i)$ reads direction $i$ of its reading and of its message, $[\,y_{v,i};\ m_{v,i}\,]$, predicts $y_{v,i}(t+1)$, and one readout serves every direction of every vertex. In the world's frame a pendulum is the same in every direction, so its own dynamics need nothing across directions; what couples them (a spring pulls along its own axis) arrives in the message, through the embedding the edge learns. The vertex readout shrinks from <<readout_whole>> numbers (<<features>> features for each of 2 outputs) to <<readout_split>>, and fits twice the rows. Part 1's readout was the same idea without the ReLU pairs: one weight per tank feature for both directions. G1s measures what the readout's size costs with perfect edges, and G1b runs G1's graphs split.
 
-""", **N) + code("pgraph", "ridge", "select_ridge", "Graph.vertex_view")))
+**Linear unless the world bends.** The ReLU pairs let a readout bend, but in a linear world bending only fits noise: perfect edges in G3's design pay for their pairs (G3d). So a readout can be made linear by default. A tank fed an ON/OFF pair holds two responses per state, $S^+$ to the ON half of its input and $S^-$ to the OFF half; the tank is linear and ON − OFF gives the input back, so $S^+-S^-$ is the tank's response to the input itself. Per state, the four features are rewritten in a basis that puts that first:
 
-    out.append(md(fill(r"""## 4 · Edges: projections, the difference, products, and three ways to wire a pair
+$$\underbrace{\begin{bmatrix}S^+-S^-\\ S^++S^-\\ |S^+|\\ |S^-|\end{bmatrix}}_{\text{linear first}}=\underbrace{\begin{bmatrix}1&-1&-1&1\\1&-1&1&-1\\1&1&0&0\\0&0&1&1\end{bmatrix}}_{M,\ \det M=<<lf_det>>}\ \underbrace{\begin{bmatrix}\operatorname{relu}(S^+)\\ \operatorname{relu}(-S^+)\\ \operatorname{relu}(S^-)\\ \operatorname{relu}(-S^-)\end{bmatrix}}_{\text{the ReLU pairs' features}}$$
+
+$M$ is invertible, so the readout can express exactly what it could before; only the price changes. The first block (with the constant) takes the ridge $\lambda$, the rest its own ridge $\mu$, both times the first block's mean power $p$:
+
+$$R=\arg\min_R\ \sum_t\Big\|\text{target}(t+1)-\underbrace{R_{\text{lin}}^{\top}f_{\text{lin}}(t)}_{\text{linear in the input}}-\underbrace{R_{\text{bend}}^{\top}f_{\text{bend}}(t)}_{\text{the rest}}\Big\|^2+\lambda p\,\|R_{\text{lin}}\|^2+\mu p\,\|R_{\text{bend}}\|^2$$
+
+$\mu$ is chosen with $\lambda$ on the held-out training runs, from $10^{-8}$ to $1$ and $\infty$, where the readout is linear: the data decide whether the world bends. One Gram matrix serves every pair tried. *Worked example:* a state with $S^+=0.3$ and $S^-=-0.1$ has the ReLU pairs' features $<<lf_relu>>$ and, linear first, $<<lf_first>>$; the first entry, $0.4$, is what a linear readout sees.
+
+""", **N) + code("pgraph", "ridge", "linear_first", "solve", "select_ridge", "Graph.vertex_view")))
+
+    out.append(md(fill(r"""## 4 · Edges: projections, the difference, products, and four ways to wire a pair
 
 *In one sentence:* an edge reads both of its ends through low-rank projections, predicts that reading's next value, and writes its prediction into the vertex (or vertices) it serves.
 
@@ -336,19 +367,22 @@ $$\underbrace{s_j(t)}_{r\text{ (+ }r_b)}=\underbrace{P^a_j\,y_a(t)+P^b_j\,y_b(t)
 
 **Products.** Koopman's lift of a subsystem driven by its neighbours is bilinear: the neighbour's push multiplies functions of the vertex's own state. The bilinear edge offers that directly, a product of a projection of each end; the lifted edge offers only what its reservoir's ReLUs can build. In a linear world the products have nothing to add.
 
-**Three ways to wire a pair** $\{u,v\}$:
+**Four ways to wire a pair** $\{u,v\}$:
 
 | Configuration | Nodes per pair | Writes | Embedding |
 | --- | --- | --- | --- |
 | free | two: $u\to v$ and $v\to u$, each with its own maps | its target only | learned |
 | pair | one, reading both ends | both ends | one learned embedding per end |
 | tied | one, reading both ends | both ends | each end's projection transposed: $E^a=(P^a)^{\top}$, $E^b=(P^b)^{\top}$ |
+| difference | one, reading both ends with one map, $P^b=-P^a$ | both ends | as tied |
 
 Tied is the sheaf: an edge that reads $\delta y$ along its stalk and writes back with the transpose sends $\delta^{\top}\delta\,y=L_{\mathcal F}\,y$, the sheaf Laplacian's pull. For a chain 1–2–3 (springs $a$ = 1–2 and $b$ = 2–3), one round of tied messages is
 
 $$\begin{bmatrix}m_1\\m_2\\m_3\end{bmatrix}=\frac12\underbrace{\begin{bmatrix}F_{1a}^{\top}F_{1a} & -F_{1a}^{\top}F_{2a} & 0\\ -F_{2a}^{\top}F_{1a} & F_{2a}^{\top}F_{2a}+F_{2b}^{\top}F_{2b} & -F_{2b}^{\top}F_{3b}\\ 0 & -F_{3b}^{\top}F_{2b} & F_{3b}^{\top}F_{3b}\end{bmatrix}}_{L_{\mathcal F}\text{: symmetric, the same map out and back}}\begin{bmatrix}y_1\\y_2\\y_3\end{bmatrix}$$
 
 with $F_{1a}$ spring $a$'s restriction map at vertex 1 (here $n_a^{\top}$). Free and pair edges replace each block with learned ones: the same sparsity (the graph), none of the symmetry.
+
+**Two symmetries.** Tied edges keep one: the matrix is symmetric, the coupling reciprocal, as a conservative force is (the work around any loop is zero). A spring has a second: it pulls on the difference of its ends only, so shifting both ends together stretches nothing, and its pushes on its two ends cancel (action and reaction). That needs both ends to share one restriction map, $F_{1a}=F_{2a}$; tied edges learn $P^a$ and $P^b$ apart and can lose it. Difference edges keep it by construction, with half a tied edge's numbers.
 
 **Worked example.** <<tied_edges>> tied edges on 5 bodies, each reading its spring's exact stretch and passing it on as its prediction. Vertex 0 has <<tied_v0>> springs; its message is $<<tied_m>>$, and half the sheaf Laplacian of the readings at vertex 0 is $<<tied_L>>$.
 

@@ -1,5 +1,7 @@
 """The predictive graph (Part 2): reservoirs as filters, ON/OFF pairs, edges, messages and learning."""
 
+import math
+
 import numpy as np
 import pytest
 
@@ -179,3 +181,95 @@ def test_stepping_reproduces_the_teacher_forced_pass_with_two_hops_and_current_s
         st.reset(runs)
         preds = np.stack([st.step(Y[..., t]) for t in range(T)], -1)
         assert np.allclose(preds, out["yhat"].numpy(), atol=1e-9), (config, kind, split, send)
+
+
+def test_linear_first_spans_the_relu_pairs_and_leads_with_the_tanks_response_to_the_signed_input():
+    rng = np.random.default_rng(11)
+    T, runs, n = 60, 2, 3
+    x = torch.from_numpy(rng.normal(size=(runs, n, 2, T)))
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    G = pg.tank_spectra(mus, n, T)
+    S = pg.filt(pg.onoff(x, 2), G)
+    old, new = pg.features(S), pg.linear_first(S)
+    assert old.shape == new.shape
+    rows = lambda F: F.permute(0, 1, 3, 2).reshape(-1, F.shape[2]).numpy()
+    for A, B in ((rows(old), rows(new)), (rows(new), rows(old))):        # each basis spans the other
+        coef = np.linalg.lstsq(A, B, rcond=None)[0]
+        assert np.allclose(A @ coef, B, atol=1e-9)
+    assert torch.allclose(new[:, :, :S.shape[2] // 2], pg.filt(x, G), atol=1e-12)
+
+
+def test_a_readout_linear_by_default_at_mu_inf_is_the_linear_ridge_on_the_tank_and_counts_only_that():
+    rng = np.random.default_rng(12)
+    T, runs, n, burn = 80, 3, 2, 5
+    Y = torch.from_numpy(rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1)
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    g = pg.Graph.make(None, n, 2, T, rng, tank_mus=mus, split=True, lam=1e-6, mu=math.inf)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), burn)
+    X = Y.reshape(runs, n * 2, 1, T)
+    S = pg.filt(X, pg.tank_spectra(mus, n * 2, T))
+    F = torch.cat([S, torch.ones_like(S[:, :, :1])], 2)
+    R = pg.ridge(F[..., burn:-1], X[..., burn + 1:], 1e-6, shared=True)
+    assert torch.allclose(out["yhat"], torch.einsum("vfd,bvft->bvdt", R, F).reshape(Y.shape), atol=1e-10)
+    assert pg.count_parameters(g)["readouts"] == F.shape[2]
+    pg.select_ridge(g, Y, slice(0, 2), slice(2, 3), burn, grid=(1e-8, 1e-4), mus=(1e-2, math.inf))
+    assert g.lam in (1e-8, 1e-4) and g.mu in (1e-2, math.inf)
+    with pytest.raises(ValueError):
+        pg.Graph.make(None, n, 2, T, rng, kind="leaky", mu=math.inf)
+
+
+def test_stepping_reproduces_the_teacher_forced_pass_with_readouts_linear_by_default():
+    rng = np.random.default_rng(9)
+    T, runs, n = 90, 2, 4
+    Y = rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    for config, split, send, hops, mu in (("tied", True, "now", 2, 1e-4), ("pair", False, "both", 2, math.inf),
+                                          ("free", True, "next", 1, 1e-2)):
+        spec = pg.Spec.build(n, [(0, 1), (1, 2), (2, 3), (0, 3)], config)
+        g = pg.Graph.make(spec, n, 2, T, rng, kind="tank", tank_mus=mus, split=split, hops=hops, send=send, mu=mu)
+        with torch.no_grad():
+            out = g.forward(torch.from_numpy(Y), slice(0, runs), 10)
+        st = pg.Stepper(g, out)
+        st.reset(runs)
+        preds = np.stack([st.step(Y[..., t]) for t in range(T)], -1)
+        assert np.allclose(preds, out["yhat"].numpy(), atol=1e-9), (config, split, send, mu)
+
+
+def test_choosing_the_ridges_on_one_gram_matrix_picks_what_full_passes_pick():
+    rng = np.random.default_rng(13)
+    T, runs, n, burn = 90, 4, 4, 10
+    Y = torch.from_numpy(rng.normal(size=(runs, n, 2, T)).cumsum(-1) * 0.1)
+    mus = rs.Tank.with_ringing(3, [20.0], 10.0).mus + (0j,)
+    spec = pg.Spec.build(n, [(0, 1), (1, 2), (2, 3), (0, 3)], "tied")
+    grid, nonlinear = (1e-10, 1e-6, 1e-2), (1e-4, 1.0, math.inf)
+    for mu, mus_tried in ((None, None), (1.0, nonlinear)):
+        g = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=mu)
+        fit, val = slice(0, 3), slice(3, 4)
+        pairs = [(lam, mu) for lam in grid] if mus_tried is None else [(lam, m) for m in mus_tried for lam in grid]
+        scores = []
+        with torch.no_grad():
+            for lam, m in pairs:                       # every ridge by a full pass, as for graphs that send predictions
+                g.lam, g.mu = lam, m
+                scores.append(float(pg.energy(Y, g.forward(Y, fit, burn)["yhat"], val, burn)))
+        pg.select_ridge(g, Y, fit, val, burn, grid, mus_tried)
+        assert (g.lam, g.mu) == pairs[int(np.argmin(scores))]
+
+
+def test_difference_edges_share_one_map_and_along_the_springs_send_half_the_sheaf_laplacian():
+    """A difference edge reads P^b = -P^a whatever P^b holds: along the axes it is the tied edge, with half the
+    numbers to learn."""
+    rng = np.random.default_rng(14)
+    P = sheaf.layout(5, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    spec = pg.Spec.build(5, edges, "diff")
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    t = lambda x: torch.from_numpy(np.asarray(x, float))
+    p = pg.Params(t(n_ax[:, None, :]), t(rng.normal(size=(spec.m, 1, 2))), t(np.zeros((spec.m, 0, 2))),
+                  t(np.zeros((spec.m, 0, 2))), t(rng.normal(size=(spec.m, 2, 1))), t(rng.normal(size=(spec.m, 2, 1))))
+    y = rng.normal(size=(1, 5, 2, 4))
+    M = pg.messages(spec, p, pg.edge_states(spec, p, t(y))).numpy()
+    L = sheaf.sheaf_laplacian(P, [tuple(e) for e in spec.ends])
+    assert np.allclose(M[0], 0.5 * (L @ y[0].reshape(10, 4)).reshape(5, 2, 4), atol=1e-12)
+    g = pg.Graph.make(spec, 5, 2, 20, rng, tank_mus=rs.Tank.with_ringing(2, [10.0], 5.0).mus + (0j,))
+    assert pg.count_parameters(g)["gradient"] == spec.m * 2

@@ -48,7 +48,8 @@ def oracle_reach(P, edges, Y, b, mus, ntr, hops, late=0, form="whole", lam=1e-8)
 
 def oracle_features(P, edges, Y, mus, hops, late=0, form="whole"):
     """What `oracle_reach`'s readout sees and predicts: features (runs, copies, f, T) and targets (runs, copies, *, T).
-    Every copy is one vertex (whole) or one vertex and direction (split)."""
+    Every copy is one vertex (whole) or one vertex and direction (split). A form ending in "_default" gives the ReLU
+    pairs' features in `nsp.pgraph.linear_first`'s basis, for a readout that is linear by default."""
     runs, n, d, T = Y.shape
     L = torch.from_numpy(sheaf.sheaf_laplacian(P, edges))
     parts, cur = [Y], Y
@@ -63,6 +64,8 @@ def oracle_features(P, edges, Y, mus, hops, late=0, form="whole"):
     if form.endswith("linear"):
         states = pg.filt(X, G)
         return torch.cat([states, torch.ones_like(states[:, :, :1])], 2), target
+    if form.endswith("default"):
+        return pg.linear_first(pg.filt(pg.onoff(X, 2), G)), target
     return pg.features(pg.filt(pg.onoff(X, 2), G)), target
 
 
