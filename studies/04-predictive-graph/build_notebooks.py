@@ -650,7 +650,7 @@ G4_SAYS = r"""## What this says
 
 **A world that bends, weakly.** In N1's large swings the default readout kept its nonlinear block every time (ridge $10^{-8}$ or $10^{-6}$) and did what G3's readout does: 2–4% less one-step error than the linear readout (0.98, 0.96 and 0.98 at swings of 0.1, 0.3 and 0.5 rod lengths). One step ahead that gain is small (N1's trained networks found 10–15%), so the evidence that this readout keeps its bend where the world bends rests on a small effect; sixteen steps ahead, where N1 found 30–40%, would test it properly.
 
-**Caveats.** One seed, three layouts: per layout the best learned graph is 0.94 to 1.23 times Part 1's excess at the main level and 0.99 to 1.26 times at the quietest. On one layout (layout 2, main level) difference edges with G3's readout did slightly worse than tied ones (1.57% against 1.50%). Ridges are chosen on four held-out runs.
+**Caveats.** One seed, three layouts: per layout the best learned graph is 0.96 to 1.23 times Part 1's excess at the main level and 0.99 to 1.26 times at the quietest. On one layout (layout 2, main level) difference edges with G3's readout did slightly worse than tied ones (1.57% against 1.50%). Ridges are chosen on four held-out runs.
 
 ## Next
 
