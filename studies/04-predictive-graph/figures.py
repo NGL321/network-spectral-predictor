@@ -802,6 +802,70 @@ def g4_table(gruns):
     return Markdown("\n".join(lines))
 
 
+G4_SEED_SERIES = {"part1": "Part 1: the sheaf given", "perfect_linear": "perfect edges, linear readout",
+                  "true_default": "true axes, linear by default", "tied_now_2_relu": "tied edges, G3's readout (G3)",
+                  "tied_now_2_default": "tied edges, linear by default",
+                  "diff_now_2_relu": "difference edges, G3's readout",
+                  "diff_now_2_default": "difference edges, linear by default"}
+SEED_MARKERS = ("o", "s", "^", "D", "v")
+
+
+def seed_of(run) -> int:
+    return int(Path(run["dir"]).name.split("-")[1])
+
+
+def by_seed(runs, seed):
+    return [r for r in runs if seed_of(r) == seed]
+
+
+def g4_seeds(gruns):
+    """Each seed's median over its three layouts (markers) and the median over every layout of every seed (bar)."""
+    qs = levels(gruns)
+    seeds = sorted({seed_of(r) for r in gruns})
+    names = list(G4_SEED_SERIES)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.55 * len(names) + 2.2), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(names):
+            col = C["spring"] if m == "part1" else (C["out"] if m.endswith("relu") else C["nominal"])
+            for i, sd in enumerate(seeds):
+                v = 100 * float(np.median(excess(by_seed(gruns, sd), q, m)))
+                seen.append(v)
+                ax.scatter([v], [y + (i - (len(seeds) - 1) / 2) * 0.2], marker=SEED_MARKERS[i % len(SEED_MARKERS)],
+                           s=30, color=col, alpha=0.85, zorder=3, label=f"seed {sd}" if (y == 0 and ax is np.atleast_1d(axes)[0]) else None)
+            pooled = 100 * float(np.median(excess(gruns, q, m)))
+            ax.plot([pooled, pooled], [y - 0.38, y + 0.38], color=col, lw=2.6, zorder=4)
+            ax.text(max(seen[-len(seeds):] + [pooled]) * 1.12, y, viz.fmt(pooled, 2) + "%", fontsize=8.5,
+                    color=C["actual"], va="center")
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(gruns, q)})")
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, seen)
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(names)))
+    ax0.set_yticklabels([G4_SEED_SERIES[m] for m in names], fontsize=9.5)
+    ax0.set_ylim(len(names) - 0.5, -0.6)
+    ax0.legend(loc="lower right", fontsize=8.5, frameon=False, title="each seed's median; bar: all layouts",
+               title_fontsize=8.5)
+    fig.suptitle("Three seeds: each seed's median and the median over every layout", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def g4_seeds_table(gruns):
+    """Each seed's medians and the median over every layout, main and quietest level."""
+    qs = levels(gruns)
+    seeds = sorted({seed_of(r) for r in gruns})
+    cell = lambda runs, m: " · ".join(viz.fmt(100 * float(np.median(excess(runs, q, m))), 2) + "%" for q in qs)
+    lines = ["| Predictor (main · quietest) | " + " | ".join(f"seed {sd}" for sd in seeds) + " | every layout |",
+             "| --- " * (2 + len(seeds)) + "|"]
+    for m, label in G4_SEED_SERIES.items():
+        lines.append(f"| {label} | " + " | ".join(cell(by_seed(gruns, sd), m) for sd in seeds) +
+                     f" | {cell(gruns, m)} |")
+    return Markdown("\n".join(lines))
+
+
 def swing_rows(gruns, amp=None):
     out = [row for r in gruns for row in r["metrics"]["swings"]]
     return [row for row in out if amp is None or float(row["swing"]) == float(amp)]

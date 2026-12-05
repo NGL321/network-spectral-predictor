@@ -5,7 +5,7 @@ dt = 0.05      # sampling step, s
 d = 2          # position coordinates per body (2 = spherical: two tilts)
 
 [run]
-seeds = [0]
+seeds = [0, 1, 2]   # seed 0 first (4-5 Dec); seeds 1 and 2 added on 5 Dec to replicate it, nothing else changed
 
 
 [g4]

@@ -586,9 +586,9 @@ G3 left its best learned graph at 2.3% and 6.5% more error variance than the exa
 
 
 G4_FIXED_SAY = r"""import numpy as np
-qs = F.levels(gruns)
+qs = F.levels(g0)
 qm, qq = qs
-e = lambda m, q: 100 * F.median_excess(gruns, q, m)
+e = lambda m, q: 100 * F.median_excess(g0, q, m)
 fmt = lambda x: viz.fmt(x, 2) + "%"
 both = lambda m: f"{fmt(e(m, qm))} and {fmt(e(m, qq))}"
 F.say("Medians over layouts, main and quietest level. " + " ".join(
@@ -598,14 +598,14 @@ F.say("Medians over layouts, main and quietest level. " + " ".join(
 
 G4_LEARNED_SAY = r"""F.say("Learned, main and quietest level: " + "; ".join(f"{F.G4_LEARNED[m]} {both(m)}" for m in F.G4_LEARNED) +
       f". G3's run, once more: {both('tied_now_2_relu')}.")
-arm = lambda m, q, key: np.median([row["learned"][m]["arms"][key]["median"] for row in F.rows(gruns, q)])
+arm = lambda m, q, key: np.median([row["learned"][m]["arms"][key]["median"] for row in F.rows(g0, q)])
 F.say("Where the learned edges end (median over edges, then layouts; main, quietest): " + "; ".join(
       f"{F.G4_LEARNED[m]}: common angle {arm(m, qm, 'common_deg'):.3f}° and {arm(m, qq, 'common_deg'):.3f}°, "
       f"relative angle {arm(m, qm, 'relative_deg'):.3f}° and {arm(m, qq, 'relative_deg'):.3f}°, length mismatch "
       f"{arm(m, qm, 'ratio_pct'):.3f}% and {arm(m, qq, 'ratio_pct'):.3f}%" for m in F.G4_LEARNED) + ".")"""
 
-G4_SWING_SAY = r"""amps = sorted({float(row["swing"]) for row in F.swing_rows(gruns)})
-ratio = lambda m, a: float(np.median([row["over_linear"][m] for row in F.swing_rows(gruns, a)]))
+G4_SWING_SAY = r"""amps = sorted({float(row["swing"]) for row in F.swing_rows(g0)})
+ratio = lambda m, a: float(np.median([row["over_linear"][m] for row in F.swing_rows(g0, a)]))
 F.say("Clean one-step error over the linear readout's (median over layouts): " + "; ".join(
       f"swing {a:g}: G3's readout {ratio('perfect_relu', a):.3f}, linear by default {ratio('perfect_default', a):.3f}, "
       f"Part 1 {ratio('part1', a):.3f}" for a in amps) + ".")"""
@@ -613,7 +613,7 @@ F.say("Clean one-step error over the linear readout's (median over layouts): " +
 G4_REPORT = r"""mark = {q: 2 * e("part1", q) for q in qs}
 near = {edge: [e(f"{edge}_default", q) / e(f"{edge}_linear", q) for q in (qm, qq)] for edge in ("perfect", "true")}
 best = min(F.G4_LEARNED, key=lambda m: max(e(m, q) / mark[q] for q in qs))
-finite = [not F.stays_linear(row["ridges"]["perfect_default"][1]) for row in F.swing_rows(gruns)
+finite = [not F.stays_linear(row["ridges"]["perfect_default"][1]) for row in F.swing_rows(g0)
           if float(row["swing"]) >= 0.3]
 swing_ok = all(ratio("perfect_default", a) <= 1.05 * min(ratio("perfect_relu", a), 1.0) for a in amps)
 rep = [{"characteristic": "Default ÷ linear readout, fixed edges: perfect, true axes (main, quietest)", "nominal": "≤ 1.1",
@@ -636,7 +636,51 @@ rep = [{"characteristic": "Default ÷ linear readout, fixed edges: perfect, true
         "tolerance": "—", "status": "in" if sum(finite) >= 3 and swing_ok else "out"}]
 viz.inspection_report(rep, title="A readout linear by default, and difference edges, 1 seed × 3 layouts × 2 levels")"""
 
-G4_SAYS = r"""## What this says
+G4_SEEDS_QUESTION = r"""## Two more seeds
+
+Everything above is seed 0: three layouts, each with its own runs. Its best graph was 0.96 to 1.23 times Part 1's excess layout by layout, so G4 runs again on seeds 1 and 2, six new layouts with their own runs (R1's streams, and N1's for the large swings), with no change to the code or the settings.
+
+**Expectations, registered before seeds 1 and 2 ran** (medians over the six new layouts unless said otherwise):
+1. Difference edges with the default readout stay within twice Part 1's excess at both levels (G3's mark), and within 1.25 times over all nine layouts.
+2. They beat both single changes, tied edges with the default readout and difference edges with G3's readout, at both levels.
+3. With fixed edges (perfect, and along the true axes) the default readout stays within 10% of the linear readout's excess at both levels.
+4. In the large swings the default readout keeps a finite nonlinear ridge in at least 5 of the 8 new settings at swings of 0.3 and 0.5, and stays within 5% of the better readout at every swing."""
+
+G4_SEEDS_REPORT = r"""new = [r for r in gruns if F.seed_of(r) != 0]
+en = lambda m, q: 100 * F.median_excess(new, q, m)
+ea = lambda m, q: 100 * F.median_excess(gruns, q, m)
+sw_new = [row for r in new for row in r["metrics"]["swings"]]
+sratio = lambda m, a: float(np.median([row["over_linear"][m] for row in sw_new if float(row["swing"]) == a]))
+amps_new = sorted({float(row["swing"]) for row in sw_new})
+fin = sum(not F.stays_linear(row["ridges"]["perfect_default"][1]) for row in sw_new if float(row["swing"]) >= 0.3)
+n_big = sum(1 for row in sw_new if float(row["swing"]) >= 0.3)
+rep = [{"characteristic": "Best graph ÷ Part 1's excess: six new layouts; all nine (main, quietest)",
+        "nominal": "≤ 2; ≤ 1.25", "actual": ", ".join(f"{en('diff_now_2_default', q) / en('part1', q):.2f}" for q in (qm, qq))
+        + "; " + ", ".join(f"{ea('diff_now_2_default', q) / ea('part1', q):.2f}" for q in (qm, qq)), "tolerance": "—",
+        "status": "in" if all(en("diff_now_2_default", q) <= 2 * en("part1", q) and
+                              ea("diff_now_2_default", q) <= 1.25 * ea("part1", q) for q in qs) else "out"},
+       {"characteristic": "Best graph against tied + default, and difference + G3's readout (main, quietest)",
+        "nominal": "lower", "actual": "; ".join(", ".join(f"{en('diff_now_2_default', q):.2f}% vs {en(m, q):.2f}%"
+                                                         for q in (qm, qq)) for m in ("tied_now_2_default", "diff_now_2_relu")),
+        "tolerance": "—", "status": "in" if all(en("diff_now_2_default", q) < en(m, q) for m in
+                                                ("tied_now_2_default", "diff_now_2_relu") for q in qs) else "out"},
+       {"characteristic": "Default ÷ linear readout, fixed edges: perfect, true axes (main, quietest)", "nominal": "≤ 1.1",
+        "actual": "; ".join(", ".join(f"{en(f'{e}_default', q) / en(f'{e}_linear', q):.2f}" for q in (qm, qq))
+                            for e in ("perfect", "true")), "tolerance": "1.1",
+        "status": "in" if all(en(f"{e}_default", q) <= 1.1 * en(f"{e}_linear", q) for e in ("perfect", "true")
+                              for q in qs) else "out"},
+       {"characteristic": "Swings: finite nonlinear ridge at 0.3 and 0.5; default ÷ the better readout",
+        "nominal": "≥ 5 of 8; ≤ 1.05", "actual": f"{fin} of {n_big}; " + ", ".join(
+            f"{sratio('perfect_default', a) / min(sratio('perfect_relu', a), 1.0):.3f}" for a in amps_new),
+        "tolerance": "—", "status": "in" if fin >= 5 and all(sratio("perfect_default", a) <= 1.05 * min(
+            sratio("perfect_relu", a), 1.0) for a in amps_new) else "out"}]
+viz.inspection_report(rep, title="Two more seeds: G4 replicated on six new layouts")"""
+
+G4_SEEDS_SAYS = r"""### What the seeds say
+
+(To be written from the results.)"""
+
+G4_SAYS = r"""## What this says, from seed 0
 
 **Part 2 now matches Part 1, with everything learned.** Difference edges and a readout linear by default leave 0.66% (main) and 3.6% (quietest) more error variance than the exact Kalman filter; Part 1, with the sheaf given, leaves 0.60% and 3.6%. G3's graph left 2.3% and 6.5%. Here the springs' axes are learned from the data and every readout's ridges are chosen on it; Part 1 was handed the sheaf.
 
@@ -678,20 +722,25 @@ G3d found what stands between G3's best learned graph and Part 1 at the main lev
         setup_cell("g4", IMPORTS),
         code('F.ledger("g4")'),
         md(G4_QUESTION, slide=True),
-        code('gruns = F.ensure_results("g4")'),
-        md("## The same edges, read three ways", slide=True),
-        code("F.g4_readouts(gruns);"),
+        code('gruns = F.ensure_results("g4")\ng0 = F.by_seed(gruns, 0)   # the registered run; seeds 1 and 2 replicate it below'),
+        md("## The same edges, read three ways (seed 0)", slide=True),
+        code("F.g4_readouts(g0);"),
         code(G4_FIXED_SAY),
-        md("## Learned graphs", slide=True),
-        code("F.g4_learned(gruns);"),
-        code("F.g4_table(gruns)"),
+        md("## Learned graphs (seed 0)", slide=True),
+        code("F.g4_learned(g0);"),
+        code("F.g4_table(g0)"),
         code(G4_LEARNED_SAY),
-        md("## A world that bends", slide=True),
-        code("F.g4_swing(gruns);"),
+        md("## A world that bends (seed 0)", slide=True),
+        code("F.g4_swing(g0);"),
         code(G4_SWING_SAY),
-        md("## Inspection report", slide=True),
+        md("## Inspection report (seed 0)", slide=True),
         code(G4_REPORT),
         md(G4_SAYS),
+        md(G4_SEEDS_QUESTION, slide=True),
+        code("F.g4_seeds(gruns);"),
+        code("F.g4_seeds_table(gruns)"),
+        code(G4_SEEDS_REPORT),
+        md(G4_SEEDS_SAYS),
         code("F.log(gruns)"),
     ]
 
