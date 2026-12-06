@@ -365,4 +365,16 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
   frequencies make possible; choosing among the modes by information added nothing measurable (a guess at why: in a
   world of twelve modes, eight choices per run spread even random ones over most of them). Expectation 5 registers
   that.
-
+- **6 Dec, S8, two changes before it runs.** (1) Its smoke test (seed 5, settings cut down) read the bodies and the
+  springs exactly but put three of the four actuators on the hidden body, so the graph's own pushes went astray: its
+  excess 230% against 6.4% told the structure, and its plans worse than doing nothing. The completed hidden channels'
+  push coefficients are noise: the completion's error on those channels is 17 to 44 times the sense noise, and it
+  outweighed each pushed channel's own coefficients. Each actuator's body and direction is now read on the sensed
+  channels only. That assumes what this world grants (the pushed bodies are sensed; the hidden one is drawn among the
+  others), and a graph whose actuators pushed a body it cannot sense would need another rule. On seeds 0, 1, 2 and 5
+  (twelve layouts, none of S8's) every actuator's own tilt then came first in all twelve; in two of them the check
+  still failed, on the pairing of the bodies (one) and the directions (one), S6's reading. Before the fix the actuator
+  reading was also looked at on the first two layouts of seed 6, one of S8's own: the same failure, and nothing else
+  was looked at or changed on S8's seeds. (2) The transfer curve gains a fourth point, 16 runs. With 2, 4 and 8 alone, a
+  carried readout that reaches the mark at 4 runs, against scratch reaching it somewhere above 8, could not be judged
+  against the criterion (a third of scratch's runs); with 16 it can.

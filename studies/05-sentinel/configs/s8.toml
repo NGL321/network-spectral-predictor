@@ -58,4 +58,4 @@ rho = 1.0
 # The registered test (PLAN.md; the numbers are placeholders for Noah to set)
 criteria = {prediction = 1.25, goals = 1.25, transfer = 0.3333}
 reach = 1.25                         # transfer: 'reached' = excess within this many times scratch's on all its runs
-curve_runs = [2, 4, 8]               # transfer: the target layout's first runs
+curve_runs = [2, 4, 8, 16]           # transfer: the target layout's first runs

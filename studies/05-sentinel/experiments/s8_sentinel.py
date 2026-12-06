@@ -11,8 +11,8 @@ From scratch (S6's reading, with the pushes):
                in a pushed world); what it cannot explain counts the hidden bodies
   completion   the hidden body's channels from that residual, chosen so the completed stiffness is symmetric
   structure    the directions, the hidden body's frame, the bodies and the springs from the completed stiffness (S5,
-               S6); each actuator's body and direction from the completed fit's push coefficients (a push moves its
-               own body along its own direction first)
+               S6); each actuator's body and direction from the completed fit's push coefficients on the sensed
+               channels (a push moves its own body along its own direction first; the pushed bodies are sensed)
   learning     the graph on those slots, pairs and actuators, learned through its own filter as S2b learns, reading
                its commands; the hidden vertex inferred tick by tick
 Against the registered test:
@@ -108,7 +108,9 @@ def read_structure(p, Ych, Uact, fit, lag, dt, told=None):
     Hc[:, c:] = np.einsum("ij,ljm->lim", O, Hc[:, c:])                   # the hidden channels turned alike
     if told is None:
         bodies = pairings(K[:c, :c], ha, hb)[0][1] + [(c, c + 1)]
-        load = np.abs(Hc).sum(0)                                            # (channels, actuators)
+        # each actuator's own tilt: the sensed channel its pushes move most (the completed hidden channels' push
+        # coefficients are noise: the completion's error there is tens of times the sense noise)
+        load = np.abs(Hc[:, :c]).sum(0)                                     # (sensed channels, actuators)
         chan_copy = {ch: 2 * j + i for j, bd in enumerate(bodies) for i, ch in enumerate(bd)}
         act_copy = [chan_copy[int(np.argmax(load[:, a]))] for a in range(Uact.shape[2])]
     else:
