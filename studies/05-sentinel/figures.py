@@ -58,9 +58,18 @@ DESCRIBE = {
     "omegas": "the kinds of body: lone frequencies (rad/s)",
     "stiff": "half the springs this many times stiffer",
     "iterations": "L-BFGS iterations for the gated and oracle fits",
+    "lag": "the time-symmetric fit's lag L, ticks: x(t + L) + x(t - L) from x(t)",
+    "slots": "the pool: vertices available, more than there are bodies",
+    "candidates": "pairings of the two directions' channels tried, at most",
+    "pairing_margin": "pairings tried: those scored within this factor of the best",
+    "rhos": "what a push costs per unit squared, against a squared tilt",
+    "horizons": "planning only this many ticks ahead", "habit_runs": "episodes the planner controls to teach the habit",
+    "habit_val_runs": "the last of them choose the habit's ridge", "habit_ridges": "the habit readout's ridges tried",
 }
-S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s2": "s2_hidden", "s2b": "s2b_learn_hidden",
-                          "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds"}, DESCRIBE)
+S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
+                          "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
+                          "s5": "s5_scratch", "s7": "s7_goals", "s7a": "s7a_sampling", "s7b": "s7b_horizons"},
+                DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 
@@ -265,8 +274,19 @@ def s0_table(runs):
 # --------------------------------------------------------------------------------------------------- S1
 
 S1_ARMS = {"closed": "closed-form fit over all pairs", "gated": "gated edges, free angles",
-           "gated_pos": "gated edges, axes from positions"}
-S1_COLOR = {"closed": C["spring"], "gated": C["nominal"], "gated_pos": C["out"]}
+           "gated_pos": "gated edges, axes from positions", "lagged": "time-symmetric fit (addendum)"}
+S1_COLOR = {"closed": C["spring"], "gated": C["nominal"], "gated_pos": C["out"], "lagged": C["in"]}
+
+
+def with_addendum(runs, runs_l):
+    """S1's runs with the addendum's ranking (`s1l`, the same seeds, layouts and levels) added to every row's arms."""
+    by = {(seed_of(r), row["layout"], float(row["q"])): row for r in runs_l for row in r["metrics"]["rows"]}
+    for r in runs:
+        for row in r["metrics"]["rows"]:
+            extra = by.get((seed_of(r), row["layout"], float(row["q"])))
+            if extra is not None:
+                row["arms"]["lagged"] = extra["arms"]["lagged"]
+    return runs
 
 
 def s1_rankings(runs):
@@ -290,16 +310,24 @@ def s1_auroc(runs):
         ax.set_yticks(range(len(names)))
         ax.set_yticklabels([S1_ARMS[m] for m in names] if ax is axes[0] else [""] * len(names), fontsize=9)
         ax.set_ylim(len(names) - 0.5, -0.6)
-    ax = axes[2]                                    # one layout's closed-form strengths, springs marked
-    row = rows(runs, qs[0])[0]
-    st = np.asarray(row["arms"]["closed"]["score"])
+    ax = axes[2]                                    # one layout's strengths, springs marked
+    row = rows(runs, qs[-1])[0]
     lab = np.array([tuple(pr) in {tuple(s) for s in row["springs"]} for pr in row["pairs"]])
-    order = np.argsort(-st)
-    ax.bar(range(len(st)), st[order] / st.max(), color=[C["nominal"] if lab[j] else C["off"] for j in order])
-    ax.set_xticks(range(len(st)))
-    ax.set_xticklabels([f"{a}{b}" for a, b in np.asarray(row["pairs"])[order]], fontsize=7.5)
-    ax.set_ylabel("block strength (÷ largest)")
-    ax.set_title(f"One layout (seed {seed_of(runs[0])}, layout 0, main): springs in blue")
+    st = np.asarray(row["arms"]["closed"]["score"])
+    if "lagged" in names:                            # the two closed forms against each other
+        sl = np.asarray(row["arms"]["lagged"]["score"])
+        for flag, col, lbl in ((True, C["nominal"], "springs"), (False, C["off"], "other pairs")):
+            ax.scatter(st[lab == flag] / st.max(), sl[lab == flag] / sl.max(), color=col, s=30, label=lbl)
+        ax.set_xlabel("closed-form block strength (÷ largest)")
+        ax.set_ylabel("time-symmetric block strength (÷ largest)")
+        ax.legend(fontsize=8, loc="center right")
+    else:
+        order = np.argsort(-st)
+        ax.bar(range(len(st)), st[order] / st.max(), color=[C["nominal"] if lab[j] else C["off"] for j in order])
+        ax.set_xticks(range(len(st)))
+        ax.set_xticklabels([f"{a}{b}" for a, b in np.asarray(row["pairs"])[order]], fontsize=7.5)
+        ax.set_ylabel("block strength (÷ largest)")
+    ax.set_title(f"One layout (seed {seed_of(runs[0])}, layout 0, {level_name(runs, qs[-1])}): springs in blue")
     fig.suptitle("Which pairs are springs", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
@@ -548,3 +576,101 @@ def s4_curve(runs, arms, title, key="over_exact"):
     fig.suptitle(title, x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
+
+
+# --------------------------------------------------------------------------------------------------- S7
+
+S7_ARMS = {"open": "no pushes", "lqg_16": "true model, 16 ticks ahead", "graph_16": "graph, 16 ticks ahead",
+           "lqg_64": "true model, 64 ticks ahead", "graph_64": "graph, 64 ticks ahead",
+           "graph": "graph, to the episode's end", "true_axes": "graph at the true axes, to the end",
+           "habit": "habit: the motor family's readout, no planning"}
+S7_COLOR = {"open": C["off"], "lqg_16": C["muted"], "graph_16": C["spring"], "lqg_64": C["muted"],
+            "graph_64": C["spring"], "graph": C["nominal"], "true_axes": C["in"], "habit": C["out"]}
+
+
+def s7_rows(runs, q=None, band=None, goal=None, rho=None):
+    return [r for r in rows(runs, q) if (band is None or r["band"] == band) and (goal is None or r["goal"] == goal)
+            and (rho is None or float(r["rho"]) == float(rho))]
+
+
+def s7_rhos(runs):
+    return sorted({float(r["rho"]) for r in rows(runs)}, reverse=True)
+
+
+def s7_share(runs, band):
+    """The share of LQG's gain over doing nothing that each controller keeps, (open - it) / (open - LQG), for one band:
+    a panel per goal and push cost; dots are layouts (filled: main level; open: quietest), bars the medians."""
+    qs, rhos = levels(runs), s7_rhos(runs)
+    combos = [(g, r) for g in ("still", "hold") for r in rhos]
+    fig, axes = plt.subplots(1, len(combos), figsize=(4.0 * len(combos), 4.4), sharey=True)
+    arms = list(S7_ARMS)
+    for ax, (goal, rho) in zip(axes, combos):
+        for y, arm in enumerate(arms):
+            for qi, q in enumerate(qs):
+                v = np.array([100 * r["share_of_gain"][arm] for r in s7_rows(runs, q, band, goal, rho)])
+                if not len(v):
+                    continue
+                jit = np.linspace(-0.2, 0.2, len(v)) + (0.06 if qi else -0.06)
+                ax.scatter(v, y + jit, s=16, color=S7_COLOR[arm], alpha=0.8,
+                           facecolors=S7_COLOR[arm] if qi == 0 else "none")
+                if qi == 0:
+                    ax.plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=S7_COLOR[arm], lw=2.2)
+        ax.axvline(100, color=C["actual"], lw=0.8, ls=":")
+        ax.axvline(0, color=C["muted"], lw=0.8, ls=":")
+        ax.set_title(f"{goal}, push cost {viz.fmt(rho, 2)}", fontsize=10)
+        ax.set_xlabel("share of LQG's gain kept (%)")
+        ax.set_yticks(range(len(arms)))
+        ax.set_yticklabels([S7_ARMS[a] for a in arms], fontsize=8.5)
+        ax.set_ylim(len(arms) - 0.5, -0.6)
+    fig.suptitle(f"What each controller keeps of LQG's gain · {'every body sensed' if band == 'full' else 'one body hidden'}"
+                 " (bars: main level's median; open dots: quietest)", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7_example(runs):
+    """One test run (layout 0 of the first seed, main level, every body sensed, the gentler push cost): the swing
+    left in the sensed bodies, and the pushes, for doing nothing, LQG, the graph's plan and the habit; then the held
+    body's tilt against its goal."""
+    a = runs[0]["arrays"]
+    b, held = int(a["example/burn"]), int(a["example/held"])
+    fig, axes = plt.subplots(1, 3, figsize=(15, 3.9))
+    t0 = b - 40
+    for arm, col in (("open", C["off"]), ("lqg", C["actual"]), ("graph", C["nominal"]), ("habit", C["out"])):
+        x = a[f"still/{arm}/tilts"]
+        axes[0].plot(np.arange(t0, len(x)), np.sqrt((x[t0:] ** 2).sum(1)), color=col, lw=1.2, label=S7_ARMS.get(arm, "LQG"))
+        u = a[f"still/{arm}/pushes"]
+        axes[1].plot(np.arange(t0, len(u)), np.sqrt((u[t0:] ** 2).sum(1)), color=col, lw=1.0)
+        h = a[f"hold/{arm}/tilts"][:, 2 * held:2 * held + 2]
+        axes[2].plot(np.arange(t0, len(h)), h[t0:, 0], color=col, lw=1.1)
+    for ax in axes:
+        ax.axvline(b, color=C["muted"], lw=0.8, ls=":")
+        ax.set_xlabel("tick (dotted: the episode starts)")
+    axes[0].set_ylabel("swing left, every sensed tilt (rod lengths)")
+    axes[0].set_title("Goal 'still': calm the swinging")
+    axes[0].legend(fontsize=8, frameon=False)
+    axes[1].set_ylabel("push, both pushed bodies (rad/s²)")
+    axes[1].set_title("What it costs: the pushes")
+    axes[2].set_ylabel("held body's first tilt (rod lengths)")
+    axes[2].set_title("Goal 'hold': one body held off centre")
+    fig.suptitle("Planning by lowering the energy ahead, in closed loop", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7_table(runs):
+    """Medians over layouts: cost over LQG and share of its gain, every arm, band, goal and push cost, per level."""
+    lines = ["| Level | Band | Goal | Push cost | " + " | ".join(S7_ARMS[a] for a in S7_ARMS if a != "open")
+             + " | no pushes |", "|---" * (5 + len(S7_ARMS) - 1) + "|"]
+    for q in levels(runs):
+        for band in ("full", "hidden"):
+            for goal in ("still", "hold"):
+                for rho in s7_rhos(runs):
+                    sel = s7_rows(runs, q, band, goal, rho)
+                    if not sel:
+                        continue
+                    cell = lambda a, sel=sel: (f"{viz.fmt(float(np.median([r['over_lqg'][a] for r in sel])), 4)} "
+                                               f"({viz.fmt(100 * float(np.median([r['share_of_gain'][a] for r in sel])), 3)}%)")
+                    lines.append(f"| {level_name(runs, q)} | {band} | {goal} | {viz.fmt(rho, 2)} | "
+                                 + " | ".join(cell(a) for a in S7_ARMS if a != "open") + f" | {cell('open')} |")
+    return Markdown("\n".join(lines))

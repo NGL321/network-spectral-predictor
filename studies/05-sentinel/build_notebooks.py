@@ -199,7 +199,13 @@ with $\theta$ the edges' angles, $u_e$ each gate's logit, $\sigma$ the logistic 
 
 **How many pairs to keep.** For $k=0,\dots,15$, the ranking's top $k$ pairs as difference edges at the ranking's angles, readouts re-solved, scored by the energy the learner trains on; the best $k$ is kept, and the graph on those pairs is learned as S0 learns the true springs (`known`). The energy is S0's choice, cross-fitted over all 20 training runs.
 
-**Expectations, registered before the run** (`PLAN.md`): (1) the closed-form ranking's median AUROC is 0.99 or more at both levels; (2) it keeps exactly the springs in at least 8 of 9 layouts at the main level; (3) gated learning ranks at least as well (AUROC at least as high) in at least 7 of 9 layouts at each level; (4) at the main level the kept graph's excess is within 1.1 times the known springs' graph's (median)."""
+**Expectations, registered before the run** (`PLAN.md`): (1) the closed-form ranking's median AUROC is 0.99 or more at both levels; (2) it keeps exactly the springs in at least 8 of 9 layouts at the main level; (3) gated learning ranks at least as well (AUROC at least as high) in at least 7 of 9 layouts at each level; (4) at the main level the kept graph's excess is within 1.1 times the known springs' graph's (median).
+
+**An addendum, registered after the first seed** (`PLAN.md`, Changes). The first seed found the springs perfectly at the main level and failed at the quietest. The closed-form ranking asks, a tick at a time, how one body's next reading depends on another's; in the quiet world almost nothing new arrives from tick to tick and each body's own past already predicts it, so that question has little to work with. The springs are still in the data. In a world of undamped linear oscillators every tilt obeys
+
+$$\underbrace{x(t+L)+x(t-L)}_{\text{two-sided sum}}\;=\;\underbrace{2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)}_{M}\;x(t)\qquad\text{exactly,}\qquad K=\omega_0^2 I+\kappa\,\mathcal L,$$
+
+with $x(t)$ all twelve tilts, $L$ a lag in ticks, $\Delta t$ the tick, $\omega_0$ a lone pendulum's frequency, $\kappa$ the springs' stiffness and $\mathcal L$ the sheaf Laplacian. A pair's $2\times2$ block of $K$ is $-\kappa\,n_en_e^\top$ for a spring along $n_e$ and zero for a pair that is not one. So the **time-symmetric fit** regresses the two-sided sum on $x(t)$ (least squares over the training runs), takes $K=\big(\arccos(M/2)/(L\Delta t)\big)^2$ through $M$'s eigenvectors, and ranks each pair by its block's top singular value, at its block's axis. At $L=8$ the springs move the two-sided sum about $64$ times more than they move one tick's step, so the fit is far better conditioned. It runs S1's procedure with this ranking (`s1l_lagged.py`). Expectations: (5) median AUROC 0.99 or more at both levels; (6) exactly the springs kept in at least 8 of 9 layouts at each level; (7) the kept graph within 1.1 times the known springs' graph's excess at each level (median)."""
 
 
 def s1():
@@ -217,7 +223,7 @@ Every graph so far was handed its springs. The sentinel will not be: a new world
         setup_cell("s1", IMPORTS),
         code('F.ledger("s1")'),
         md(S1_QUESTION, slide=True),
-        code('runs = F.ensure_results("s1")'),
+        code('runs = F.with_addendum(F.ensure_results("s1"), F.ensure_results("s1l"))'),
         md("## Which pairs are springs", slide=True),
         code("F.s1_auroc(runs);"),
         code("F.s1_table(runs)"),
@@ -248,6 +254,16 @@ if "gated" in F.s1_rankings(runs):
 rk = float(np.median([r["arms"]["closed"]["ratio_to_known"] for r in F.rows(runs, qm)]))
 rep.append({"characteristic": "Kept graph's excess ÷ the known springs' graph's (main, median)", "nominal": "≤ 1.1",
             "actual": f"{rk:.3f}", "tolerance": "—", "status": "in" if rk <= 1.1 else "out"})
+if "lagged" in F.s1_rankings(runs):
+    la = min(float(np.median([r["arms"]["lagged"]["auroc"] for r in F.rows(runs, q)])) for q in qs)
+    rep.append({"characteristic": "Addendum: time-symmetric ranking, median AUROC (worse level)", "nominal": "≥ 0.99",
+                "actual": f"{la:.3f}", "tolerance": "—", "status": "in" if la >= 0.99 else "out"})
+    le = min(sum(r["arms"]["lagged"]["exact_graph"] for r in F.rows(runs, q)) for q in qs)
+    rep.append({"characteristic": "Addendum: keeps exactly the springs (worse level)", "nominal": "≥ 8 of 9",
+                "actual": f"{le} of {len(F.rows(runs, qm))}", "tolerance": "—", "status": "in" if le >= 8 else "out"})
+    lk = max(float(np.median([r["arms"]["lagged"]["ratio_to_known"] for r in F.rows(runs, q)])) for q in qs)
+    rep.append({"characteristic": "Addendum: kept graph ÷ known springs' graph (excess, worse level, median)",
+                "nominal": "≤ 1.1", "actual": f"{lk:.3f}", "tolerance": "—", "status": "in" if lk <= 1.1 else "out"})
 viz.inspection_report(rep, title="S1 against its registered expectations")"""
 
 

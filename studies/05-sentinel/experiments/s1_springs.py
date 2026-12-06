@@ -12,6 +12,11 @@ springs) and must find which ones are springs. Three ways to rank the pairs:
   gated_pos   (optional: `rankings`) the same, with every edge's axis drawn from learned positions of the bodies
               (9 numbers for 15 axes): the path-independence idea in this world's form. With 8 springs on 6 bodies the
               positions constrain only the pairs that are not springs, so it is left out of the main runs.
+  lagged      (S1's addendum, `s1l_lagged.py`) a time-symmetric fit of every tilt at once: x(t + L) + x(t - L)
+              from x(t), which in a world of undamped linear oscillators is exactly 2 cos(sqrt(K) L dt) x(t), K the
+              stiffnesses (`lagged_stiffness`); a pair's 2 x 2 block of K is its spring's pull (rank one along its
+              axis), zero for a pair that is not a spring. Each pair's strength is its block's top singular value,
+              its angle the block's axis.
 
 Each ranking then chooses how many pairs to keep: for k = 0 .. 15, the top k pairs as difference edges (at the
 ranking's angles, readouts re-solved) scored by the energy S0's learner trains on; the best k is kept, and the graph
@@ -57,6 +62,33 @@ def positions_from(angles, strengths, n, pairs, steps, rng):
         loss.backward()
         opt.step()
     return Q.detach()
+
+
+def lagged_stiffness(Y: np.ndarray, lag: int, dt: float) -> np.ndarray:
+    """K from the readings Y (runs, T, channels): the least-squares map M from x(t) to x(t + lag) + x(t - lag),
+    symmetrised, then K = (arccos(M / 2) / (lag dt))^2 through M's eigenvectors. In a world of undamped linear
+    oscillators M = 2 cos(sqrt(K) lag dt) exactly, and the regression is far better conditioned than one tick's: the
+    springs move the sum by about (lag dt)^2 times their stiffness, against one tick's dt^2 (lag^2 = 64 times more)."""
+    c = Y.shape[2]
+    X = Y[:, lag:-lag].reshape(-1, c)
+    Z = (Y[:, 2 * lag:] + Y[:, :-2 * lag]).reshape(-1, c)
+    M = np.linalg.lstsq(X, Z, rcond=None)[0].T
+    ev, V = np.linalg.eigh(0.5 * (M + M.T))
+    omega = np.arccos(np.clip(ev / 2.0, -1.0, 1.0)) / (lag * dt)
+    return V @ np.diag(omega**2) @ V.T
+
+
+def lagged_ranking(Y: np.ndarray, pairs, lag: int, dt: float):
+    """Every pair's strength (its block of K's top singular value) and angle (the axis of minus its block), from
+    `lagged_stiffness`. Y (runs, T, n, 2)."""
+    K = lagged_stiffness(Y.reshape(Y.shape[0], Y.shape[1], -1), lag, dt)
+    strength, angle = [], []
+    for a, b in pairs:
+        blk = K[2 * a:2 * a + 2, 2 * b:2 * b + 2]
+        _, V = np.linalg.eigh(-0.5 * (blk + blk.T))                # a spring's block is -kappa n n^T
+        strength.append(float(np.linalg.svd(blk, compute_uv=False)[0]))
+        angle.append(float(np.arctan2(V[1, -1], V[0, -1])))
+    return np.array(strength), np.array(angle)
 
 
 def axis_angles(Q, ends):
@@ -127,18 +159,26 @@ def setting(cfg, seed, k, q):
     known = final(springs)
     info["known"] = {**known}
 
-    # the closed-form ranking
-    t0 = time.time()
-    gall = graph_on(p, n, T, allpairs, tank_mus, start_mu)
-    gall.lam = 1e-8
-    M = pg.granger_blocks(gall, Yt, fit, b)
-    strengths = pg.block_strengths(gall.spec, M)
-    start_all = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0), blocks=M)
-    start_angles = pg.angles(start_all).numpy()
-    rankings = {"closed": (strengths, start_angles, time.time() - t0)}
+    # the closed-form ranking (gated learning starts from it)
+    rankings = {}
+    if {"closed", "gated", "gated_pos"} & set(p["rankings"]):
+        t0 = time.time()
+        gall = graph_on(p, n, T, allpairs, tank_mus, start_mu)
+        gall.lam = 1e-8
+        M = pg.granger_blocks(gall, Yt, fit, b)
+        strengths = pg.block_strengths(gall.spec, M)
+        start_all = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0), blocks=M)
+        start_angles = pg.angles(start_all).numpy()
+        rankings["closed"] = (strengths, start_angles, time.time() - t0)
+
+    # the time-symmetric fit (S1's addendum)
+    if "lagged" in p["rankings"]:
+        t0 = time.time()
+        strength, angle = lagged_ranking(Ytr[fit], allpairs, p["lag"], w.dt)
+        rankings["lagged"] = (strength, angle, time.time() - t0)
 
     # gated learning, free angles (and, if asked for, positional axes)
-    for arm in [a for a in p["rankings"] if a != "closed"]:
+    for arm in [a for a in p["rankings"] if a in ("gated", "gated_pos")]:
         t1 = time.time()
         g = copy.copy(gall)
         g.params, g.lam, g.mu = start_all, 1e-8, start_mu
@@ -154,7 +194,7 @@ def setting(cfg, seed, k, q):
 
     nax = sheaf.axes(P, allpairs)
     true_angles = np.arctan2(nax[:, 1], nax[:, 0])
-    for arm, (score, angles, seconds) in rankings.items():
+    for arm, (score, angles, seconds) in [(a, rankings[a]) for a in p["rankings"]]:
         order = np.argsort(-np.asarray(score), kind="stable")
         kbest, energies = keep(order, angles)
         chosen = sorted(allpairs[j] for j in order[:kbest])
@@ -172,7 +212,7 @@ def setting(cfg, seed, k, q):
            "part1": float(((ref["tank_shared2"] - clean_next) ** 2).mean() / sigma**2) / exact}
     print(f"layout {k} q {q:g}: known {100 * (known['over_exact'] - 1):.3f}% | " + "; ".join(
         f"{a} AUROC {info[a]['auroc']:.3f}, kept {info[a]['true_kept']}+{info[a]['false_kept']} of 8, "
-        f"{100 * (info[a]['over_exact'] - 1):.3f}%" for a in rankings), flush=True)
+        f"{100 * (info[a]['over_exact'] - 1):.3f}%" for a in p["rankings"]), flush=True)
     return row, {}
 
 

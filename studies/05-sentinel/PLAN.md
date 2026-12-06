@@ -139,6 +139,37 @@ layouts, at the main level:
 2. With 4 runs, the gated graph is within 1.25 times the stored readouts told every kind (median).
 3. With 4 runs, the gated graph beats learning from scratch (median).
 
+**S1, addendum: the time-symmetric ranking** (5 Dec, before the run; see Changes). Over the nine layouts:
+
+1. Median AUROC 0.99 or more at both levels.
+2. The pairs kept are exactly the springs in at least 8 of 9 layouts at each level.
+3. The kept graph's excess is within 1.1 times the known springs' graph's at each level (median).
+
+**S5, from scratch** (5 Dec, before the run; see Changes). Every body sensed, the twelve channels in an order drawn
+per layout, nothing else told. Over the nine layouts:
+
+1. The two directions of the world are read right in all nine layouts at both levels.
+2. The channels are paired into the bodies right in at least 8 of 9 layouts at each level.
+3. The pairs kept are exactly the springs in at least 8 of 9 layouts at each level.
+4. The learned graph's excess is within 1.1 times that of the graph told the bodies and springs, at each level
+   (median).
+
+**S7a, sampling** (5 Dec, before the run). G2's test, with the graph learned as S0 learns it. Over the nine layouts:
+
+1. One step ahead, the graph's excess negative log-likelihood per tilt over the exact filter's is at most G2's
+   (+0.005 nats at the main level, +0.009 at the quietest; median).
+2. Running free with noise at the senses, its spectrum is at most 1.5 times as far from the real runs' as the true
+   model's own runs are (median), at both levels.
+3. With the noise in its reservoirs instead, the spectrum's distance is within 1.2 times that with noise at the senses
+   (median).
+
+**S7b, horizons** (5 Dec, before the run). Over the nine layouts (a), and N1's six (b):
+
+1. (a) At the main level, the graph rolled forward 64 ticks predicts within 1.1 times the exact filter's error
+   (median), and better than its own direct readout for 64 ticks ahead in every layout.
+2. (b) At the largest swing (0.5 rod lengths), the readout linear by default gains on the linear readout as the
+   horizon grows: its error ratio 16 ticks ahead is below its ratio 1 tick ahead, and at most 0.9 (median).
+
 **S7, goals** (5 Dec, before the run). On S3's pushed world, the graph learned as S3 learns it with a linear readout;
 two goals (`still`, `hold`), two bands (every body sensed; one hidden), two push costs, episodes of the 399 ticks
 after the burn (see Changes). Over the nine layouts:
@@ -216,4 +247,31 @@ after the burn (see Changes). Over the nine layouts:
   1.25 times LQG's cost is loose here (doing nothing costs 1.2 to 2.7 times LQG over such episodes); the share of the
   gain is the sharper measure. The information-seeking half of S7 (pushes chosen for what they reveal, against random
   pushes) is designed once S1 and S3 report what limits learning in the quiet world.
+- **5 Dec, S1, an addendum before it runs.** S1's first seed found the springs perfectly at the main level and failed
+  at the quietest (closed-form AUROC 0.80, gated 0.91; the kept graphs 140 to 170 times the known springs' excess).
+  The closed-form ranking asks a tick at a time how one body's next reading depends on another's, and in the quiet
+  world each body's own past already predicts it (Granger's question has little to work with when almost nothing
+  new arrives from tick to tick). The springs are still in the data. In a world of undamped linear oscillators,
+  x(t + L) + x(t - L) = 2 cos(sqrt(K) L dt) x(t) exactly, with K the stiffnesses, and a pair's 2 x 2 block of K is
+  its spring's pull, rank one along its axis, zero for a pair that is not a spring; regressing the two-sided sum on
+  x(t) is far better conditioned than one tick's step (the springs move it by about (L dt)^2 times their stiffness,
+  64 times one tick's at L = 8). A check on seeds 0, 1 and 5 (all twenty of S1's training runs) ranked every spring
+  above every other pair in all nine layouts at both levels, the springs' axes off by a median 0.005 to 0.02
+  degrees. S1's procedure with this ranking runs as an addendum (`s1l_lagged.py`, its own results), after S1. The
+  same fit gives S5 its start: read over unlabelled channels, its zero-stretch modes show which channels are one
+  direction of the world (eight of eight checks) and its rank-one blocks which pairs of channels are one body
+  (eight of eight). It assumes a world of undamped linear oscillators, which is this one; with damping or bending
+  the two-sided sum is no longer exact, and a two-time fit (x(t + L) from x(t) and x(t - L), exact for any linear
+  world of second order) would replace it.
+- **5 Dec, S5, before it runs.** The pool of slots is eight vertices of the usual kind. With every body sensed in
+  both directions the number of bodies follows from the grouping (twelve channels, two to a slot: six used, two
+  idle), so S5 asks which channels are one body and which bodies are joined; recruiting idle slots for bodies not
+  sensed is S6's question. The start is S1's addendum's fit, read over channels instead of bodies: the split of the
+  channels whose difference K moves least is the two directions (a shift of every body alike stretches no spring),
+  the pairing of the two halves whose 2 x 2 blocks are closest to rank one is the bodies, and the blocks between
+  slots rank the pairs; the learner's energy then chooses k (S1's selection) and, among pairings scored within a
+  factor 10 of the best, the pairing. Checks on seeds 0 and 5 (four layouts, both levels) read the directions and
+  the bodies right in all eight. With two bodies hidden the same fit, missing what the hidden bodies pull, read the
+  directions right in four of six settings checked (seeds 0 and 5) and the bodies in two: S6 cannot simply reuse
+  it.
 

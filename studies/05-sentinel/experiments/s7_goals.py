@@ -211,7 +211,7 @@ def setting(cfg, seed, k, q):
     test = runs_of(nte, 710)
     own = runs_of(p["habit_runs"], 711)
     prior = p["amplitude"] ** 2 + sigma**2
-    rows, seconds = [], {}
+    rows, seconds, arrays = [], {}, {}
     tick = started
 
     def clock(what):
@@ -231,12 +231,17 @@ def setting(cfg, seed, k, q):
             xstar, Rc = goals[goal], rho * np.eye(len(actuated))
             res = {}
             run = lambda ctrl, runs=test: simulate(Phi, Gam, runs[0], runs[1], runs[2], ctrl)
-            score = lambda tp, sc=sc, xstar=xstar, rho=rho: cost(tp[0], tp[1], b, sc, xstar, rho)
-            res["open"] = score(run(lambda t, y: np.zeros((nte, len(actuated)))))
+            shown = k == 0 and q == p["main_q"] and band == "full" and rho == p["rhos"][0]
+
+            def score(tp, arm=None, sc=sc, xstar=xstar, rho=rho, shown=shown, goal=goal):
+                if shown and arm in ("open", "lqg", "graph", "habit"):     # one test run, for the notebook
+                    arrays[f"{goal}/{arm}/tilts"], arrays[f"{goal}/{arm}/pushes"] = tp[0][0], tp[1][0]
+                return cost(tp[0], tp[1], b, sc, xstar, rho)
+            res["open"] = score(run(lambda t, y: np.zeros((nte, len(actuated)))), "open")
             sched = ct.backward(Phi, Gam, np.zeros(4 * n), *ct.goal_terms(C_all[sensed], Wg, xstar[sensed]), Rc, E)
             for h in [None, *p["horizons"]]:
                 res["lqg" if h is None else f"lqg_{h}"] = score(run(true_controller(
-                    Phi, Gam, C_all[sensed], Qn, sigma**2, P0, T, nte, sensed, sched, b, h)))
+                    Phi, Gam, C_all[sensed], Qn, sigma**2, P0, T, nte, sensed, sched, b, h)), "lqg" if h is None else None)
             clock("lqg")
             for name, m in models.items():
                 lg = m[0]
@@ -247,14 +252,15 @@ def setting(cfg, seed, k, q):
                 clock("planning")
                 for h in [None, *p["horizons"]] if name == "graph" else [None]:
                     res[name if h is None else f"{name}_{h}"] = score(run(graph_controller(
-                        m, sensed, gains[name], T, nte, actuated, b, sched, h)))
+                        m, sensed, gains[name], T, nte, actuated, b, sched, h)), name if h is None else None)
                 clock("closed loop")
                 if name != "graph":
                     continue
                 rec = []
                 run(graph_controller(m, sensed, gains[name], T, p["habit_runs"], actuated, b, sched, record=rec), own)
                 wh, lam, rel = fit_habit(rec, p["habit_runs"] - p["habit_val_runs"], p["habit_ridges"])
-                res["habit"] = score(run(graph_controller(m, sensed, gains[name], T, nte, actuated, b, habit=wh)))
+                res["habit"] = score(run(graph_controller(m, sensed, gains[name], T, nte, actuated, b, habit=wh)),
+                                     "habit")
                 res["habit_fit"] = {"ridge": lam, "held_out_relative_error": rel}
                 clock("habit")
             costs = {a: v for a, v in res.items() if not isinstance(v, dict)}
@@ -266,16 +272,20 @@ def setting(cfg, seed, k, q):
                          "state_size": models["graph"][0].S + models["graph"][0].Q, "seconds": dict(seconds)})
             print(f"layout {k} q {q:g} {band} {goal} rho {rho:g}: open/lqg {over['open']:.3f} | " + ", ".join(
                 f"{a} {over[a]:.4f} ({100 * share[a]:.1f}%)" for a in over if a not in ("open", "lqg")), flush=True)
-    return rows
+    if arrays:
+        arrays["example/burn"], arrays["example/held"] = np.array(b), np.array(held)
+    return rows, arrays
 
 
 def run(cfg: dict, seed: int):
     torch.set_num_threads(os.cpu_count() or 1)
     p = cfg["s7"]
-    rows = []
+    rows, arrays = [], {}
     for k in range(p["layouts"]):
         for q in p["levels"]:
-            rows += finished((k, q), lambda k=k, q=q: (setting(cfg, seed, k, q), {}))[0]
+            r, a = finished((k, q), lambda k=k, q=q: setting(cfg, seed, k, q))
+            rows += r
+            arrays.update(a)
     summary = {}
     for q in p["levels"]:
         for band, goal, rho in [(a, g, r) for a in ("full", "hidden") for g in ("still", "hold") for r in p["rhos"]]:
@@ -284,7 +294,7 @@ def run(cfg: dict, seed: int):
                 "over_lqg": {a: float(np.median([r["over_lqg"][a] for r in sel])) for a in sel[0]["over_lqg"]},
                 "share_of_gain": {a: float(np.median([r["share_of_gain"][a] for r in sel]))
                                   for a in sel[0]["share_of_gain"]}}
-    return {"rows": rows, "summary": summary, "sigma": p["noise"] * p["amplitude"]}, {}
+    return {"rows": rows, "summary": summary, "sigma": p["noise"] * p["amplitude"]}, arrays
 
 
 if __name__ == "__main__":
