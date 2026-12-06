@@ -68,6 +68,9 @@ DESCRIBE = {
     "runs": "single runs per layout and level, each run in every condition",
     "seek_after": "ticks of random pushes before the first choice", "every": "ticks between choices (the fit redone)",
     "rule": "which mode the chosen pushes drive (see *The question*)",
+    "frictions": "friction the same for every body, 1/s: each rate loses this times itself per second",
+    "per_body_max": "each body its own friction, drawn from [0, this] per layout (1/s)",
+    "run_counts": "each fit reads the first m training runs",
     "rank_factor": "a hidden direction: a singular value of the residual above this many times the noise's",
     "starts": "the completion's least squares, from this many starts",
     "cva_past": "subspace identification: past and future windows (ticks)",
@@ -85,7 +88,8 @@ DESCRIBE = {
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
                           "s5": "s5_scratch", "s6": "s6_narrow", "s7": "s7_goals", "s7a": "s7a_sampling",
-                          "s7b": "s7b_horizons", "s7d": "s7d_seek", "s8": "s8_sentinel"},
+                          "s7b": "s7b_horizons", "s7d": "s7d_seek", "s8": "s8_sentinel",
+                          "s9a": "s9a_fits"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say

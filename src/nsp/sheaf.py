@@ -144,23 +144,28 @@ def _coupling(n: int, edges: list[Edge], gates, maps: np.ndarray, phase_map: np.
 
 
 def generator(world: World, P: np.ndarray, edges: list[Edge], gates=None, oriented: bool = True,
-              omegas=None) -> np.ndarray:
+              omegas=None, gammas=None) -> np.ndarray:
     """A = I_n (x) A0 (x) I_2 - kappa sum_e g_e (b b^T) (x) E (x) (n n^T, or I_2 when not oriented). Bodies of
     different kinds (Part 3's S4): `omegas` (n,) gives each body its own lone frequency (default: world.omega0 for
-    all); springs of different stiffness are gates (kappa g_e)."""
+    all); springs of different stiffness are gates (kappa g_e). Friction (Part 3's S9): world.gamma for every body,
+    or `gammas` (n,) each body its own."""
     if world.d != 2:
         raise ValueError("sheaf worlds are spherical: world.d must be 2")
     n = len(P)
     maps = projectors(P, edges) if oriented else np.repeat(np.eye(2)[None], len(edges), 0)
-    bodies = (np.kron(np.eye(n), world.A0) if omegas is None else
-              block_diag(*[world.with_(omega0=float(w)).A0 for w in omegas]))
+    if omegas is None and gammas is None:
+        bodies = np.kron(np.eye(n), world.A0)
+    else:
+        om = np.full(n, world.omega0) if omegas is None else np.asarray(omegas, float)
+        ga = np.full(n, world.gamma) if gammas is None else np.asarray(gammas, float)
+        bodies = block_diag(*[world.with_(omega0=float(w), gamma=float(g)).A0 for w, g in zip(om, ga)])
     return bodies - world.kappa * _coupling(n, edges, gates, maps, E2)
 
 
 def exact_step(world: World, P: np.ndarray, edges: list[Edge], gates=None, oriented: bool = True,
-               omegas=None) -> np.ndarray:
+               omegas=None, gammas=None) -> np.ndarray:
     """The exact small-swing step e^{A dt}."""
-    return expm(generator(world, P, edges, gates, oriented, omegas) * world.dt)
+    return expm(generator(world, P, edges, gates, oriented, omegas, gammas) * world.dt)
 
 
 def push_matrix(n: int, pushed) -> np.ndarray:
@@ -174,10 +179,10 @@ def push_matrix(n: int, pushed) -> np.ndarray:
 
 
 def exact_step_driven(world: World, P: np.ndarray, edges: list[Edge], pushed, gates=None,
-                      oriented: bool = True, omegas=None) -> tuple[np.ndarray, np.ndarray]:
+                      oriented: bool = True, omegas=None, gammas=None) -> tuple[np.ndarray, np.ndarray]:
     """The exact small-swing step with pushes held over each tick (zero-order hold): x(t+1) = Phi x(t) + Gamma u(t),
     from the exponential of [[A, B], [0, 0]] dt. Returns (Phi, Gamma)."""
-    A = generator(world, P, edges, gates, oriented, omegas)
+    A = generator(world, P, edges, gates, oriented, omegas, gammas)
     B = push_matrix(len(P), pushed)
     D, m = A.shape[0], B.shape[1]
     M = np.zeros((D + m, D + m))

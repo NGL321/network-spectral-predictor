@@ -214,6 +214,25 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
    pushes' in fewer than 18 of 27 runs, at each level. What helps is pushing at the world's own frequencies, which
    the fit supplies; choosing among them by information adds little here.
 
+**S9a, reading the springs in a damped world** (6 Dec, before the run; see Changes). S1's world, layouts and training
+runs, every body sensed, under four frictions sharing initial states, jolts and sense noise: none, 0.1/s and 0.3/s the
+same for every body, and each body its own drawn from [0, 0.2/s]. Three fits of the first 1 to 20 runs: the
+time-symmetric fit (S1L's), the damped time-symmetric fit and the two-time fit. Seen before registering: a check on
+seed 0's three layouts at 20 runs, both levels (the numbers in Changes), with draws in another order. Over the nine
+layouts, at 20 runs, at each level:
+
+1. Without friction every fit finds the springs as S1L's did: median AUROC 1.000 and exactly the springs in at least
+   8 of 9 layouts.
+2. Friction bends the time-symmetric fit: its median spring-angle error is at least 3 times its error without
+   friction at 0.1/s and at least 10 times at 0.3/s.
+3. Allowing for friction removes most of that: with friction the same for every body, the damped fit's median angle
+   error is at most half the time-symmetric fit's at 0.1/s and at most a third at 0.3/s, and it reads the friction
+   within 10% in at least 8 of 9 layouts.
+4. With each body its own friction only the two-time fit's form is right: its median angle error is below both other
+   fits'.
+5. Friction does not hide the springs: under every friction, every fit keeps median AUROC 1.000 and exactly the
+   springs in at least 8 of 9 layouts.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -405,8 +424,8 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
   nothing passed in 2 of 4 cases. S8 already measured the share; its report and figure now grade by it. (2) The
   damped world: test both worlds, the undamped one as the baseline. Every pendulum loses energy to friction at the
   same rate $\gamma$ (identical pendulums in the same air), $\ddot x = -\omega_0^2 x - \gamma\dot x$ + springs + jolts +
-  pushes, at $\gamma$ = 0.1/s (a run of 656 ticks keeps about a fifth of its free swing) and 0.3/s (it keeps 2%: the
-  motion is soon what the jolts sustain); in S9a also per-body friction, each pendulum's own $\gamma$ drawn from 0 to
+  pushes, at $\gamma$ = 0.1/s (a run of 656 ticks keeps about a fifth of its free swing) and 0.3/s (it keeps 1 to 2%:
+  the motion is soon what the jolts sustain); in S9a also per-body friction, each pendulum's own $\gamma$ drawn from 0 to
   0.2/s. A check before registering anything (seed 0's three layouts, 20 runs, both levels, every body sensed) found
   the time-symmetric fit still ranks the springs first (AUROC 1 and the top eight exactly the springs in all 30
   cases) but its angles drift with friction, the same at both levels, so a bias rather than noise: 0.006-0.023°

@@ -5,9 +5,11 @@ The state of body v is x_v = (q_v, q_v'), ordered phase (x) direction, so planar
 For small swings the whole system is linear:
 
     x' = A x,   A = I_n (x) (A0 (x) I_d) - kappa L(g) (x) (E (x) I_d),
-    A0 = [[0, 1], [-omega0^2, 0]],   E = [[0, 0], [1, 0]]
+    A0 = [[0, 1], [-omega0^2, -gamma]],   E = [[0, 0], [1, 0]]
 
-Its modes oscillate at omega_k = sqrt(omega0^2 + kappa lambda_k), one per graph frequency lambda_k.
+Its modes oscillate at omega_k = sqrt(omega0^2 + kappa lambda_k), one per graph frequency lambda_k. With friction
+(gamma > 0, the same for every body) each mode also decays, its amplitude as e^{-gamma t / 2}, and swings at
+sqrt(omega_k^2 - gamma^2 / 4). gamma = 0 is the undamped world every study before Part 3's S9 uses.
 """
 
 from __future__ import annotations
@@ -23,17 +25,19 @@ Schedule = list[tuple[int, np.ndarray]]  # segments of (steps, L): the graph Lap
 
 @dataclass(frozen=True)
 class World:
-    """Physical constants. omega0 in rad/s, kappa in 1/s^2 (stiffness / inertia), dt in s."""
+    """Physical constants. omega0 in rad/s, kappa in 1/s^2 (stiffness / inertia), dt in s, gamma (friction: the rate
+    lost per second per unit rate) in 1/s."""
 
     omega0: float = 2.0
     kappa: float = 1.0
     dt: float = 0.05
     d: int = 1
+    gamma: float = 0.0
 
     @property
     def A0(self) -> np.ndarray:
         """One body's generator, A0 (x) I_d."""
-        return np.kron(np.array([[0.0, 1.0], [-self.omega0**2, 0.0]]), np.eye(self.d))
+        return np.kron(np.array([[0.0, 1.0], [-self.omega0**2, -self.gamma]]), np.eye(self.d))
 
     @property
     def E(self) -> np.ndarray:
@@ -61,7 +65,7 @@ def exact_step(world: World, L: np.ndarray) -> np.ndarray:
 
 
 def mode_frequencies(world: World, L: np.ndarray) -> np.ndarray:
-    """omega_k = sqrt(omega0^2 + kappa lambda_k) for each graph frequency lambda_k of L."""
+    """omega_k = sqrt(omega0^2 + kappa lambda_k) for each graph frequency lambda_k of L (undamped: friction ignored)."""
     lam = np.clip(np.linalg.eigvalsh(L), 0.0, None)
     return np.sqrt(world.omega0**2 + world.kappa * lam)
 
