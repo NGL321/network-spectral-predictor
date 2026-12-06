@@ -337,7 +337,7 @@ The sentinel senses through a narrow band: most of its world is out of view. The
         code("F.s2_arms(runs);"),
         md("## Inspection report", slide=True),
         code(S2_REPORT),
-        md("<!-- S2_SAYS -->"),
+        md(S2_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -357,6 +357,27 @@ lt = float(np.median([r["arms"]["graph_kalman"]["sensed"] / r["arms"]["perfect_k
 rep.append({"characteristic": "Learned ÷ true axes, the graph's own filter (main, median)", "nominal": "within 10%",
             "actual": f"{lt:.3f}", "tolerance": "—", "status": "in" if abs(lt - 1) <= 0.10 else "out"})
 viz.inspection_report(rep, title="S2a against its registered expectations")"""
+
+S2_SAYS = r"""## What this says
+
+**Given a graph learned while it could see every body, its own filter tracks the bodies it no longer senses almost as well as the exact filter.** At the main level its predictions of the sensed bodies are 1.011 times the exact partial filter's error with one body hidden (median over the nine layouts; 1.006 to 1.022) and 1.029 times with two (1.017 to 1.147). The learned axes cost nothing here: the same filter with the true axes gives 1.011 and 1.028.
+
+**Remembering is not inferring.** The graph of the sensed bodies alone, which leaves the hidden bodies' pulls to its tanks' memory, sits at 2.6 times the exact partial filter's error at the main level (2.4 to 3.4) and about 7 times at the quietest (5.5 to 9.1). A vertex for the unseen body, its state inferred tick by tick, closes that gap.
+
+**Inference magnifies the model's small errors, more so with two bodies hidden.** With every body sensed the graph's excess over the exact filter is about 0.5% at the main level and 4% at the quietest. Through its own filter with bodies hidden, its excess over the exact partial filter is about twice that with one hidden (median 1.8 times) and five times with two (5.1). At the quietest level that takes two hidden bodies to 1.24 times the exact partial filter's error (1.06 to 1.53). The hidden bodies themselves are estimated less well than the exact filter estimates them: 1.18 times its error with one hidden at the main level and 1.55 times with two (medians), 1.55 and 3.5 times at the quietest.
+
+**As registered,** all four expectations hold: 1.011 against 1.25 and 1.029 against 1.5; the graph beats the sensed bodies' own graph in 18 of 18 settings; learned and true axes give filters 1.000 times apart. The bars were loose: they asked for far less than happened.
+
+**The limit, up front.** This graph was learned with every body sensed, which the sentinel never is. S2b asks the harder question: learning bodies it never senses, through this same filter.
+
+## Next
+
+- **S3 · actuators** (running now), then **S2b** (learning bodies it never senses). S2b now runs after S3: on its first setting it stopped where its learner cannot start (two bodies hidden, every sensed body with a spring to one of them); that case is now recorded instead of raised, and counted as a failure (`PLAN.md`).
+
+## Log
+
+- **5 and 6 Dec, S2a**: all three seeds from the held checkout at `86d1486`, in 58, 29 and 36 minutes."""
+
 
 
 # --------------------------------------------------------------------------------------------------- S3

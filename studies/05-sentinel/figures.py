@@ -433,7 +433,7 @@ def s2_arms(runs):
             ax.set_yticklabels(list(S2_ARMS.values()), fontsize=9)
             ax.set_ylim(len(S2_ARMS) - 0.5, -0.6)
             if i == len(hs) - 1:
-                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+                ax.set_xlabel("sensed bodies: excess over the exact filter, same readings (%)")
     fig.suptitle("Bodies the graph cannot sense", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
@@ -541,7 +541,7 @@ def s2b_arms(runs):
             ax.set_yticklabels([S2B_ARMS.get(m, m) for m in names], fontsize=9)
             ax.set_ylim(len(names) - 0.5, -0.6)
             if i == len(hs) - 1:
-                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+                ax.set_xlabel("sensed bodies: excess over the exact filter, same readings (%)")
     fig.suptitle("Learning bodies it never senses", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
@@ -876,7 +876,7 @@ def s6_arms(runs, runs_s2b=None):
             ax.set_yticklabels([S6_ARMS[a] for a in arms], fontsize=8.5)
             ax.set_ylim(len(arms) - 0.5, -0.6)
             if i == len(hs) - 1:
-                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+                ax.set_xlabel("sensed bodies: excess over the exact filter, same readings (%)")
     fig.suptitle("Predicting through a narrow band, from scratch", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
