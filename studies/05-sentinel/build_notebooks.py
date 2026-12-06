@@ -447,7 +447,9 @@ with $\hat\xi(t\mid t-1)$ the filter's prediction of every state (tanks and copi
 
 **Two designs that failed first** (a test on seed 5, which no stage uses; `PLAN.md`): imputation EM (the smoother fills in, a closed-form refit, in turn) drifted further off from a start 80° off; and the sensed bodies' own readout could not be lent to the whole graph (missing the hidden pull, it had inflated its message weights eightfold).
 
-**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) with one body never sensed the learned graph's own filter is within 1.5 times the exact partial filter's error (median), with two within 2 times; (2) with one never sensed, the hidden body's springs end within 2° of their axes; (3) with one never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs."""
+**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) with one body never sensed the learned graph's own filter is within 1.5 times the exact partial filter's error (median), with two within 2 times; (2) with one never sensed, the hidden body's springs end within 2° of their axes; (3) with one never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs.
+
+**Where the learner cannot start** (registered as it ran, 6 Dec): the readout needs one sensed body whose every spring leads to a sensed body. With two hidden that fails at 2 of the 9 layouts (seed 0's first two, counted from the layouts alone), so the learner is not run there, and expectation 1 counts those layouts as failures; the median over the layouts where it ran is shown beside."""
 
 
 def s2b():
@@ -479,15 +481,21 @@ S2B_REPORT = r"""import numpy as np
 qm = max(F.s2_levels(runs))
 rep = []
 for h, mark in ((1, 1.5), (2, 2.0)):
-    v = float(np.median([r["arms"]["through_filter"]["over_exact_partial"] for r in F.s2_rows(runs, qm, h)]))
+    # a layout where the learner cannot start (no complete body) counts as a failure: an infinite ratio (PLAN.md)
+    vals = [r["arms"]["through_filter"]["over_exact_partial"] if "through_filter" in r["arms"] else float("inf")
+            for r in F.s2_rows(runs, qm, h)]
+    ran = [x for x in vals if np.isfinite(x)]
+    v = float(np.median(vals))
+    note = (f" (not run at {len(vals) - len(ran)} of {len(vals)}, counted as failures; median where it ran: "
+            f"{np.median(ran):.3f})") if len(ran) < len(vals) else ""
     rep.append({"characteristic": f"Learned never sensing them ÷ exact partial filter, {h} hidden (main, median)",
-                "nominal": f"≤ {mark}", "actual": f"{v:.3f}", "tolerance": "—", "status": "in" if v <= mark else "out"})
-ang = float(np.median([np.median(r["arms"]["through_filter"]["history"][-1]["hidden_springs_deg"])
-                       for r in F.s2_rows(runs, qm, 1)]))
+                "nominal": f"≤ {mark}", "actual": f"{v:.3f}{note}", "tolerance": "—",
+                "status": "in" if v <= mark else "out"})
+ran1 = [r for r in F.s2_rows(runs, qm, 1) if "through_filter" in r["arms"]]
+ang = float(np.median([np.median(r["arms"]["through_filter"]["history"][-1]["hidden_springs_deg"]) for r in ran1]))
 rep.append({"characteristic": "Hidden body's springs, median angle error (main, one hidden)", "nominal": "≤ 2°",
             "actual": f"{ang:.3g}°", "tolerance": "—", "status": "in" if ang <= 2 else "out"})
-rat = float(np.median([r["arms"]["through_filter"]["sensed"] / r["arms"]["privileged"]["sensed"]
-                       for r in F.s2_rows(runs, qm, 1)]))
+rat = float(np.median([r["arms"]["through_filter"]["sensed"] / r["arms"]["privileged"]["sensed"] for r in ran1]))
 rep.append({"characteristic": "Never sensed ÷ learned with every body sensed (main, one hidden, median)", "nominal": "≤ 1.3",
             "actual": f"{rat:.3f}", "tolerance": "—", "status": "in" if rat <= 1.3 else "out"})
 viz.inspection_report(rep, title="S2b against its registered expectations")"""
@@ -707,7 +715,8 @@ ov = float(np.median([row["arms"]["scratch"]["over_exact_partial"] for row, _ in
 rep.append({"characteristic": "From scratch ÷ the exact partial filter, one hidden (main, median)", "nominal": "≤ 1.5",
             "actual": f"{ov:.3f} (built in {len(ran)} of {n})", "tolerance": "—",
             "status": "in" if ran and len(ran) == n and ov <= 1.5 else "out"})
-ratio = [F.s6_excess(row, told, "scratch") / F.s6_excess(row, told, "told") for row, told in ran if told is not None]
+ratio = [F.s6_excess(row, told, "scratch") / F.s6_excess(row, told, "told") for row, told in ran
+         if F.s6_excess(row, told, "told")]
 med = float(np.median(ratio)) if ratio else float("nan")
 rep.append({"characteristic": "From scratch ÷ told the structure (S2b), excess, one hidden (main, median)",
             "nominal": "≤ 1.25", "actual": f"{med:.3f} ({len(ratio)} layouts)", "tolerance": "—",
@@ -1050,7 +1059,7 @@ with $x_v$ a vertex's state and $\hat x_v$ the graph's prediction of it, $\Pi_v$
 | | Criterion | As run |
 | --- | --- | --- |
 | 1 | prediction | the sensed channels' excess over the exact filter given the same band and pushes, within 1.25 times that of the same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators) |
-| 2 | goals | S7's two goals at the gentle push cost, the graph planning with its own model and filter, within 1.25 times LQG's cost given the same band; the share of LQG's gain beside it, since doing nothing already costs only 1.2 to 2.7 times LQG over an episode |
+| 2 | goals | S7's two goals at the gentle push cost, the graph planning with its own model and filter, keeps at least 90% of LQG's gain over doing nothing given the same band (median); the cost ratio to LQG beside it. First registered as a cost within 1.25 times LQG's; switched by Noah on 6 Dec, before S8 ran, because doing nothing already costs only 1.2 to 2.7 times LQG over an episode, so the ratio passed controllers that achieve nothing |
 | 3 | transfer | each layout learned from its first few runs, from scratch and with the seed's next layout's readout and tanks carried over: the carried readout needs at most a third of the runs scratch needs to come within 1.25 times the scratch graph's excess on all twenty |
 
 Each criterion is judged on the median over the nine layouts. Scratch on all twenty runs is within reach of itself by definition, so a scratch curve that has not reached by its last point needs more runs than that, and at most twenty; the transfer ratio is then reported as a bound."""
@@ -1099,13 +1108,14 @@ m1 = float(np.median(pr)) if pr else float("nan")
 rep.append({"characteristic": "(1) Prediction: scratch's excess ÷ told the structure's (median)",
             "nominal": f"≤ {crit['prediction']}", "actual": f"{m1:.3f} ({len(pr)} of {n} layouts)", "tolerance": "—",
             "status": "in" if pr and len(pr) == n and m1 <= crit["prediction"] else "out"})
-for goal in ("still", "hold"):
+for goal in ("still", "hold"):              # graded by the share of LQG's gain (Noah, 6 Dec); the cost ratio beside
     v = [r["goals"][goal]["over_lqg"] for r in rows if "goals" in r]
     sh = [r["goals"][goal]["share_of_gain"] for r in rows if "goals" in r]
-    m2 = float(np.median(v)) if v else float("nan")
-    rep.append({"characteristic": f"(2) Goal '{goal}': cost ÷ LQG's (median); share of LQG's gain kept",
-                "nominal": f"≤ {crit['goals']}", "actual": f"{m2:.4f}; {100 * float(np.median(sh)):.1f}%" if v else "—",
-                "tolerance": "—", "status": "in" if v and len(v) == n and m2 <= crit["goals"] else "out"})
+    m2, s2 = (float(np.median(v)), float(np.median(sh))) if sh else (float("nan"), float("nan"))
+    rep.append({"characteristic": f"(2) Goal '{goal}': share of LQG's gain over doing nothing kept (median); "
+                                  "cost ÷ LQG's",
+                "nominal": f"≥ {100 * crit['goals_share']:.0f}%", "actual": f"{100 * s2:.1f}%; {m2:.4f}" if sh else "—",
+                "tolerance": "—", "status": "in" if sh and len(sh) == n and s2 >= crit["goals_share"] else "out"})
 lo, hi, bounds = [], [], 0
 for _, t in F.s8_transfers(runs):
     mc, _ = F.s8_need(t, "carried", total)
@@ -1125,7 +1135,7 @@ if lo:
                 "actual": f"{shown} ({len(hi)} layouts" + (f"; scratch had not reached by its last point in {bounds}"
                                                            if bounds else "") + ")",
                 "tolerance": "—", "status": st3})
-viz.inspection_report(rep, title="The sentinel's test (thresholds: Noah's placeholders)")"""
+viz.inspection_report(rep, title="The sentinel's test (prediction and transfer thresholds: Noah's placeholders)")"""
 
 
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,

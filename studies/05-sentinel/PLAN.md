@@ -50,6 +50,7 @@ coding (Rao 2024) is the motor vertices' ordinary predictor, trained on commands
 | S6 · scratch, narrow band | How many hidden bodies? | idle slots recruited as hidden vertices | the Kalman filter (true model); subspace identification |
 | S7 · action selection | Can it reach goals with its own model? | goals as priors; planning by minimizing $E$ over future commands; habits; pushes chosen for information | LQG; information-seeking against random pushes |
 | S8 · the sentinel | All of it, in a new world | | the test below |
+| S9 · the damped world | Does it hold when the world loses energy? | friction in every pendulum; a fit that allows for it | the undamped world as baseline; the exact filter and LQG of the damped world |
 
 The stages run in order. Sampling with the new graph and predicting many steps ahead at large swings (queued at the end
 of Part 2) move to just before S7, which needs the model rolled forward.
@@ -66,8 +67,10 @@ On a new world with unknown bodies and springs, k of n bodies sensed and m pushe
 
 1. the sensed channels' one-step prediction is within 1.25 times the excess (over the exact filter given the same band)
    of the same graph told the structure;
-2. its goal costs are within 1.25 times LQG's (the Kalman filter plus the linear-quadratic regulator, with the true
-   model: optimal for quadratic goals in a linear world, by the separation principle);
+2. its goals keep at least 90% of LQG's gain over doing nothing (median over layouts; LQG is the Kalman filter plus
+   the linear-quadratic regulator, with the true model: optimal for quadratic goals in a linear world, by the
+   separation principle). First registered as goal costs within 1.25 times LQG's; switched by Noah on 6 Dec, before
+   S8 ran (see Changes);
 3. a new layout takes at most a third of the data that learning from scratch takes.
 
 ## Registered expectations
@@ -385,3 +388,34 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
   a choice about the world being modelled, separate from the reservoir's own leak, which is already one (the tanks'
   profile). Neither runs in Part 3. Compute: the queue runs in two-hour chunks for now. The goal criterion (S8's
   criterion 2) waits on a fuller breakdown of why the cost ratio to LQG is loose.
+- **6 Dec, S2b, as it ran.** Seed 0's first setting stopped with an error: with two bodies hidden at layout 0, every
+  sensed body has a spring to a hidden one, so the readout has no complete data and learning through the filter
+  cannot start (the code raised instead of recording it). Counted from the layouts alone (no run needed), that
+  happens at 2 of the 9 layouts with two hidden (seed 0's layouts 0 and 1) and at none with one. The learner is now
+  not run there and the row says why, as S6's scratch arm already did. Registered before any two-hidden result:
+  expectation 1's two-hidden part counts those layouts as failures (an infinite ratio in the median of nine), and the
+  median over the layouts where it ran is reported beside it. Seen before this was registered: the one setting that
+  finished, seed 0's layout 0 at the quietest level with one body hidden, where learning through the filter ended
+  at 3.88 times the exact partial filter's error (the graph learned with every body sensed: 1.04) and the hidden
+  springs 5.1° off (0.003°); the quietest level is not scored. S2b now runs after S3, from its own checkout.
+- **6 Dec, Noah's decisions (afternoon).** (1) The goal criterion. The sentinel's criterion 2 becomes the share of
+  LQG's gain over doing nothing, at least 90% (median over layouts), for now; the cost ratio is reported beside it.
+  Why: with $s$ the share and $r = J_{\text{open}}/J_{\text{LQG}}$, $J/J_{\text{LQG}} = 1 + (1 - s)(r - 1)$, so "within 1.25
+  times LQG's" asks for $s \ge 1 - 0.25/(r - 1)$: nothing at all where $r \le 1.25$, and in S7's smoke test doing
+  nothing passed in 2 of 4 cases. S8 already measured the share; its report and figure now grade by it. (2) The
+  damped world: test both worlds, the undamped one as the baseline. Every pendulum loses energy to friction at the
+  same rate $\gamma$ (identical pendulums in the same air), $\ddot x = -\omega_0^2 x - \gamma\dot x$ + springs + jolts +
+  pushes, at $\gamma$ = 0.1/s (a run of 656 ticks keeps about a fifth of its free swing) and 0.3/s (it keeps 2%: the
+  motion is soon what the jolts sustain); in S9a also per-body friction, each pendulum's own $\gamma$ drawn from 0 to
+  0.2/s. A check before registering anything (seed 0's three layouts, 20 runs, both levels, every body sensed) found
+  the time-symmetric fit still ranks the springs first (AUROC 1 and the top eight exactly the springs in all 30
+  cases) but its angles drift with friction, the same at both levels, so a bias rather than noise: 0.006-0.023°
+  without friction, 0.14-0.23° at 0.1/s, 0.7-1.06° at 0.3/s, 0.10-0.26° with per-body friction. Allowing for friction
+  removes it: the damped time-symmetric fit ($x(t+L) + \beta x(t-L)$ on $x(t)$, one more number, exact when friction
+  is the same everywhere) stays at 0.01-0.10° with uniform friction but not per-body (0.10-0.41°); the two-time fit
+  ($x(t+L)$ on $x(t)$ and $x(t-L)$, exact for any linear world of second order) stays at 0.015-0.20° in every case.
+  S9's parts: S9a, the three fits over S0's nine layouts, both levels, 1 to 20 runs, at the three frictions; S9b,
+  S0's learner told the springs, every body sensed, against the exact Kalman filter of the damped world, at both
+  uniform frictions; S9c, the sentinel's test (S8 as it stands, its time-symmetric fit included) at 0.1/s, then at
+  0.3/s if compute allows. Each part's expectations are registered before it runs; they queue after S8, the
+  undamped baseline first.

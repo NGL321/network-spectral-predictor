@@ -80,7 +80,7 @@ DESCRIBE = {
     "swing_min_sep": "(b) N1's closest pivots (rod lengths)", "swing_amplitudes": "(b) tilt scales (rod lengths)",
     "swing_world_index": "(b) each swing's place in N1's worlds: it names N1's random streams",
     "substeps": "(b) RATTLE substeps per sample", "rho": "what a push costs per unit squared (the goals' test)",
-    "criteria": "the sentinel test's thresholds: Noah's placeholders",
+    "criteria": "the sentinel test's thresholds (prediction and transfer: Noah's placeholders; goals: the share of LQG's gain, Noah, 6 Dec)",
 }
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
@@ -517,18 +517,23 @@ S2B_COLOR = {"privileged": C["spring"], "through_filter": C["nominal"], "em": C[
 def s2b_arms(runs):
     """The sensed bodies' error over the exact partial filter, each layout, for each way of learning."""
     qs, hs = s2_levels(runs), s2_hidden_counts(runs)
-    names = [m for m in ("privileged", "through_filter", "em") if m in rows(runs)[0]["arms"]]
+    names = [m for m in ("privileged", "through_filter", "em") if any(m in row["arms"] for row in rows(runs))]
     fig, axes = plt.subplots(len(hs), len(qs), figsize=(13, 1.0 * len(names) * len(hs) + 2.0), sharey=True,
                              squeeze=False)
     for i, h in enumerate(hs):
         for j, q in enumerate(qs):
             ax = axes[i, j]
             for y, m in enumerate(names):
-                v = 100 * (np.array([row["arms"][m]["over_exact_partial"] for row in s2_rows(runs, q, h)]) - 1)
-                ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S2B_COLOR[m], alpha=0.8)
-                med = float(np.median(v))
-                ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S2B_COLOR[m], lw=2.4)
-                ax.text(1.01, y, viz.fmt(med, 3) + "%", transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
+                sel = s2_rows(runs, q, h)
+                v = 100 * (np.array([row["arms"][m]["over_exact_partial"] for row in sel if m in row["arms"]]) - 1)
+                missing = sum(m not in row["arms"] for row in sel)
+                if len(v):
+                    ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S2B_COLOR[m],
+                               alpha=0.8)
+                    med = float(np.median(v))
+                    ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S2B_COLOR[m], lw=2.4)
+                label = (viz.fmt(med, 3) + "%" if len(v) else "") + (f" (not run at {missing})" if missing else "")
+                ax.text(1.01, y, label, transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
             ax.set_xscale("symlog", linthresh=1.0)
             ax.axvline(0, color=C["actual"], lw=0.8)
             ax.set_title(f"{h} never sensed · q = {q:.0e} ({'main' if q == max(qs) else 'quietest'})", fontsize=10)
@@ -551,6 +556,8 @@ def s2b_angles(runs):
         ax = axes[0, j]
         for q, col in zip(qs, (C["nominal"], C["spring"])):
             for row in s2_rows(runs, q, h):
+                if "through_filter" not in row["arms"]:        # no complete body: not run (the row says why)
+                    continue
                 hist = row["arms"]["through_filter"]["history"]
                 v = [float(np.median(st["hidden_springs_deg"])) for st in hist]
                 ax.plot(range(len(v)), v, color=col, alpha=0.55, lw=1.2)
@@ -802,7 +809,8 @@ def s6_pairs(runs, runs_s2b=None, q=None, h=None):
 def s6_excess(row, told, arm):
     """An arm's error on the sensed bodies over the exact partial filter's, minus one; None where it did not run."""
     if arm == "told":
-        return None if told is None else told["arms"]["through_filter"]["over_exact_partial"] - 1
+        tf = None if told is None else told["arms"].get("through_filter")
+        return None if tf is None else tf["over_exact_partial"] - 1
     a = row["arms"].get(arm)
     return None if not isinstance(a, dict) or "over_exact_partial" not in a else a["over_exact_partial"] - 1
 
@@ -1177,20 +1185,19 @@ def s8_test(runs):
     ax = axes[1]
     for y, goal in enumerate(("still", "hold")):
         v = [r["goals"][goal]["over_lqg"] for _, r in rs_ if "goals" in r]
-        sh = [r["goals"][goal]["share_of_gain"] for _, r in rs_ if "goals" in r]
-        op = [r["goals"][goal]["open_over_lqg"] for _, r in rs_ if "goals" in r]
-        if not v:
+        sh = [100 * r["goals"][goal]["share_of_gain"] for _, r in rs_ if "goals" in r]
+        if not sh:
             continue
-        _strip(ax, v, y, C["nominal"], 4)
-        ax.scatter(op, np.full(len(op), y), s=12, color=C["off"], marker="s")
-        ax.text(0.99, y + 0.47, f"keeps {viz.fmt(100 * float(np.median(sh)), 3)}% of LQG's gain (median)",
+        _strip(ax, sh, y, C["nominal"], 3, "%")
+        ax.text(0.99, y + 0.47, f"costs {viz.fmt(float(np.median(v)), 4)} × LQG's (median)",
                 transform=ax.get_yaxis_transform(), fontsize=8, ha="right", va="center")
-    ax.axvline(crit["goals"], color=C["out"], lw=0.9, ls="--")
-    ax.axvline(1.0, color=C["actual"], lw=0.8, ls=":")
+    ax.axvline(100 * crit["goals_share"], color=C["out"], lw=0.9, ls="--")
+    ax.axvline(100.0, color=C["actual"], lw=0.8, ls=":")
+    ax.axvline(0.0, color=C["off"], lw=0.8, ls=":")
     ax.set_yticks([0, 1])
     ax.set_yticklabels(["still", "hold"])
     ax.set_ylim(1.75, -0.55)
-    ax.set_xlabel("episode cost ÷ LQG's (dashed: the criterion; grey squares: no pushes)")
+    ax.set_xlabel("share of LQG's gain over doing nothing (%): 0 no pushes, 100 LQG; dashed: the criterion")
     ax.set_title("(2) Goals, its own model and filter", fontsize=10)
     ax = axes[2]
     for sd, t in s8_transfers(runs):

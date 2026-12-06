@@ -20,7 +20,8 @@ Against the registered test:
                  given the same band and the pushes; against the same procedure told the structure (the bodies, the
                  hidden body's place, the springs, the actuators): its excess within `criteria.prediction` times
   2. goals       S7's episodes (both goals, the gentle push cost), planned with the graph's own model and filter,
-                 against LQG given the same band: within `criteria.goals` times LQG's cost (and the share of its gain)
+                 against LQG given the same band: keeping at least `criteria.goals_share` of LQG's gain over doing
+                 nothing (the share of its gain; the cost ratio to LQG beside it)
   3. transfer    the seed's next layout (cyclically) learned from its first m runs, with this layout's readout and
                  tanks carried over (angles then learned through the filter), against from scratch on the same runs:
                  the fewest runs each needs to come within `reach` times the scratch graph's excess on all its runs;

@@ -56,6 +56,7 @@ filter_iterations = 15
 # Goals (S7's gentle push cost)
 rho = 1.0
 # The registered test (PLAN.md; the numbers are placeholders for Noah to set)
-criteria = {prediction = 1.25, goals = 1.25, transfer = 0.3333}
+criteria = {prediction = 1.25, goals_share = 0.90, transfer = 0.3333}   # goals: the share of LQG's gain over
+                                     # doing nothing (Noah, 6 Dec; first registered as cost within 1.25 x LQG's)
 reach = 1.25                         # transfer: 'reached' = excess within this many times scratch's on all its runs
 curve_runs = [2, 4, 8, 16]           # transfer: the target layout's first runs

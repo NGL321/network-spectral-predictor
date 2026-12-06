@@ -19,7 +19,8 @@ edges and readout from the sensed bodies alone. Learning goes through inference,
 Predictors of the sensed bodies' next tilts on the test runs, all with the hidden bodies withheld:
   exact_partial   the exact Kalman filter given the same partial readings: the yardstick
   privileged      S2a's graph (learned with every body sensed) through its own filter: what never sensing costs
-  through_filter  the graph learned without the hidden bodies, through its own filter
+  through_filter  the graph learned without the hidden bodies, through its own filter; not run where every sensed
+                  body has a spring to a hidden one (no complete data for the readout: the row says so)
   em              (if `em_iterations`) inference and closed-form refits in turn from the same start, without the
                   filter step: imputation EM, which a test on seed 5 saw diverge (PLAN.md)
 """
@@ -282,22 +283,28 @@ def setting(cfg, seed, k, q):
             res["em"] = {**filter_eval(g, Yc, train_all, test, b, Xq, sensed, prior, score),
                          "history": history, "seconds": time.time() - t1}
         touches = np.array([a in hidden or c in hidden for a, c in springs])
-        t1 = time.time()
-        gf, Ycf, hist_f = through_filter(p, graph(p, n, T, springs, tank_mus), Y, train_all, sensed, prior, b, begin,
-                                         springs, P, touches, fit, val, folds)
-        res["through_filter"] = {**filter_eval(gf, Ycf, train_all, test, b, Xq, sensed, prior, score),
-                                 "history": hist_f, "seconds": time.time() - t1}
+        skipped = None
+        if begin[3] is None:                     # no sensed body whose every spring leads to a sensed body
+            skipped = "every sensed body has a spring to a hidden body: no complete data for the readout"
+        else:
+            t1 = time.time()
+            gf, Ycf, hist_f = through_filter(p, graph(p, n, T, springs, tank_mus), Y, train_all, sensed, prior, b,
+                                             begin, springs, P, touches, fit, val, folds)
+            res["through_filter"] = {**filter_eval(gf, Ycf, train_all, test, b, Xq, sensed, prior, score),
+                                     "history": hist_f, "seconds": time.time() - t1}
         res["privileged"]["hidden_springs_deg"] = angle_errors(privileged, springs, P, touches).tolist()
         base = res["exact_partial"]["sensed"]
         for arm in res.values():
             arm["over_exact_partial"] = arm["sensed"] / base
         rows.append({"layout": k, "q": q, "springs": springs, "hidden": hidden, "arms": res,
-                     "privileged_seconds": privileged_seconds})
-        h_f = np.median(hist_f[-1]["hidden_springs_deg"])
+                     "privileged_seconds": privileged_seconds, "through_filter_skipped": skipped})
         pct = lambda a, res=res: 100 * (res[a]["over_exact_partial"] - 1)
-        print(f"layout {k} q {q:g} hidden {hidden}: privileged {pct('privileged'):.2f}%, through the filter "
-              f"{pct('through_filter'):.2f}% | hidden springs' angle error: start "
-              f"{np.median(history[0]['hidden_springs_deg']):.2f}°, through the filter {h_f:.3f}°, privileged "
+        tf = (f"through the filter not run ({skipped})" if skipped else
+              f"through the filter {pct('through_filter'):.2f}%")
+        ang = ("" if skipped else
+               f", through the filter {np.median(res['through_filter']['history'][-1]['hidden_springs_deg']):.3f}°")
+        print(f"layout {k} q {q:g} hidden {hidden}: privileged {pct('privileged'):.2f}%, {tf} | hidden springs' "
+              f"angle error: start {np.median(history[0]['hidden_springs_deg']):.2f}°{ang}, privileged "
               f"{np.median(res['privileged']['hidden_springs_deg']):.3f}°", flush=True)
     return rows
 
@@ -313,8 +320,10 @@ def run(cfg: dict, seed: int):
     for q in p["levels"]:
         for h in p["hidden_counts"]:
             sel = [r for r in rows if r["q"] == q and len(r["hidden"]) == h]
-            summary[f"{q}/{h}"] = {a: float(np.median([r["arms"][a]["over_exact_partial"] for r in sel]))
-                                   for a in sel[0]["arms"] if a != "exact_partial"}
+            arms = sorted({a for r in sel for a in r["arms"] if a != "exact_partial"})
+            summary[f"{q}/{h}"] = {a: float(np.median([r["arms"][a]["over_exact_partial"] for r in sel
+                                                       if a in r["arms"]])) for a in arms}
+            summary[f"{q}/{h}/through_filter_not_run"] = sum(bool(r.get("through_filter_skipped")) for r in sel)
     return {"rows": rows, "summary": summary, "sigma": p["noise"] * p["amplitude"]}, {}
 
 
