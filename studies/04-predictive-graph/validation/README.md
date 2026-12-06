@@ -10,8 +10,8 @@ one.
 
 ## Verdict
 
-Every published number stands. Six of the eight runs reproduce bit for bit; G1 does too, apart from readout counts that
-were recorded before `count_parameters` was fixed. The other two, G1s and G2, differ in their last digits, by at most
+Every published number stands. Five of the eight runs reproduce bit for bit, and G1 does too, apart from readout counts
+that were recorded before `count_parameters` was fixed. The other two, G1s and G2, differ in their last digits, by at most
 1.94 × 10⁻⁸ and 1.3 × 10⁻⁶ relative: at least three orders of magnitude below the two or three significant digits the
 notebooks print.
 

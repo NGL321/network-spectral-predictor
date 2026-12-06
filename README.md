@@ -163,7 +163,7 @@ Metrology terms, inverted on purpose: **actual** is the generated world (determi
 - `count_parameters` read a tank's Fourier kernel shape as the reservoir's size and miscounted tank readouts while G1
   ran; it now counts from the reservoirs themselves, and G1's notebook counts its graphs from the architecture.
 - Validation: eight of Part 2's ten runs were saved from a tree with uncommitted changes (`+dirty`). On 5 Dec each was
-  rerun from the committed code and compared number by number with the published one (`tools/compare_runs.py`). Six
+  rerun from the committed code and compared number by number with the published one (`tools/compare_runs.py`). Five
   reproduce bit for bit, G1 too apart from the readout counts above; G1s and G2 differ only in their last digits (at most
   1.94e-8 and 1.3e-6 relative). The record, the reruns and the commands to check them are in
   `studies/04-predictive-graph/validation/`; each published run's check sits beside it as `reproduced.json`, and the
