@@ -938,14 +938,15 @@ so the push that adds most information drives the mode with the largest $g_k\,v_
 | Condition | Pushes |
 | --- | --- |
 | quiet | none |
-| random | S3's: $u\sim\mathcal N(0,\,0.05^2)$ in each direction of each pushed body, every tick |
-| chosen | the same power: random for the first 128 ticks, then every 64 ticks the fit on the run so far picks a mode by Wynn's rule, and the pushes drive it at its frequency along its pushed part |
+| random | S3's: $u\sim\mathcal N(0,\,0.05^2)$ in each direction of each pushed body, every tick (white: most of their power lands far from the pendulums' frequencies) |
+| resonant | the same power: random for the first 128 ticks, then every 64 ticks the fit on the run so far gives the modes, and the pushes drive one, **drawn at random** in proportion to $g_k$, at its frequency along its pushed part |
+| chosen | the same, but the mode **chosen by Wynn's rule** |
 
-Every condition starts from the same state with the same jolts and sense noise, and random and chosen share their first 128 ticks; three runs per layout and level, over the nine layouts. The graph knows which bodies its pushes move, as S3's graph does.
+`resonant` separates the two things the chosen pushes do: push at the world's own frequencies (which the fit supplies), and choose among them by information. Every condition starts from the same state with the same jolts and sense noise, and the pushed ones share their first 128 ticks; three runs per layout and level, over the nine layouts. The graph knows which bodies its pushes move, as S3's graph does.
 
 **Scores**, each from a single run: the springs' AUROC from the fit's blocks; whether its top eight pairs are exactly the springs; the springs' median angle error; and the least-seen direction's variance, $\lambda_{\min}(S)/T$ over the sense noise's variance (1: a direction seen only through the noise).
 
-**Expectations, registered before the run** (`PLAN.md`): (1) one quiet run leaves a direction seen only through the noise (under 2 noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level; (2) at the same push power (within 10%, run by run) the chosen pushes read the springs exactly in more runs than random pushes, and in at least 18 of 27, at each level; (3) run by run, their median angle error is below random pushes' in at least 18 of 27 at each level; (4) they leave the least-seen direction at least twice the variance random pushes leave (median), at each level.
+**Expectations, registered before the run** (`PLAN.md`): (1) one quiet run leaves a direction seen only through the noise (under 2 noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level; (2) at the same push power (within 10%, run by run) the chosen pushes read the springs exactly in more runs than random pushes, and in at least 18 of 27, at each level; (3) run by run, their median angle error is below random pushes' in at least 18 of 27 at each level; (4) they leave the least-seen direction at least twice the variance random pushes leave (median), at each level. Added before the run, once the resonant condition was written: (5) against resonant pushes of a mode drawn at random, the chosen pushes gain little (exact in at most 3 runs more, angle error below theirs in fewer than 18 of 27 runs, at each level): on the test seed the gain came from resonance, not from the choice.
 
 **Modest by design.** The rule is written for this fit. The sentinel's own way would be inference over its energy with an information term (the epistemic part of expected free energy; Friston et al. 2015); that is not written."""
 
@@ -997,6 +998,12 @@ for q in F.row_levels(runs):
     ratio = float(np.median(c("seek", "seen_least")) / np.median(c("random", "seen_least")))
     rep.append({"characteristic": f"Chosen pushes ({lvl}): least-seen variance ÷ random pushes' (medians)",
                 "nominal": "≥ 2", "actual": f"{ratio:.2f}", "tolerance": "—", "status": "in" if ratio >= 2 else "out"})
+    if "resonant" in sel[0]["conditions"]:
+        en = int(c("resonant", "exact").sum())
+        below = int((c("seek", "angle_deg") < c("resonant", "angle_deg")).sum())
+        rep.append({"characteristic": f"Chosen against resonant pushes of a random mode ({lvl}): exact; angle below",
+                    "nominal": f"≤ {en} + 3; < {18 * n / 27:.0f} of {n}", "actual": f"{es} against {en}; {below} of {n}",
+                    "tolerance": "—", "status": "in" if es <= en + 3 and below < 18 * n / 27 else "out"})
 viz.inspection_report(rep, title="S7d against its registered expectations")"""
 
 

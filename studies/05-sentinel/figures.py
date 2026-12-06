@@ -700,8 +700,9 @@ def s7_table(runs):
 
 # --------------------------------------------------------------------------------------------------- S7d
 
-S7D_CONDITIONS = {"quiet": "quiet: no pushes", "random": "random pushes", "seek": "pushes chosen (Wynn's rule)"}
-S7D_COLOR = {"quiet": C["muted"], "random": C["out"], "seek": C["nominal"]}
+S7D_CONDITIONS = {"quiet": "quiet: no pushes", "random": "random pushes (white)",
+                  "resonant": "resonant: a mode drawn at random", "seek": "chosen: Wynn's rule"}
+S7D_COLOR = {"quiet": C["muted"], "random": C["out"], "resonant": C["in"], "seek": C["nominal"]}
 
 
 def s7d_reveal(runs):
@@ -709,9 +710,9 @@ def s7d_reveal(runs):
     top eight pairs are exactly the springs; bars: medians). Middle: run by run, chosen pushes against random ones.
     Right: the least-seen direction's variance each condition left, in sense-noise variances."""
     qs = row_levels(runs)
-    fig, axes = plt.subplots(len(qs), 3, figsize=(15, 3.7 * len(qs)), squeeze=False,
-                             gridspec_kw={"width_ratios": [1.45, 1, 1]})
-    conds = list(S7D_CONDITIONS)
+    fig, axes = plt.subplots(len(qs), 3, figsize=(15.5, 4.0 * len(qs)), squeeze=False,
+                             gridspec_kw={"width_ratios": [1.5, 1, 1]})
+    conds = [c for c in S7D_CONDITIONS if c in rows(runs)[0]["conditions"]]
     for i, q in enumerate(qs):
         sel = rows(runs, q)
         for col, key in ((0, "angle_deg"), (2, "seen_least")):
@@ -726,6 +727,7 @@ def s7d_reveal(runs):
                 ax.annotate(viz.fmt(float(np.median(v)), 2), (np.median(v), y - 0.38), fontsize=8, ha="center",
                             va="bottom", color=S7D_COLOR[c])
             ax.set_xscale("log")
+            _plain_log(ax)
             ax.set_yticks(range(len(conds)))
             ax.set_yticklabels([f"{S7D_CONDITIONS[c]}: {sum(bool(r['conditions'][c]['exact']) for r in sel)} of "
                                 f"{len(sel)} exact" for c in conds] if col == 0 else [], fontsize=8.5)
@@ -736,21 +738,26 @@ def s7d_reveal(runs):
         axes[i, 2].set_xlabel("least-seen direction's variance (noise variances)")
         axes[i, 2].set_title("Its least-seen direction (dotted: noise alone)", fontsize=10)
         ax = axes[i, 1]
-        a = np.array([r["conditions"]["random"]["angle_deg"] for r in sel])
         b = np.array([r["conditions"]["seek"]["angle_deg"] for r in sel])
-        lo, hi = min(a.min(), b.min()) / 1.5, max(a.max(), b.max()) * 1.5
+        others = [c for c in ("random", "resonant") if c in sel[0]["conditions"]]
+        vals = {c: np.array([r["conditions"][c]["angle_deg"] for r in sel]) for c in others}
+        lo = min([b.min()] + [v.min() for v in vals.values()]) / 1.5
+        hi = max([b.max()] + [v.max() for v in vals.values()]) * 1.5
         ax.plot([lo, hi], [lo, hi], color=C["muted"], lw=0.8, ls=":")
-        for s_, r in enumerate(sel):
-            ax.scatter(a[s_], b[s_], s=20, marker=SEED_MARKERS[r["layout"] % len(SEED_MARKERS)],
-                       color=S7D_COLOR["seek"], alpha=0.8)
+        for c in others:
+            ax.scatter(vals[c], b, s=20, color=S7D_COLOR[c], alpha=0.8,
+                       label=f"against {S7D_CONDITIONS[c].split(':')[0]}: chosen below in {int((b < vals[c]).sum())}")
         ax.set_xscale("log")
         ax.set_yscale("log")
+        _plain_log(ax)
+        _plain_log(ax, "y")
         ax.set_xlim(lo, hi)
         ax.set_ylim(lo, hi)
-        ax.set_xlabel("random pushes: angle error (degrees)")
+        ax.set_xlabel("the other pushes: angle error (degrees)")
         ax.set_ylabel("chosen pushes: angle error (degrees)")
-        ax.set_title(f"Run by run: chosen below random in {int((b < a).sum())} of {len(a)}", fontsize=10)
-    fig.suptitle("One run's pushes, chosen for what they reveal, against random pushes of the same power",
+        ax.legend(fontsize=8, frameon=False, loc="upper left")
+        ax.set_title(f"Run by run ({len(b)} runs; below the diagonal: chosen better)", fontsize=10)
+    fig.suptitle("What one run's pushes reveal: white, resonant at random, or chosen for information (same power)",
                  x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
@@ -764,6 +771,8 @@ def s7d_table(runs):
     for q in row_levels(runs):
         sel = rows(runs, q)
         for c, name in S7D_CONDITIONS.items():
+            if c not in sel[0]["conditions"]:
+                continue
             med = lambda k, c=c, sel=sel: float(np.median([r["conditions"][c][k] for r in sel]))
             lines.append(f"| {level_name(runs, q)} | {name} | "
                          f"{sum(bool(r['conditions'][c]['exact']) for r in sel)} of {len(sel)} | "

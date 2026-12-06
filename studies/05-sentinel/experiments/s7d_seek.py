@@ -11,6 +11,8 @@ One run per layout and level, the same initial state, jolts and sense noise in e
 
   quiet     no pushes
   random    S3's pushes: N(0, push^2) in each direction of each pushed body, every tick
+  resonant  as seek below, but the mode driven drawn at random, in proportion to what a push adds along it: it
+            separates choosing by information from pushing at the world's own frequencies
   seek      the same push power, chosen as the run goes: random for the first `seek_after` ticks; then every `every`
             ticks the time-symmetric fit on the run so far (pushes as regressors) gives a stiffness and its modes, and
             the next ticks drive one mode at its own frequency, along the pushed bodies' part of it (a sinusoid; its
@@ -39,6 +41,8 @@ from s6_narrow import lagged, stiffness
 from nsp import config, metrics, sheaf, sphere
 from nsp import reservoir as rs
 
+CONDITIONS = ("quiet", "random", "resonant", "seek")
+
 
 def score(Y, U, lag, dt, P, springs, pushes_known):
     """The time-symmetric fit's springs from one run Y (1, T, 2n) (pushes U (1, T, m) as regressors if known)."""
@@ -63,9 +67,9 @@ def score(Y, U, lag, dt, P, springs, pushes_known):
             "angle_deg": float(np.median(err[np.array(lab)]))}
 
 
-def seek_run(Phi, Gam, x0, jolts, noise, p, prng, dt, pushed_coords):
-    """One run whose pushes are chosen as it goes (see the module's description). Returns the readings (1, T, 2n) and
-    the pushes (1, T, m)."""
+def seek_run(Phi, Gam, x0, jolts, noise, p, prng, dt, pushed_coords, rule, crng=None):
+    """One run whose pushes drive one mode at a time, the mode chosen as it goes by `rule` (see the module's
+    description; "resonant" draws it with `crng`). Returns the readings (1, T, 2n) and the pushes (1, T, m)."""
     n = x0.shape[1] // 4
     T, lag, m = p["steps"], p["lag"], Gam.shape[1]
     pos, vel = rs.position_index(n), rs.rate_index(n)
@@ -84,12 +88,14 @@ def seek_run(Phi, Gam, x0, jolts, noise, p, prng, dt, pushed_coords):
                 w2, V = np.linalg.eigh(K)
                 S = Y[0, :t].T @ Y[0, :t]                                   # the readings' scatter so far
                 push = np.linalg.norm(V[pushed_coords], axis=0) ** 2        # how much the pushes move each mode
-                if p["rule"] == "least_seen":
+                gain = push / np.maximum(w2, 1e-9)                          # what a resonant push adds along it
+                if rule == "least_seen":
                     e = np.linalg.eigh(S)[1][:, 0]                          # the direction seen least
-                    score = (V.T @ e) ** 2 * push                           # how much each mode moves along it
-                else:                                                       # Wynn's: the variance function
-                    score = np.einsum("ik,ij,jk->k", V, np.linalg.inv(S), V) * push / np.maximum(w2, 1e-9)
-                kbest = int(np.argmax(score))
+                    kbest = int(np.argmax((V.T @ e) ** 2 * push))           # the mode moving most along it
+                elif rule == "wynn":                                        # the variance function, times the gain
+                    kbest = int(np.argmax(np.einsum("ik,ij,jk->k", V, np.linalg.inv(S), V) * gain))
+                else:                                                       # a mode drawn in proportion to the gain
+                    kbest = int(crng.choice(len(gain), p=gain / gain.sum()))
                 d = V[pushed_coords, kbest]
                 plan = (np.sqrt(max(w2[kbest], 0.0)), d / np.linalg.norm(d))
             omega, d = plan
@@ -119,10 +125,11 @@ def setting(cfg, seed, k, q):
         x0 = sphere.initial_states(n, 1, p["amplitude"], rng, w.omega0)
         jolts, noise = rng.normal(0.0, np.sqrt(q), (1, T, 2 * n)), rng.normal(0.0, sigma, (1, T, 2 * n))
         res = {}
-        for cond in ("quiet", "random", "seek"):
-            if cond == "seek":
+        for cond in CONDITIONS:
+            if cond in ("resonant", "seek"):
                 Y, U = seek_run(Phi, Gam, x0, jolts, noise, p, np.random.default_rng([seed, k, i, 801, r]), w.dt,
-                                pushed_coords)
+                                pushed_coords, p["rule"] if cond == "seek" else "resonant",
+                                np.random.default_rng([seed, k, i, 802, r]))
             else:
                 Ucmd = np.zeros((1, T, Gam.shape[1]))
                 if cond == "random":                                    # the same draws seek starts with
@@ -159,7 +166,7 @@ def run(cfg: dict, seed: int):
                                "angle_deg": float(np.median([r["conditions"][c]["angle_deg"] for r in sel])),
                                "swing": float(np.median([r["conditions"][c]["swing"] for r in sel])),
                                "seen_least": float(np.median([r["conditions"][c]["seen_least"] for r in sel]))}
-                           for c in ("quiet", "random", "seek")}
+                           for c in CONDITIONS}
     return {"rows": rows, "summary": summary}, {}
 
 

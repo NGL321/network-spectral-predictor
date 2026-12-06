@@ -206,6 +206,10 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
    level.
 4. The chosen pushes leave the least-seen direction at least twice the variance random pushes leave (median), at each
    level: they reveal what the free swing lacks.
+5. (Added 6 Dec, before the run; see Changes.) Against resonant pushes of a mode drawn at random, the chosen pushes
+   gain little: they read the springs exactly in at most 3 runs more, and their angle error is below the resonant
+   pushes' in fewer than 18 of 27 runs, at each level. What helps is pushing at the world's own frequencies, which
+   the fit supplies; choosing among them by information adds little here.
 
 ## Changes
 
@@ -350,4 +354,15 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
   direction 14 to 18 noise variances (median at each level), random pushes 3.7 to 4.5. S7d is modest by design: a rule written for this fit,
   not inference over the energy with an information term (the epistemic part of expected free energy; Friston et al.
   2015, "Active inference and epistemic value"), which is not written.
+- **6 Dec, S7d, a fourth condition before it runs.** Random pushes are white: most of their power lands far from the
+  pendulums' frequencies, while the chosen pushes drive a mode at its own frequency, where a push builds on the
+  last. So the comparison above mixes two things, pushing at the world's frequencies and choosing which mode by
+  information. A fourth condition separates them: `resonant`, the same machinery and power as the chosen pushes,
+  but the mode drawn at random in proportion to what a push adds along it (Wynn's rule without its information
+  term). On seed 5 it did as well as Wynn's rule: the springs read exactly in 17 of 18 runs (Wynn's rule 16, white
+  random 7), Wynn's angle error below the resonant pushes' in 9 of 18 runs (a coin's odds), and the least-seen
+  direction left at 26 to 28 noise variances (Wynn's rule 14 to 18). The gain comes from resonance, which the fit's
+  frequencies make possible; choosing among the modes by information added nothing measurable (a guess at why: in a
+  world of twelve modes, eight choices per run spread even random ones over most of them). Expectation 5 registers
+  that.
 
