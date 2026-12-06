@@ -386,7 +386,148 @@ rep.append({"characteristic": "Pushes read: spring-angle error at most the jolte
 viz.inspection_report(rep, title="S3 against its registered expectations")"""
 
 
-NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s3_pushes": s3}
+# --------------------------------------------------------------------------------------------------- S2b
+
+S2B_QUESTION = r"""## The question
+
+**S2a learned the graph with every body sensed and only then hid some.** Here the hidden bodies are never sensed, in training or in test. The graph keeps a vertex for each (the springs are known, as in S0 and S2a) and must learn its edges and its readout from the sensed bodies alone. Learning goes through inference:
+
+| Step | What it does |
+| --- | --- |
+| start | the sensed bodies' own graph, fitted in closed form, gives the sensed springs' starting angles; a spring from a hidden body pulls its sensed end along the spring's axis, so the largest direction of that end's unexplained motion is that spring's starting angle |
+| readout | one readout serves every body, so it is solved where the data are complete: on the bodies whose every spring leads to a sensed body, through one hop |
+| angles | every edge's angle moves to lower what the graph predicts wrongly of what it senses, with the hidden bodies inferred tick by tick by its own filter |
+| complete | the graph's own smoother fills in the hidden bodies on every training run; on the runs so completed the two-hop graph is fitted and learned as S0 learns |
+
+The angles' objective is the sensed copies' one-step error through the graph's own filter,
+
+$$\mathcal E_{\text{sensed}}(\theta)=\frac{1}{|\text{rows}|}\sum_{r}\sum_{t>\text{burn}}\big\lVert \underbrace{y_{S}^{(r)}(t)}_{\text{sensed readings}}-\underbrace{C_S\,\hat\xi^{(r)}(t\mid t-1;\theta)}_{\text{the filter's prediction of them}}\big\rVert^2,$$
+
+with $\hat\xi(t\mid t-1)$ the filter's prediction of every state (tanks and copies, sensed and hidden) from the sensed readings before $t$ and $C_S$ picking the sensed copies. L-BFGS lowers it with the filter's gains held fixed; the gains and the readout are recomputed between rounds.
+
+**Two designs that failed first** (a test on seed 5, which no stage uses; `PLAN.md`): imputation EM (the smoother fills in, a closed-form refit, in turn) drifted further off from a start 80° off; and the sensed bodies' own readout could not be lent to the whole graph (missing the hidden pull, it had inflated its message weights eightfold).
+
+**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) with one body never sensed the learned graph's own filter is within 1.5 times the exact partial filter's error (median), with two within 2 times; (2) with one never sensed, the hidden body's springs end within 2° of their axes; (3) with one never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs."""
+
+
+def s2b():
+    return [
+        md(f"""# S2b · Learning bodies it never senses
+{TAG}
+
+S2a showed the graph can track bodies it no longer senses, given a graph learned while it could see them all. The sentinel never gets that: what lies beyond its band has to be learned from what lies within it."""),
+        headers("Part 3, rung 2b: S0's graph on S2a's world, layouts, runs and hidden bodies; the hidden bodies never sensed.",
+                PART2 + " S2a: the graph's own Kalman filter tracks hidden bodies.", SENTINEL,
+                "Learning through inference: the readout where the data are complete, the angles through the graph's "
+                "own filter, then the runs completed by its own smoother and learned as S0 learns."),
+        setup_cell("s2b", IMPORTS),
+        code('F.ledger("s2b")'),
+        md(S2B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s2b")'),
+        md("## The headline", slide=True),
+        code("F.s2b_arms(runs);"),
+        md("## How the hidden springs are found", slide=True),
+        code("F.s2b_angles(runs);"),
+        md("## Inspection report", slide=True),
+        code(S2B_REPORT),
+        md("<!-- S2B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S2B_REPORT = r"""import numpy as np
+qm = max(F.s2_levels(runs))
+rep = []
+for h, mark in ((1, 1.5), (2, 2.0)):
+    v = float(np.median([r["arms"]["through_filter"]["over_exact_partial"] for r in F.s2_rows(runs, qm, h)]))
+    rep.append({"characteristic": f"Learned never sensing them ÷ exact partial filter, {h} hidden (main, median)",
+                "nominal": f"≤ {mark}", "actual": f"{v:.3f}", "tolerance": "—", "status": "in" if v <= mark else "out"})
+ang = float(np.median([np.median(r["arms"]["through_filter"]["history"][-1]["hidden_springs_deg"])
+                       for r in F.s2_rows(runs, qm, 1)]))
+rep.append({"characteristic": "Hidden body's springs, median angle error (main, one hidden)", "nominal": "≤ 2°",
+            "actual": f"{ang:.3g}°", "tolerance": "—", "status": "in" if ang <= 2 else "out"})
+rat = float(np.median([r["arms"]["through_filter"]["sensed"] / r["arms"]["privileged"]["sensed"]
+                       for r in F.s2_rows(runs, qm, 1)]))
+rep.append({"characteristic": "Never sensed ÷ learned with every body sensed (main, one hidden, median)", "nominal": "≤ 1.3",
+            "actual": f"{rat:.3f}", "tolerance": "—", "status": "in" if rat <= 1.3 else "out"})
+viz.inspection_report(rep, title="S2b against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S4
+
+S4_QUESTION = r"""## The question
+
+**One readout serves every body,** and it holds what is the same everywhere in this world: how a pendulum swings and how a spring pulls. A new layout changes only where the bodies hang and which pairs are springs. So a graph that has learned one layout should need little data for the next.
+
+Each of the seed's three layouts is a target once; its source is the seed's next layout, learned from all 20 of its training runs as S0 learns. From the target's first $n$ training runs ($n$ = 1, 2, 4, 8, 16; the springs given):
+
+| Learner | What it learns from the $n$ runs |
+| --- | --- |
+| from scratch | everything: S0's learner on the $n$ runs alone (the closed-form start, Adam on the energy cross-fitted over as many parts as divide $n$; with one run, the closed-form start with a linear readout) |
+| transfer | only the angles: the source's readout and tanks held fixed, the angles from the closed-form start, then L-BFGS on the vertices' energy over all $n$ runs (nothing is solved on them, so none is held out) |
+
+The data each needs: the fewest runs at which its excess is within 1.25 times what learning from scratch reaches with all 20. The sentinel's test asks that a new layout take at most a third of the data learning from scratch takes."""
+
+
+def s4():
+    return [
+        md(f"""# S4a · A new layout: does the graph reuse what it knows?
+{TAG}
+
+The sentinel will meet worlds it has not seen. Most of what it knows should carry over: the bodies and springs are the same kinds, only their arrangement is new."""),
+        headers("Part 3, rung 4a: S0's graph and learner on S0's world and layouts, each layout learned from a few runs.",
+                PART2 + " S0 closed most of learning's gap; S1 found the springs; S2 handled hidden bodies; S3, pushes.",
+                SENTINEL, "The source layout's readout carried to a new layout, against learning the new layout from "
+                "scratch, as the target's runs grow from 1 to 16."),
+        setup_cell("s4", IMPORTS),
+        code('F.ledger("s4")'),
+        md(S4_QUESTION, slide=True),
+        code('runs = F.ensure_results("s4")'),
+        md("## Data against error", slide=True),
+        code('F.s4_curve(runs, ["scratch", "transfer"], "A new layout: transfer against learning from scratch");'),
+        md("<!-- S4_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S4B_QUESTION = r"""## The question
+
+**Until now every body was the same pendulum and every spring the same spring.** Here a layout mixes two kinds of body (lone frequencies 2.0 and 2.6 rad/s) and two stiffnesses of spring ($\kappa$ and $2\kappa$), drawn per body and per spring. The graph has met each kind of body before, alone: it stores a readout for each, learned on another layout of that kind from all 20 of its runs. In the mixed world each vertex chooses among the stored readouts with a gate and each edge scales its messages:
+
+$$\hat x_v(t{+}1)=\sum_{k}\underbrace{\pi_{vk}}_{\text{softmax}(a_v)_k}\,R_k^{\top} f_v(t),\qquad f_v\ \text{reading the edges' messages scaled by}\ s_e=e^{u_e},$$
+
+with $R_k$ the stored readouts, $\pi_v$ vertex $v$'s gate over them and $s_e$ edge $e$'s scale. Every graph shares one tank, tuned to the band of both kinds' runs.
+
+| Learner, from the mixed layout's first $n$ runs | |
+| --- | --- |
+| gated | the stored readouts held fixed; the angles, the gates and the scales by L-BFGS on the vertices' energy |
+| stored kinds, told which | each body's true kind and each spring's true scale; only the angles learned |
+| from scratch | S0's learner, one readout for every body |"""
+
+
+def s4b():
+    return [
+        md(f"""# S4b · Choosing among stored kinds
+{TAG}
+
+Transfer that copies everything fails as soon as the new world is not quite the old one. Selective transfer reuses each piece where it fits: here, which stored kind each body is, and how stiff each spring is."""),
+        headers("Part 3, rung 4b: S0's graph on S0's layouts, with bodies and springs of two kinds each.",
+                PART2 + " S4a: a readout carries to a new layout.", SENTINEL,
+                "A gate per vertex among stored readouts and a scale per edge, learned from a few runs, against the "
+                "same readouts told the kinds and against learning from scratch."),
+        setup_cell("s4b", IMPORTS),
+        code('F.ledger("s4b")'),
+        md(S4B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s4b")'),
+        md("## Data against error", slide=True),
+        code('F.s4_curve(runs, ["scratch", "gated", "oracle"], "Mixed kinds: gating stored readouts");'),
+        md("<!-- S4B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
+             "s4_transfer": s4, "s4b_kinds": s4b}
 
 
 if __name__ == "__main__":

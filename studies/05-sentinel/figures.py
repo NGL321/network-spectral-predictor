@@ -48,9 +48,19 @@ DESCRIBE = {
     "hidden_counts": "bodies left unsensed, drawn per layout (the two include the one)",
     "pushed": "bodies pushed, drawn per layout",
     "push": "each push a torque per inertia (rad/s²), drawn afresh every tick and held over it",
-    "curve_runs": "training runs the closed-form fits see, in (b)",
+    "curve_runs": "training runs the learners see (the first few)",
+    "em_iterations": "the EM arm's rounds of inference and closed-form refits (0: off)",
+    "sweep_directions": "a coarse sweep over each angle before learning through the filter (0: off)",
+    "filter_rounds": "learning through the filter: rounds of L-BFGS, gains and readout recomputed between them",
+    "settled_deg": "stop once no angle moves more than this in a round (degrees)",
+    "filter_iterations": "L-BFGS iterations per round",
+    "reach": "'reached': excess within this many times scratch's with all 20 runs",
+    "omegas": "the kinds of body: lone frequencies (rad/s)",
+    "stiff": "half the springs this many times stiffer",
+    "iterations": "L-BFGS iterations for the gated and oracle fits",
 }
-S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s2": "s2_hidden", "s3": "s3_pushes"}, DESCRIBE)
+S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s2": "s2_hidden", "s2b": "s2b_learn_hidden",
+                          "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 
@@ -449,5 +459,92 @@ def s3_curve(runs):
         axes[1, j].set_xlabel("training runs the closed-form fit sees")
     axes[0, 0].legend(fontsize=8.5, frameon=False)
     fig.suptitle("Do pushes help it learn? The closed-form fit from a few runs", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------- S2b
+
+S2B_ARMS = {"privileged": "learned with every body sensed (S2a)", "through_filter": "learned never sensing them"}
+S2B_COLOR = {"privileged": C["spring"], "through_filter": C["nominal"], "em": C["out"]}
+
+
+def s2b_arms(runs):
+    """The sensed bodies' error over the exact partial filter, each layout, for each way of learning."""
+    qs, hs = s2_levels(runs), s2_hidden_counts(runs)
+    names = [m for m in ("privileged", "through_filter", "em") if m in rows(runs)[0]["arms"]]
+    fig, axes = plt.subplots(len(hs), len(qs), figsize=(13, 1.0 * len(names) * len(hs) + 2.0), sharey=True,
+                             squeeze=False)
+    for i, h in enumerate(hs):
+        for j, q in enumerate(qs):
+            ax = axes[i, j]
+            for y, m in enumerate(names):
+                v = 100 * (np.array([row["arms"][m]["over_exact_partial"] for row in s2_rows(runs, q, h)]) - 1)
+                ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S2B_COLOR[m], alpha=0.8)
+                med = float(np.median(v))
+                ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S2B_COLOR[m], lw=2.4)
+                ax.text(1.01, y, viz.fmt(med, 3) + "%", transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
+            ax.set_xscale("symlog", linthresh=1.0)
+            ax.axvline(0, color=C["actual"], lw=0.8)
+            ax.set_title(f"{h} never sensed · q = {q:.0e} ({'main' if q == max(qs) else 'quietest'})", fontsize=10)
+            ax.set_yticks(range(len(names)))
+            ax.set_yticklabels([S2B_ARMS.get(m, m) for m in names], fontsize=9)
+            ax.set_ylim(len(names) - 0.5, -0.6)
+            if i == len(hs) - 1:
+                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+    fig.suptitle("Learning bodies it never senses", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s2b_angles(runs):
+    """The hidden bodies' springs: their angle error at the start, round by round through the filter, and after the
+    completed runs are learned; one line per layout."""
+    qs, hs = s2_levels(runs), s2_hidden_counts(runs)
+    fig, axes = plt.subplots(1, len(hs), figsize=(13, 3.8), sharey=True, squeeze=False)
+    for j, h in enumerate(hs):
+        ax = axes[0, j]
+        for q, col in zip(qs, (C["nominal"], C["spring"])):
+            for row in s2_rows(runs, q, h):
+                hist = row["arms"]["through_filter"]["history"]
+                v = [float(np.median(st["hidden_springs_deg"])) for st in hist]
+                ax.plot(range(len(v)), v, color=col, alpha=0.55, lw=1.2)
+                ax.scatter([len(v) - 1], [v[-1]], color=col, s=14, zorder=3)
+            ax.plot([], [], color=col, label="main" if q == max(qs) else "quietest")
+        ax.set_yscale("log")
+        ax.set_title(f"{h} never sensed", fontsize=10)
+        ax.set_xlabel("start, rounds through the filter, then learned on the completed runs")
+        ax.legend(fontsize=8.5, frameon=False)
+    axes[0, 0].set_ylabel("hidden bodies' springs: median angle error (°, log)")
+    fig.suptitle("How the hidden springs' angles are found", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------- S4
+
+def s4_curve(runs, arms, title, key="over_exact"):
+    """Excess over the exact filter against the training runs seen, median over layouts (each layout faint)."""
+    qs = levels(runs)
+    colors = {"scratch": C["muted"], "transfer": C["nominal"], "gated": C["nominal"], "oracle": C["in"]}
+    labels = {"scratch": "from scratch", "transfer": "transfer: the source's readout", "gated": "gated stored kinds",
+              "oracle": "stored kinds, told which"}
+    fig, axes = plt.subplots(1, len(qs), figsize=(6.6 * len(qs), 4.2), squeeze=False)
+    for ax, q in zip(axes[0], qs):
+        for arm in arms:
+            counts = sorted({c["runs"] for row in rows(runs, q) for c in row["curve"] if arm in c})
+            per = [[100 * (c[arm][key] - 1) for row in rows(runs, q) for c in row["curve"] if c["runs"] == m and arm in c]
+                   for m in counts]
+            for row in rows(runs, q):
+                pts = [(c["runs"], 100 * (c[arm][key] - 1)) for c in row["curve"] if arm in c]
+                ax.plot(*zip(*pts), color=colors[arm], alpha=0.18, lw=1)
+            ax.plot(counts, [float(np.median(v)) for v in per], "-o", color=colors[arm], label=labels[arm], ms=4, lw=2)
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ax.set_xlabel("training runs seen")
+        ax.set_ylabel("extra error variance over the exact filter (%, log)")
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.legend(fontsize=8.5, frameon=False)
+    fig.suptitle(title, x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
