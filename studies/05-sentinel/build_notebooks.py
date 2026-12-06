@@ -630,6 +630,138 @@ rep.append({"characteristic": "From scratch beats the sensed bodies' own graph, 
 viz.inspection_report(rep, title="S6 against its registered expectations")"""
 
 
+# --------------------------------------------------------------------------------------------------- S7a
+
+S7A_QUESTION = r"""## The question
+
+**Does the model run like the world?** S7 plans by rolling the graph's model forward, so first the graph is tested as a sampler, as G2 tested G1's graph, now with G4's design learned as S0 learns.
+
+**One step.** The graph's prediction $\hat y$ is the mean of a Gaussian whose covariance $\Sigma$ is its own one-step error covariance on the training runs (all twelve tilts jointly). Its score is the negative log-likelihood of the next reading $y$, per tilt,
+
+$$\text{NLL}\;=\;\frac{1}{2\cdot 12}\Big(\underbrace{(y-\hat y)^{\top}\Sigma^{-1}(y-\hat y)}_{\text{surprise}}\;+\;\underbrace{\log\det\big(2\pi\,\Sigma\big)}_{\text{spread}}\Big),$$
+
+against the exact Kalman filter's predictive distribution (the excess, in nats per tilt), and how often the reading falls in the central 90% interval: a model can be accurate and still claim too much or too little certainty.
+
+**Free running.** From the end of the burn the graph runs on its own: its prediction plus noise becomes the next reading. The noise sits at the senses (a draw from $\Sigma$), or mostly in its vertices' reservoirs (Gaussian noise on every reservoir unit, scaled so that, teacher-forced, it adds the same variance). Its runs are compared with the real test runs: the variance ratio, the root-mean-square gap between their log spectra (decades, up to 0.1 cycles per tick), and how strongly each spring's two ends move together. The true model run from the exact filter's state sets the floor: its distance from the real runs is sampling noise. Like judging a forger by whether the copy's brushstrokes have the original's rhythm, not by any one stroke.
+
+| Sampler | Model | Noise |
+| --- | --- | --- |
+| the true model | the world's own | its jolts and sense noise |
+| Part 1 | Part 1's best readout, in closed loop | at the senses |
+| the graph | G4's design, learned as S0 learns | at the senses, or in its reservoirs |
+| its vertices alone | no edges | at the senses |
+
+**Expectations, registered before the run** (`PLAN.md`): (1) one step ahead, the graph's excess NLL over the exact filter's is at most G2's (+0.005 nats per tilt at the main level, +0.009 at the quietest; median); (2) running free with noise at the senses, its spectrum is at most 1.5 times as far from the real runs' as the true model's own runs are (median), at both levels; (3) with the noise in its reservoirs, the spectrum's distance is within 1.2 times that with noise at the senses (median)."""
+
+
+def s7a():
+    return [
+        md(f"""# S7a · The graph as a sampler
+{TAG}
+
+Before the sentinel plans by running its model forward, the model has to run like the world: right on average one step ahead, honest about its uncertainty, and with the world's rhythms when left to run on its own."""),
+        headers("Part 3, rung 7a: S0's world and learner, the graph run as a generator.",
+                PART2 + " G2 tested G1's graph this way: within 0.005 nats per tilt of the exact filter at the main "
+                "level.", SENTINEL,
+                "The graph's one-step predictive distribution against the exact filter's; its free runs, with noise "
+                "at the senses or in its reservoirs, against the real runs and the true model's own."),
+        setup_cell("s7a", IMPORTS),
+        code('F.ledger("s7a")'),
+        md(S7A_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7a")'),
+        md("## One step, and running free", slide=True),
+        code("F.s7a_samplers(runs);"),
+        code("F.s7a_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7A_REPORT),
+        md("<!-- S7A_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7A_REPORT = r"""import numpy as np
+rep = []
+for q in F.levels(runs):
+    sel, lvl = F.rows(runs, q), F.level_name(runs, q)
+    ex = float(np.median([r["one_step"]["graph"]["excess_nll"] for r in sel]))
+    rep.append({"characteristic": f"One step: the graph's excess NLL over the exact filter's ({lvl}, median)",
+                "nominal": f"≤ {F.G2_EXCESS[lvl]} (G2's)", "actual": f"{ex:.4f}", "tolerance": "—",
+                "status": "in" if ex <= F.G2_EXCESS[lvl] else "out"})
+    fr = lambda m, sel=sel: float(np.median([r["free_run"][m]["spectrum_distance"] for r in sel]))
+    ratio = fr("graph_sense") / fr("true_model")
+    rep.append({"characteristic": f"Running free, noise at the senses: spectrum gap ÷ the true model's ({lvl}, medians)",
+                "nominal": "≤ 1.5", "actual": f"{ratio:.3f}", "tolerance": "—", "status": "in" if ratio <= 1.5 else "out"})
+    ratio = fr("graph_reservoir") / fr("graph_sense")
+    rep.append({"characteristic": f"Noise in the reservoirs ÷ at the senses: spectrum gap ({lvl}, medians)",
+                "nominal": "≤ 1.2", "actual": f"{ratio:.3f}", "tolerance": "—", "status": "in" if ratio <= 1.2 else "out"})
+viz.inspection_report(rep, title="S7a against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7b
+
+S7B_QUESTION = r"""## The question
+
+**How far ahead does the model hold?** S7 plans to an episode's end, hundreds of ticks, by rolling the graph's model forward.
+
+**(a) Rolled forward.** On S0's world the graph, learned as S0 learns, is teacher-forced up to a tick of a test run (one every 32 ticks after the burn), then rolled forward: each prediction becomes the next reading, with no noise. Its error $h$ ticks ahead on the clean tilts,
+
+$$\underbrace{\mathbb E\,\big\lVert x(t+h)-\hat x(t+h\mid t)\big\rVert^{2}}_{\text{rolled forward from }t}\quad\Big/\quad\underbrace{\mathbb E\,\big\lVert x(t+h)-\hat x_{\text{exact}}(t+h\mid t)\big\rVert^{2}}_{\text{the true model from the exact filter's state}},$$
+
+and the same for the graph's **direct** readout for $h$ ticks ahead: a readout solved for $x(t+h)$ from the same features at $t$, as R2 did. Rolling forward reuses one model $h$ times, so its errors can compound; a direct readout learns each horizon separately, so it needs data for each.
+
+**(b) Where the world bends.** On N1's world of large swings (0.1, 0.3 and 0.5 rod lengths; at 0.5 the pendulums swing about 30°), perfect edges in G4's design (the true spring pull through two hops) are read $h$ ticks ahead by a readout that is linear, or linear by default (G4's: its nonlinear block's ridge chosen on held-out runs, shut when the data do not pay for it). N1's trained networks gained on a linear readout more the further ahead they looked (0.60 to 0.72 times its error 16 steps ahead). Does the default readout?
+
+**Expectations, registered before the run** (`PLAN.md`): (1) (a) at the main level, rolled forward 64 ticks the graph predicts within 1.1 times the exact filter's error (median), and better than its own direct readout for 64 ticks ahead in every layout; (2) (b) at the largest swing, the default readout's error ratio to the linear readout's 16 ticks ahead is below its ratio 1 tick ahead, and at most 0.9 (median)."""
+
+
+def s7b():
+    return [
+        md(f"""# S7b · The graph rolled forward
+{TAG}
+
+A plan is only as good as the model's view of the ticks ahead. Here the graph is rolled forward from the middle of test runs and compared with the best possible forecast, and, where the world bends, its readout is asked whether it keeps the bend further ahead."""),
+        headers("Part 3, rung 7b: S0's world and N1's large swings, the graph predicting many ticks ahead.",
+                PART2 + " R2 read many ticks ahead with direct readouts; N1's trained networks gained on a linear "
+                "readout further ahead.", SENTINEL,
+                "Rolled forward against the exact filter's forecast and the graph's own direct readouts; at large "
+                "swings, the default readout against a linear one."),
+        setup_cell("s7b", IMPORTS),
+        code('F.ledger("s7b")'),
+        md(S7B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7b")'),
+        md("## (a) How far ahead the model holds", slide=True),
+        code("F.s7b_horizons(runs);"),
+        md("## (b) Where the world bends", slide=True),
+        code("F.s7b_swings(runs);"),
+        code("F.s7b_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7B_REPORT),
+        md("<!-- S7B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7B_REPORT = r"""import numpy as np
+rep = []
+qm = F.levels(runs)[0]
+sel = F.rows(runs, qm)
+hmax = str(max(int(h) for h in sel[0]["horizons"]))
+rolled = float(np.median([r["horizons"][hmax]["rolled"] for r in sel]))
+rep.append({"characteristic": f"(a) Rolled forward {hmax} ticks ÷ the exact filter's error (main, median)",
+            "nominal": "≤ 1.1", "actual": f"{rolled:.3f}", "tolerance": "—", "status": "in" if rolled <= 1.1 else "out"})
+beats = sum(r["horizons"][hmax]["rolled"] < r["horizons"][hmax]["direct"] for r in sel)
+rep.append({"characteristic": f"(a) Rolled forward beats the direct readout {hmax} ticks ahead (main, layouts)",
+            "nominal": f"{len(sel)} of {len(sel)}", "actual": f"{beats} of {len(sel)}", "tolerance": "—",
+            "status": "in" if beats == len(sel) else "out"})
+sw = [row for r in runs for row in r["metrics"]["swings"] if row["swing"] == max(x["swing"] for x in r["metrics"]["swings"])]
+r1 = float(np.median([row["horizons"]["1"]["default_over_linear"] for row in sw]))
+r16 = float(np.median([row["horizons"]["16"]["default_over_linear"] for row in sw]))
+rep.append({"characteristic": "(b) Largest swing: default ÷ linear readout, 16 ticks ahead (median), against 1 tick",
+            "nominal": "< the 1-tick ratio, and ≤ 0.9", "actual": f"{r16:.3f} (1 tick: {r1:.3f})", "tolerance": "—",
+            "status": "in" if r16 < r1 and r16 <= 0.9 else "out"})
+viz.inspection_report(rep, title="S7b against its registered expectations")"""
+
+
 # --------------------------------------------------------------------------------------------------- S7
 
 S7_QUESTION = r"""## The question
@@ -805,7 +937,8 @@ viz.inspection_report(rep, title="S7d against its registered expectations")"""
 
 
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
-             "s4_transfer": s4, "s4b_kinds": s4b, "s6_narrow": s6, "s7_goals": s7, "s7d_seek": s7d}
+             "s4_transfer": s4, "s4b_kinds": s4b, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
+             "s7_goals": s7, "s7d_seek": s7d}
 
 
 if __name__ == "__main__":

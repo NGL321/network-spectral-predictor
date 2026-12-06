@@ -63,7 +63,7 @@ DESCRIBE = {
     "candidates": "pairings of the two directions' channels tried, at most",
     "pairing_margin": "pairings tried: those scored within this factor of the best",
     "rhos": "what a push costs per unit squared, against a squared tilt",
-    "horizons": "planning only this many ticks ahead", "habit_runs": "episodes the planner controls to teach the habit",
+    "horizons": "ticks ahead: of planning (S7), of prediction (S7b)", "habit_runs": "episodes the planner controls to teach the habit",
     "habit_val_runs": "the last of them choose the habit's ridge", "habit_ridges": "the habit readout's ridges tried",
     "runs": "single runs per layout and level, each run in every condition",
     "seek_after": "ticks of random pushes before the first choice", "every": "ticks between choices (the fit redone)",
@@ -72,6 +72,15 @@ DESCRIBE = {
     "starts": "the completion's least squares, from this many starts",
     "cva_past": "subspace identification: past and future windows (ticks)",
     "cva_threshold": "subspace identification's order: canonical correlations above this",
+    "coverage": "the central interval checked for calibration", "band": "spectra compared up to this frequency "
+    "(cycles per tick; the pendulums sit near 0.016)", "segment": "Welch segments (ticks)",
+    "calibration_scale": "reservoir noise used once to measure its effect on the readings, then rescaled",
+    "start_every": "(a) a rollout starts every this many ticks of each test run, after the burn",
+    "swing_layouts": "(b) N1's layouts", "swing_box": "(b) N1's pivot box (rod lengths)",
+    "swing_min_sep": "(b) N1's closest pivots (rod lengths)", "swing_amplitudes": "(b) tilt scales (rod lengths)",
+    "swing_world_index": "(b) each swing's place in N1's worlds: it names N1's random streams",
+    "substeps": "(b) RATTLE substeps per sample", "rho": "what a push costs per unit squared (the goals' test)",
+    "criteria": "the sentinel test's thresholds: Noah's placeholders",
 }
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
@@ -878,4 +887,167 @@ def s6_table(runs, runs_s2b=None):
                      if s6_excess(row, told, "scratch") is not None and s6_excess(row, told, "told")]
             lines.append(f"| {level_name(runs, q)} | {h} | {count} of {n} | {struct} | " + " | ".join(cells)
                          + f" | {viz.fmt(float(np.median(ratio)), 3) if ratio else '—'} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S7a
+
+S7A_ONE = {"part1": "Part 1's best readout", "graph": "the graph (G4's design, S0's learner)",
+           "vertices": "its vertices alone"}
+S7A_FREE = {"true_model": "the true model", "part1": "Part 1's best readout", "graph_sense": "the graph, noise at the senses",
+            "graph_reservoir": "the graph, noise in its reservoirs", "vertices_sense": "its vertices alone"}
+S7A_COLOR = {"true_model": C["actual"], "part1": C["spring"], "graph": C["nominal"], "graph_sense": C["nominal"],
+             "graph_reservoir": C["in"], "vertices": C["off"], "vertices_sense": C["off"]}
+G2_EXCESS = {"main": 0.005, "quietest": 0.009}        # G2's graph, excess NLL per tilt over the exact filter's
+
+
+def _plain_log(ax, axis="x"):
+    """A log axis labelled in plain numbers."""
+    from matplotlib.ticker import FuncFormatter
+    a = ax.xaxis if axis == "x" else ax.yaxis
+    a.set_major_formatter(FuncFormatter(lambda v, _: viz.fmt(v, 2)))
+    a.set_minor_formatter(FuncFormatter(lambda v, _: ""))
+
+
+def _strip(ax, values, y, color, fmt=3, suffix=""):
+    v = np.asarray(values, float)
+    ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=18, color=color, alpha=0.85)
+    med = float(np.median(v))
+    ax.plot([med] * 2, [y - 0.35, y + 0.35], color=color, lw=2.4)
+    ax.text(1.01, y, viz.fmt(med, fmt) + suffix, transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
+    return med
+
+
+def s7a_samplers(runs):
+    """Left, per level: one step ahead, each predictor's excess negative log-likelihood per tilt over the exact
+    filter's (dotted: G2's graph). Right: running free, how far each sampler's spectrum sits from the real runs'
+    (dotted: the true model's own, the sampling noise)."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(len(qs), 2, figsize=(14, 2.9 * len(qs) + 0.8), squeeze=False)
+    for i, q in enumerate(qs):
+        sel = rows(runs, q)
+        ax = axes[i, 0]
+        for y, (m, name) in enumerate(S7A_ONE.items()):
+            _strip(ax, [r["one_step"][m]["excess_nll"] for r in sel], y, S7A_COLOR[m], 2)
+        ax.axvline(G2_EXCESS[level_name(runs, q)], color=C["actual"], lw=0.8, ls=":")
+        ax.set_xscale("log")
+        _plain_log(ax)
+        ax.set_yticks(range(len(S7A_ONE)))
+        ax.set_yticklabels(list(S7A_ONE.values()), fontsize=8.5)
+        ax.set_ylim(len(S7A_ONE) - 0.5, -0.6)
+        ax.set_title(f"{level_name(runs, q).capitalize()} level: one step ahead (dotted: G2's graph)", fontsize=10)
+        ax.set_xlabel("excess negative log-likelihood over the exact filter's (nats per tilt)")
+        ax = axes[i, 1]
+        for y, (m, name) in enumerate(S7A_FREE.items()):
+            _strip(ax, [r["free_run"][m]["spectrum_distance"] for r in sel], y, S7A_COLOR[m], 2)
+        ax.axvline(float(np.median([r["free_run"]["true_model"]["spectrum_distance"] for r in sel])), color=C["actual"],
+                   lw=0.8, ls=":")
+        ax.set_xscale("log")
+        _plain_log(ax)
+        ax.set_yticks(range(len(S7A_FREE)))
+        ax.set_yticklabels(list(S7A_FREE.values()), fontsize=8.5)
+        ax.set_ylim(len(S7A_FREE) - 0.5, -0.6)
+        ax.set_title("Running free: spectrum against the real runs' (dotted: the true model's)", fontsize=10)
+        ax.set_xlabel("RMS gap between log spectra (decades)")
+    fig.suptitle("Does the model run like the world?", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7a_table(runs):
+    """Medians per level: one step (excess NLL, 90% coverage) and running free (variance ratio, spectrum, coupling)."""
+    lines = ["| Level | Predictor | Excess NLL (nats per tilt) | In the central 90% |", "|---|---|---|---|"]
+    for q in levels(runs):
+        sel = rows(runs, q)
+        for m, name in {"exact": "exact filter", **S7A_ONE}.items():
+            lines.append(f"| {level_name(runs, q)} | {name} | "
+                         f"{viz.fmt(float(np.median([r['one_step'][m]['excess_nll'] for r in sel])), 3)} | "
+                         f"{viz.fmt(100 * float(np.median([r['one_step'][m]['coverage'] for r in sel])), 3)}% |")
+    lines += ["", "| Level | Sampler | Variance ÷ real | Spectrum gap (decades) | Spring coupling error |",
+              "|---|---|---|---|---|"]
+    for q in levels(runs):
+        sel = rows(runs, q)
+        for m, name in S7A_FREE.items():
+            med = lambda k, m=m, sel=sel: float(np.median([r["free_run"][m][k] for r in sel]))
+            lines.append(f"| {level_name(runs, q)} | {name} | {viz.fmt(med('var_ratio'), 3)} | "
+                         f"{viz.fmt(med('spectrum_distance'), 3)} | {viz.fmt(med('coupling_error'), 3)} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S7b
+
+def s7b_horizons(runs):
+    """(a) Per level: the error h ticks ahead over the exact filter's, rolled forward and read directly; thin lines
+    are layouts, thick the medians."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(6.4 * len(qs), 4.0), squeeze=False, sharey=True)
+    for ax, q in zip(axes[0], qs):
+        sel = rows(runs, q)
+        hs = sorted(int(h) for h in sel[0]["horizons"])
+        for m, col, name in (("rolled", C["nominal"], "rolled forward"), ("direct", C["out"], "direct readout")):
+            V = np.array([[r["horizons"][str(h)][m] for h in hs] for r in sel])
+            for v in V:
+                ax.plot(hs, v, color=col, lw=0.7, alpha=0.45)
+            ax.plot(hs, np.median(V, 0), color=col, lw=2.4, marker="o", label=name)
+        ax.axhline(1.0, color=C["actual"], lw=0.8, ls=":")
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        _plain_log(ax, "y")
+        ax.set_xticks(hs)
+        ax.set_xticklabels([str(h) for h in hs])
+        ax.set_xlabel("ticks ahead")
+        ax.set_title(f"{level_name(runs, q).capitalize()} level", fontsize=10)
+        ax.legend(fontsize=8.5, frameon=False)
+    axes[0, 0].set_ylabel("error variance ÷ the exact filter's")
+    fig.suptitle("How far ahead the model holds: rolled forward, or read directly", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7b_swings(runs):
+    """(b) Per swing: the default readout's error over the linear readout's h ticks ahead; thin lines are layouts,
+    thick the medians; dotted, N1's trained networks 16 steps ahead."""
+    sw = [row for r in runs for row in r["metrics"]["swings"]]
+    amps = sorted({row["swing"] for row in sw})
+    fig, axes = plt.subplots(1, len(amps), figsize=(4.6 * len(amps), 3.8), squeeze=False, sharey=True)
+    for ax, amp in zip(axes[0], amps):
+        sel = [row for row in sw if row["swing"] == amp]
+        hs = sorted(int(h) for h in sel[0]["horizons"])
+        V = np.array([[row["horizons"][str(h)]["default_over_linear"] for h in hs] for row in sel])
+        for v in V:
+            ax.plot(hs, v, color=C["nominal"], lw=0.7, alpha=0.45)
+        ax.plot(hs, np.median(V, 0), color=C["nominal"], lw=2.4, marker="o")
+        ax.axhspan(0.60, 0.72, xmin=0, xmax=1, color=C["muted"], alpha=0.12)
+        ax.axhline(1.0, color=C["actual"], lw=0.8, ls=":")
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(hs)
+        ax.set_xticklabels([str(h) for h in hs])
+        ax.set_xlabel("ticks ahead")
+        ax.set_title(f"swing {viz.fmt(amp, 2)} rod lengths", fontsize=10)
+    axes[0, 0].set_ylabel("default readout's error ÷ linear readout's")
+    fig.suptitle("Where the world bends: the default readout further ahead (band: N1's networks, 16 steps)",
+                 x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7b_table(runs):
+    """Medians: (a) per level and horizon, rolled and direct over the exact filter; (b) per swing and horizon."""
+    qs = levels(runs)
+    hs = sorted(int(h) for h in rows(runs)[0]["horizons"])
+    lines = ["| Level | " + " | ".join(f"{h} ahead: rolled · direct" for h in hs) + " |", "|---" * (len(hs) + 1) + "|"]
+    for q in qs:
+        sel = rows(runs, q)
+        med = lambda h, m, sel=sel: viz.fmt(float(np.median([r["horizons"][str(h)][m] for r in sel])), 3)
+        lines.append(f"| {level_name(runs, q)} | " + " | ".join(f"{med(h, 'rolled')} · {med(h, 'direct')}" for h in hs)
+                     + " |")
+    sw = [row for r in runs for row in r["metrics"]["swings"]]
+    hs2 = sorted(int(h) for h in sw[0]["horizons"])
+    lines += ["", "| Swing | " + " | ".join(f"{h} ahead" for h in hs2) + " |", "|---" * (len(hs2) + 1) + "|"]
+    for amp in sorted({row["swing"] for row in sw}):
+        sel = [row for row in sw if row["swing"] == amp]
+        lines.append(f"| {viz.fmt(amp, 2)} | " + " | ".join(
+            viz.fmt(float(np.median([row["horizons"][str(h)]["default_over_linear"] for row in sel])), 3) for h in hs2)
+            + " |")
     return Markdown("\n".join(lines))
