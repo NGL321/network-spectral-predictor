@@ -29,6 +29,8 @@ import torch
 from common import finished, main
 from g1_memory import data, tank_reference
 from g4_readout import READOUTS
+from learner import choose_ridge, energy_of, finish, learn, start
+
 from nsp import config, metrics, sheaf
 from nsp import pgraph as pg
 from nsp import reservoir as rs
@@ -39,28 +41,6 @@ def graph_on(p, n, T, pairs, tank_mus, mu):
     spec = pg.Spec.build(n, pairs, "diff", 2, p["r"], 0) if pairs else None
     return pg.Graph.make(spec, n, 2, T, np.random.default_rng(0), p["reservoir"], tank_mus, share=p["share"],
                          split=p["split"], hops=2, send="now", mu=mu)
-
-
-def objective_of(p, g, Yt, fit, val, folds, b):
-    """The energy S0's learner trains on (`objective` in the config): params, gates -> energy."""
-    if p["objective"] == "crossfit":
-        return lambda prm, w=None: pg.crossfit_energy(g, Yt, folds, b, prm, p["stride"], w)
-    return lambda prm, w=None: pg.energy(Yt, g.forward(Yt, fit, b, prm, mask=w, stride=p["stride"])["yhat"], val, b)
-
-
-def learn(p, g, Yt, fit, val, folds, b, tried):
-    """S0's learner: Adam on the chosen energy (then L-BFGS over the angles, if `refine`), from the graph's start."""
-    if g.spec is None:
-        pg.select_ridge(g, Yt, fit, val, b, pg.RIDGES, tried)
-        return g
-    if p["objective"] == "crossfit":
-        pg.train_crossfit(g, Yt, folds, b, p["adam_steps"], p["learning_rate"], p["stride"], mus=tried)
-    else:
-        pg.train(g, Yt, fit, val, b, p["adam_steps"], p["learning_rate"], p["stride"], mus=tried)
-    if p["refine"]:
-        obj = objective_of(p, g, Yt, fit, val, folds, b)
-        pg.refine(g, lambda prm: obj(prm), p["refine_iterations"])
-    return g
 
 
 def positions_from(angles, strengths, n, pairs, steps, rng):
@@ -88,7 +68,7 @@ def setting(cfg, seed, k, q):
     p = cfg["s1"]
     w = config.world_from(cfg)
     b, sigma, n, T = p["burn"], p["noise"] * p["amplitude"], p["n"], p["steps"]
-    ntr, grid = p["train_runs"], pg.FINE_RIDGES
+    ntr = p["train_runs"]
     fit, val = slice(0, ntr - p["val_runs"]), slice(ntr - p["val_runs"], ntr)
     train_all, test = slice(0, ntr), slice(ntr, ntr + p["test_runs"])
     folds = pg.parts(ntr, p["folds"])
@@ -120,12 +100,9 @@ def setting(cfg, seed, k, q):
         key = tuple(sorted(pairs))
         if key not in finals:
             t0 = time.time()
-            g = graph_on(p, n, T, list(key), tank_mus, start_mu)
-            g.lam = 1e-8
-            if g.spec is not None:
-                g.params = pg.granger_init(g, Yt, fit, b, np.random.default_rng(0))
+            g = start(graph_on(p, n, T, list(key), tank_mus, start_mu), Yt, fit, b)
             learn(p, g, Yt, fit, val, folds, b, tried)
-            pg.select_ridge(g, Yt, fit, val, b, grid, tried)
+            finish(g, Yt, fit, val, b, tried)
             with torch.no_grad():
                 finals[key] = {"over_exact": over(g.forward(Y, train_all, b)["yhat"]), "seconds": time.time() - t0}
         return finals[key]
@@ -140,11 +117,8 @@ def setting(cfg, seed, k, q):
             if g.spec is not None:
                 th = torch.as_tensor(np.asarray(angles)[order[:kk]])
                 g.params = pg.at_angles(g.params, th)
-            obj = objective_of(p, g, Yt, fit, val, folds, b)
-            if p["objective"] == "crossfit":
-                pg.select_ridge_crossfit(g, Yt, folds, b, pg.RIDGES, tried, p["stride"])
-            else:
-                pg.select_ridge(g, Yt, fit, val, b, pg.RIDGES, tried)
+            obj = energy_of(p, g, Yt, fit, val, folds, b)
+            choose_ridge(p, g, Yt, fit, val, folds, b, pg.RIDGES, tried)
             with torch.no_grad():
                 scores.append(float(obj(g.params)))
         return int(np.argmin(scores)), scores
@@ -159,24 +133,21 @@ def setting(cfg, seed, k, q):
     gall.lam = 1e-8
     M = pg.granger_blocks(gall, Yt, fit, b)
     strengths = pg.block_strengths(gall.spec, M)
-    start = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0))
-    start_angles = pg.angles(start).numpy()
+    start_all = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0))
+    start_angles = pg.angles(start_all).numpy()
     rankings = {"closed": (strengths, start_angles, time.time() - t0)}
 
     # gated learning, free angles (and, if asked for, positional axes)
     for arm in [a for a in p["rankings"] if a != "closed"]:
         t1 = time.time()
         g = copy.copy(gall)
-        g.params, g.lam, g.mu = start, 1e-8, start_mu
-        if p["objective"] == "crossfit":
-            pg.select_ridge_crossfit(g, Yt, folds, b, pg.RIDGES, tried, p["stride"])
-        else:
-            pg.select_ridge(g, Yt, fit, val, b, pg.RIDGES, tried)
-        obj = objective_of(p, g, Yt, fit, val, folds, b)
+        g.params, g.lam, g.mu = start_all, 1e-8, start_mu
+        choose_ridge(p, g, Yt, fit, val, folds, b, pg.RIDGES, tried)
+        obj = energy_of(p, g, Yt, fit, val, folds, b)
         maps = None
         if arm == "gated_pos":
             Q0 = positions_from(start_angles, strengths, n, allpairs, p["position_steps"], np.random.default_rng(1))
-            maps = ([Q0], lambda lv, base=start: pg.at_angles(base, axis_angles(lv[0], gall.spec.ends)))
+            maps = ([Q0], lambda lv, base=start_all: pg.at_angles(base, axis_angles(lv[0], gall.spec.ends)))
         out = pg.train_gated(g, obj, strengths / strengths.max(), p["adam_steps"], p["learning_rate"],
                              p["gate_lr"], p["l1"], maps)
         rankings[arm] = (out["gates"], pg.angles(g.params).detach().numpy(), time.time() - t1)

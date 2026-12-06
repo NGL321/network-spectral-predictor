@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+
 from nsp import config
 from nsp.results import AT_START, save_run, to_jsonable
 

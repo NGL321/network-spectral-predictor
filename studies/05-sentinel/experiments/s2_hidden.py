@@ -13,7 +13,9 @@ Predictors of the sensed bodies' next tilts, all scored on the same test runs:
   exact_partial    the exact Kalman filter, true model, given the same partial readings: the yardstick
   exact_full       the exact filter given every body: what hiding costs the best possible predictor
   graph_full       the learned graph given every body (teacher-forced): what the graph does when it senses all
-  graph_kalman     the learned graph's own Kalman filter, the hidden bodies' readings withheld
+  graph_kalman     the learned graph's own Kalman filter, the hidden bodies' readings withheld; its innovations'
+                   variance measured tick by tick on the training runs (`nsp.pgraph_ss.innovations`), since the
+                   tanks' first ticks predict far worse than the rest
   perfect_kalman   the same with the true axes (readout solved with every body sensed): inference alone
   sensed_only      a graph of the sensed bodies alone (the springs among them), learned on their readings: the
                    hidden bodies left to the tanks' memory
@@ -27,6 +29,8 @@ import torch
 from common import finished, main
 from g1_memory import data, tank_reference
 from g3s_true_axes import true_params
+from learner import finish, learn, start
+
 from nsp import config, sheaf
 from nsp import pgraph as pg
 from nsp import pgraph_ss as ss
@@ -34,18 +38,9 @@ from nsp import reservoir as rs
 
 
 def learn_linear(p, g, Yt, fit, val, folds, b):
-    """S0's learner with a linear readout (mu = inf): Adam on the chosen energy from the closed-form start."""
-    g.lam = 1e-8
-    if g.spec is None:                                  # no springs among the sensed bodies: vertices alone
-        pg.select_ridge(g, Yt, fit, val, b, pg.FINE_RIDGES)
-        return g
-    g.params = pg.granger_init(g, Yt, fit, b, np.random.default_rng(0))
-    if p["objective"] == "crossfit":
-        pg.train_crossfit(g, Yt, folds, b, p["adam_steps"], p["learning_rate"], p["stride"])
-    else:
-        pg.train(g, Yt, fit, val, b, p["adam_steps"], p["learning_rate"], p["stride"])
-    pg.select_ridge(g, Yt, fit, val, b, pg.FINE_RIDGES)
-    return g
+    """S0's learner (`learner`) with a readout that stays linear (mu = inf), so the graph is one linear model."""
+    learn(p, start(g, Yt, fit, b), Yt, fit, val, folds, b, None)
+    return finish(g, Yt, fit, val, b, None)
 
 
 def graph(p, n, T, pairs, tank_mus):
@@ -95,8 +90,7 @@ def setting(cfg, seed, k, q):
     for name, g in (("graph", gl), ("perfect", gp)):
         with torch.no_grad():
             out = g.forward(Y, train_all, b)
-        resid = (Yt[..., b + 1:] - out["yhat"][train_all][..., b:-1]) ** 2
-        models[name] = {"lg": ss.linear_graph(g, out["Rv"]), "sigma2": float(resid.mean()),
+        models[name] = {"lg": ss.linear_graph(g, out["Rv"]), "sigma2": ss.innovations(Yt, out["yhat"][train_all], b),
                         "teacher": out["yhat"][test].numpy().reshape(p["test_runs"], 2 * n, T)}
 
     hrng = np.random.default_rng([seed, k, 200])                            # which bodies go unsensed
@@ -120,7 +114,8 @@ def setting(cfg, seed, k, q):
             pred, est = ss.kalman(m["lg"], Xq, sensed, m["sigma2"], prior)
             res[f"{name}_kalman"] = {"sensed": err(pred, sc), "hidden": err(pred, hc),
                                      "hidden_estimate": float(((est[:, hc, b + 1:] - clean_q[:, hc]) ** 2).mean()
-                                                              / sigma**2), "sigma2": m["sigma2"]}
+                                                              / sigma**2), "sigma2": float(m["sigma2"][-1]),
+                                     "sigma2_first": float(m["sigma2"][1])}
         # the sensed bodies alone: a graph of their own springs, learned on their readings
         idx = {v: j for j, v in enumerate(sensed_bodies)}
         sub = [(idx[a], idx[c]) for a, c in springs if a in idx and c in idx]
@@ -131,8 +126,8 @@ def setting(cfg, seed, k, q):
         pred_s[:, sc] = ys.reshape(p["test_runs"], 2 * len(sensed_bodies), T)
         res["sensed_only"] = {"sensed": err(pred_s, sc), "springs_kept": len(sub)}
         base = res["exact_partial"]["sensed"]
-        for name in res:
-            res[name]["over_exact_partial"] = res[name]["sensed"] / base
+        for arm in res.values():
+            arm["over_exact_partial"] = arm["sensed"] / base
         res["seconds"] = time.time() - t1
         rows.append({"layout": k, "q": q, "springs": springs, "hidden": hidden, "arms": res,
                      "learned_seconds": learned_seconds})
