@@ -327,3 +327,108 @@ def test_refining_difference_edges_lowers_their_energy_and_finds_the_axes():
     off = np.degrees(np.abs(pg.wrap(pg.angles(g.params).numpy() - true.numpy())))
     assert off.max() < 1.0
     assert np.allclose(pg.wrap(np.array([np.pi - 0.1, -np.pi / 2 - 0.2, 0.3])), [-0.1, np.pi / 2 - 0.2, 0.3])
+
+
+def _linear_g4(rng, n=4, T=160, runs=5, hops=2):
+    """A small graph in G4's design with linear readouts, on pendulums on springs, with its readout solved."""
+    from nsp import pgraph_ss as ss  # noqa: F401
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    Y = _spring_runs(rng, P, edges, runs, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(n, edges, "diff")
+    g = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True, hops=hops, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    g.params = pg.at_angles(g.params, torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0])) + 0.01)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20)
+    return g, Y, out
+
+
+def test_the_linear_state_space_form_is_the_teacher_forced_pass():
+    """Written out as matrices (tanks, edges' K and K^2 a tick late, the shared readout), the graph predicts what its
+    FFT-filtered teacher-forced pass predicts, for one hop and for two."""
+    from nsp import pgraph_ss as ss
+    for hops in (1, 2):
+        g, Y, out = _linear_g4(np.random.default_rng(17), hops=hops)
+        lg = ss.linear_graph(g, out["Rv"])
+        X = Y.numpy().reshape(Y.shape[0], -1, Y.shape[-1])
+        pred = ss.teacher_forced(lg, X)
+        assert np.allclose(pred, out["yhat"].numpy().reshape(pred.shape), atol=1e-11)
+
+
+def test_the_graphs_own_kalman_filter_with_every_copy_sensed_is_the_teacher_forced_pass():
+    from nsp import pgraph_ss as ss
+    g, Y, out = _linear_g4(np.random.default_rng(18))
+    lg = ss.linear_graph(g, out["Rv"])
+    X = Y.numpy().reshape(Y.shape[0], -1, Y.shape[-1])
+    pred, est = ss.kalman(lg, X, np.ones(lg.Q, bool), 1e-6, 1e-2)
+    assert np.allclose(pred, ss.teacher_forced(lg, X), atol=1e-11)
+    assert np.allclose(est, X, atol=1e-12)
+
+
+def test_on_its_own_model_the_filter_tracks_a_hidden_body_and_predicts_as_well_as_it_claims():
+    """Runs drawn from the graph's own generative model (each next state its prediction plus N(0, sigma^2)) with one
+    body hidden: the sensed copies' prediction errors have the variance the filter claims, the hidden body's estimate
+    is better than knowing nothing about it (here the hidden body is only partly visible through its springs), and
+    hiding it costs the sensed predictions something but not much."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(19)
+    g, _, out = _linear_g4(rng, T=400, runs=6)
+    lg = ss.linear_graph(g, out["Rv"])
+    Phi, kappa, Gamma = ss.model(lg)
+    sigma2, runs, T = 1e-6, 40, 400
+    xi = np.zeros((runs, Phi.shape[0]))
+    X = np.empty((runs, lg.Q, T))
+    for t in range(T):
+        xi = xi @ Phi.T + kappa + rng.normal(0.0, np.sqrt(sigma2), (runs, lg.Q)) @ Gamma.T
+        X[:, :, t] = xi[:, lg.S:]
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False                                    # body 1's two directions
+    pred, est = ss.kalman(lg, X, sensed, sigma2, 1e-2)
+    b = 100
+    err = (X[:, sensed, b + 1:] - pred[:, sensed, b:-1]) ** 2
+    full, _ = ss.kalman(lg, X, np.ones(lg.Q, bool), sigma2, 1e-2)
+    err_full = (X[:, sensed, b + 1:] - full[:, sensed, b:-1]) ** 2
+    assert err_full.mean() == pytest.approx(sigma2, rel=0.05)
+    assert sigma2 < err.mean() < 1.5 * sigma2
+    hidden_err = ((est[:, ~sensed, b:] - X[:, ~sensed, b:]) ** 2).mean()
+    assert hidden_err < 0.75 * X[:, ~sensed, b:].var()
+
+
+def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
+    """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
+    matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,
+    every copy sensed, is that pass too."""
+    from nsp import config, sphere
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(20)
+    n, T, runs = 4, 160, 5
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi, Gam = sheaf.exact_step_driven(w, P, edges, [0, 2])
+    assert np.allclose(Phi, sheaf.exact_step(w, P, edges), atol=1e-14)
+    Ucmd = rng.normal(0.0, 0.05, (runs, T - 1, 4))
+    X = rs.simulate_driven(Phi, Gam, sphere.initial_states(n, runs, 0.1, rng, w.omega0), Ucmd, 1e-7, rng)
+    Y = torch.from_numpy((X[..., rs.position_index(n)].reshape(runs, T, n, 2)
+                          + rng.normal(0.0, 1e-3, (runs, T, n, 2))).transpose(0, 2, 3, 1).copy())
+    U = torch.zeros(runs, n, 2, T)
+    U[:, 0, :, :-1] = torch.from_numpy(Ucmd[:, :, 0:2].transpose(0, 2, 1))   # u(t), acting over the tick after t
+    U[:, 2, :, :-1] = torch.from_numpy(Ucmd[:, :, 2:4].transpose(0, 2, 1))
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    g = pg.Graph.make(pg.Spec.build(n, edges, "diff"), n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now",
+                      mu=math.inf, commands=True)
+    g.params = pg.granger_init(g, Y, slice(0, runs), 20, rng, U)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20, U=U)
+        plain = pg.Graph.make(g.spec, n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+        plain.params = g.params
+        out0 = plain.forward(Y, slice(0, runs), 20)
+    lg = ss.linear_graph(g, out["Rv"])
+    Xq, Uq = Y.numpy().reshape(runs, 2 * n, T), U.numpy().reshape(runs, 2 * n, T)
+    assert np.allclose(ss.teacher_forced(lg, Xq, Uq), out["yhat"].numpy().reshape(runs, 2 * n, T), atol=1e-11)
+    pred, _ = ss.kalman(lg, Xq, np.ones(2 * n, bool), 1e-6, 1e-2, U=Uq)
+    assert np.allclose(pred, ss.teacher_forced(lg, Xq, Uq), atol=1e-11)
+    err = lambda yhat: float(((Y[..., 21:] - yhat[..., 20:-1]) ** 2).mean())
+    assert err(out["yhat"]) < 0.95 * err(out0["yhat"])         # knowing its pushes, the graph predicts better

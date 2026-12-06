@@ -1,0 +1,176 @@
+"""The predictive graph as a linear state-space model (Part 3): what the graph believes about vertices it cannot sense.
+
+With linear readouts (`mu = inf`), tied or difference edges of one channel and tank reservoirs, every piece of a
+predictive graph is linear, so the whole graph is one linear Gaussian state-space model in its own states. For split
+vertices (copy q = vertex v, direction i), edges sending their current state over two hops (the G4 design):
+
+    edges, a tick:   M1(t) = K x(t),   M2(t) = K^2 x(t-1)          K = sum_e w_e [a_e; b_e]^T [a_e, b_e]
+    tanks:           z_q(t) = A z_q(t-1) + u [x_q(t); M1_q(t); M2_q(t)]      (one tank per input channel)
+    prediction:      x^_q(t+1) = r . z_q(t) + r0                     (one readout shared by every copy)
+
+where x(t) holds every copy's state, a_e and b_e are edge e's two (normalised) projections and w_e its gate. For a
+difference edge a_e = -b_e = n_e / sqrt 2, so K is half the sheaf Laplacian of the edges' axes. As a generative model
+each next state is its prediction plus an innovation of variance sigma^2:
+
+    xi(t+1) = Phi xi(t) + kappa + Gamma eps(t+1),       xi = [z; x],   eps ~ N(0, sigma^2 I)
+
+    Phi = [[A + B1 R, B2], [R, 0]],   kappa = [B1 1 r0; 1 r0],   Gamma = [B1; I]
+
+with B1 x(t) the tanks' input from the current states, B2 x(t-1) the late second hop's, and R = I (x) r. A sensed copy
+is observed exactly (the graph is clamped to its reading); a hidden copy is not. The Kalman filter on this model is
+then the graph's own inference: what it believes about the hidden copies given everything it has sensed, with the
+precisions carried from tick to tick. With every copy sensed it is the teacher-forced pass itself.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+
+from . import pgraph as pg
+
+
+@dataclass
+class LinearGraph:
+    """A predictive graph with linear readouts, as matrices. Q copies, N tank states per channel, C channels."""
+
+    A: np.ndarray        # (S, S) tank recursion, S = Q C N
+    B1: np.ndarray       # (S, Q) tanks' input from x(t)
+    B2: np.ndarray       # (S, Q) tanks' input from x(t-1) (the late second hop), zeros with one hop
+    R: np.ndarray        # (Q, S) every copy's readout
+    r0: float            # the readout's constant
+    K: np.ndarray        # (Q, Q) the first hop: M1 = K x
+    Bu: np.ndarray       # (S, Q) tanks' input from each copy's command (zeros without commands)
+    Q: int
+    N: int
+    C: int
+
+    @property
+    def S(self) -> int:
+        return self.A.shape[0]
+
+
+def coupling(spec: pg.Spec, p: pg.Params, mask=None) -> np.ndarray:
+    """K, the first hop's map from every copy's state to every copy's message: M1 = K x. (n d, n d)"""
+    if spec.k != 1 or spec.config not in ("tied", "diff"):
+        raise ValueError("the linear model is built for tied or difference edges of one channel")
+    Pa, Pb, _, _ = (t.detach().numpy() for t in pg.projections(p, spec.config))
+    w = np.ones(spec.m) if mask is None else np.asarray(mask.detach() if torch.is_tensor(mask) else mask, float)
+    n, d = spec.n, spec.d
+    K = np.zeros((n * d, n * d))
+    for j, (a, b) in enumerate(spec.ends):
+        a, b = int(a), int(b)
+        ab = np.concatenate([Pa[j, 0], Pb[j, 0]])                  # [a_e, b_e], (2d,)
+        idx = np.r_[a * d:(a + 1) * d, b * d:(b + 1) * d]
+        K[np.ix_(idx, idx)] += w[j] * np.outer(ab, ab)
+    return K
+
+
+def linear_graph(g: pg.Graph, Rv: torch.Tensor, params: pg.Params | None = None, mask=None) -> LinearGraph:
+    """The graph `g` (split vertices, tank reservoirs, send "now", one or two hops) with the readout Rv (as `forward`
+    returns it, linear: `mu = inf`) as a `LinearGraph`."""
+    if not g.split or g.send != "now" or g.Gv.dim() != 3:
+        raise ValueError("the linear model is built for split vertices, tanks, and edges that send their state")
+    p = params if params is not None else g.params
+    tank = g.vertex_reservoirs[0]                      # kron(I, one channel's tank): read one channel's block back
+    hops = g.hops if g.spec is not None else 0
+    C = 1 + hops + int(g.commands)                     # the reading, one message per hop, then the command
+    if tank.U.shape[1] != 2 * C:
+        raise ValueError("the vertex tanks read the reading, one message per hop and the command, each as an ON/OFF pair")
+    N = tank.W.shape[0] // tank.U.shape[1]
+    Wc, uc = tank.W[:N, :N], tank.U[:N, 0]
+    Q = g.spec.n * g.spec.d if g.spec is not None else Rv.shape[0]
+    r = Rv[0, :C * N, 0].detach().numpy()              # the linear block, channel by channel (`linear_first`)
+    r0 = float(Rv[0, C * N, 0])
+    if not np.allclose(Rv[0, C * N + 1:, 0].detach().numpy(), 0.0):
+        raise ValueError("the readout must be linear (mu = inf)")
+    A = np.kron(np.eye(Q * C), Wc)
+    K = coupling(g.spec, p, mask) if g.spec is not None else np.zeros((Q, Q))
+    B1, B2, Bu = np.zeros((Q * C * N, Q)), np.zeros((Q * C * N, Q)), np.zeros((Q * C * N, Q))
+    for q in range(Q):
+        base = q * C * N
+        B1[base:base + N, q] = uc                                         # the reading
+        if hops >= 1:
+            B1[base + N:base + 2 * N] = np.outer(uc, K[q])               # the first hop, now
+        if hops == 2:
+            B2[base + 2 * N:base + 3 * N] = np.outer(uc, (K @ K)[q])     # the second hop, a tick late
+        if g.commands:
+            Bu[base + (C - 1) * N:base + C * N, q] = uc                     # its own command
+    R = np.kron(np.eye(Q), r[None, :])
+    return LinearGraph(A, B1, B2, R, r0, K, Bu, Q, N, C)
+
+
+def teacher_forced(lg: LinearGraph, X: np.ndarray, U: np.ndarray | None = None) -> np.ndarray:
+    """Every copy's prediction when every state is known (the teacher-forced pass, one tick at a time).
+    X, U (runs, Q, T) -> predictions (runs, Q, T): index t predicts t + 1."""
+    runs, Q, T = X.shape
+    z = np.zeros((runs, lg.S))
+    prev = np.zeros((runs, Q))
+    out = np.empty((runs, Q, T))
+    for t in range(T):
+        z = z @ lg.A.T + X[:, :, t] @ lg.B1.T + prev @ lg.B2.T
+        if U is not None:
+            z = z + U[:, :, t] @ lg.Bu.T
+        prev = X[:, :, t]
+        out[:, :, t] = z @ lg.R.T + lg.r0
+    return out
+
+
+def model(lg: LinearGraph):
+    """The generative form: Phi, kappa, Gamma of xi(t+1) = Phi xi(t) + kappa + Gamma eps(t+1), xi = [z; x]."""
+    S, Q = lg.S, lg.Q
+    Phi = np.zeros((S + Q, S + Q))
+    Phi[:S, :S] = lg.A + lg.B1 @ lg.R
+    Phi[:S, S:] = lg.B2
+    Phi[S:, :S] = lg.R
+    kappa = np.concatenate([lg.B1 @ np.full(Q, lg.r0), np.full(Q, lg.r0)])
+    Gamma = np.vstack([lg.B1, np.eye(Q)])
+    return Phi, kappa, Gamma
+
+
+def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2: float, prior: float,
+           steady_after: int | None = None, U: np.ndarray | None = None):
+    """The graph's own inference: the Kalman filter on its model, every sensed copy observed exactly, the rest hidden.
+    X (runs, Q, T): the copies' readings (hidden copies' entries are ignored). sensed (Q,) bool. sigma2: the
+    innovations' variance; prior: the variance of every copy's first state. The covariance recursion does not depend
+    on the data, so it runs once for every run, and stops changing once it has converged (or after `steady_after`
+    ticks). Known commands U (runs, Q, T) enter the tanks at their own tick, as in `teacher_forced`. Returns (predictions (runs, Q, T): every copy's predicted next state given the sensed past, index t
+    predicting t + 1; estimates (runs, Q, T): every copy's filtered state, the sensed ones their readings)."""
+    Phi, kappa, Gamma = model(lg)
+    S, Q = lg.S, lg.Q
+    D = S + Q
+    obs = np.flatnonzero(sensed)
+    runs, _, T = X.shape
+    Cx = np.zeros((len(obs), D))
+    Cx[np.arange(len(obs)), S + obs] = 1.0
+    Qn = sigma2 * Gamma @ Gamma.T
+    # t = 0: the tanks hold the first states only; x(0) ~ N(r0 1, prior I) before the first readings
+    mean = np.zeros((runs, D))
+    mean[:, S:] = lg.r0
+    mean[:, :S] = mean[:, S:] @ lg.B1.T + (0.0 if U is None else U[:, :, 0] @ lg.Bu.T)
+    Ginit = np.vstack([lg.B1, np.eye(Q)])
+    P = prior * Ginit @ Ginit.T
+    pred, est = np.empty((runs, Q, T)), np.empty((runs, Q, T))
+    gain, converged = None, False
+    for t in range(T):
+        if t > 0:
+            mean = mean @ Phi.T + kappa
+            if U is not None:
+                mean[:, :S] += U[:, :, t] @ lg.Bu.T
+            if not converged:
+                P = Phi @ P @ Phi.T + Qn
+        if not converged:
+            Sinn = Cx @ P @ Cx.T
+            new_gain = np.linalg.solve(Sinn, Cx @ P).T                 # (D, observed)
+            Pn = P - new_gain @ Cx @ P
+            P = 0.5 * (Pn + Pn.T)
+            if gain is not None and (np.abs(new_gain - gain).max() < 1e-10 * max(1.0, np.abs(gain).max())
+                                     or (steady_after is not None and t >= steady_after)):
+                converged = True
+            gain = new_gain
+        mean = mean + (X[:, obs, t] - mean[:, S + obs]) @ gain.T
+        est[:, :, t] = mean[:, S:]
+        pred[:, :, t] = mean[:, :S] @ lg.R.T + lg.r0
+    return pred, est

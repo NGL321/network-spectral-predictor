@@ -361,6 +361,7 @@ class Graph:
     hops: int = 1                     # 2: edges also read the messages their ends received a tick earlier
     send: str = "next"                # what an edge passes on: its predicted next state, its current state, or both
     mu: float | None = None           # linear by default: the ridge on the readouts' nonlinear block (None: ReLU pairs)
+    commands: bool = False            # the vertices also read a command channel (pushes, known: an efference copy)
     vertex_reservoirs: list = field(default_factory=list)
     edge_reservoirs: list = field(default_factory=list)
 
@@ -372,23 +373,24 @@ class Graph:
     def make(spec: Spec | None, n: int, d: int, T: int, rng, kind: str = "tank", tank_mus=None,
              vertex_units: int = 128, edge_units: int = 32, leak: float = 0.1, share: bool = True,
              lam: float = 1e-8, split: bool = False, hops: int = 1, send: str = "next",
-             mu: float | None = None) -> "Graph":
+             mu: float | None = None, commands: bool = False) -> "Graph":
         """Draw (or build) the reservoirs and the initial maps. A vertex's reservoir reads its reading and its messages
         (one per hop and per part sent, each d channels; ON/OFF doubles them); an edge's reads its state, one channel
         set per hop (2 hops k channels, doubled). Split: one reservoir per vertex and direction, reading that
         direction's reading and messages. `mu`: every readout linear by default (see `linear_first` and `ridge`),
-        which needs tanks: they filter the ON and OFF halves of their input apart."""
-        if mu is not None and kind != "tank":
+        which needs tanks: they filter the ON and OFF halves of their input apart. `commands`: one more channel per
+        vertex, the push it received (a known input, as a sense: Part 3's efference copy); tanks only."""
+        if (mu is not None or commands) and kind != "tank":
             raise ValueError("a readout that is linear by default needs tank reservoirs")
         if spec is not None and hops == 2 and spec.rb:
             raise ValueError("two hops are defined for lifted edges only")
         if hops not in (1, 2) or send not in ("next", "now", "both"):
             raise ValueError(f"hops must be 1 or 2 and send next, now or both, not {hops!r} and {send!r}")
         sent = {"next": 1, "now": 1, "both": 2}[send]
-        inputs = 1 + (hops * sent if spec is not None else 0)    # the reading, then one message per hop and part sent
+        inputs = 1 + (hops * sent if spec is not None else 0) + int(commands)   # reading, messages, then the command
         copies, cv = (n * d, 2 * inputs) if split else (n, 2 * d * inputs)
         ce = 2 * hops * spec.k if spec is not None else 0
-        opts = dict(share=share, lam=lam, split=split, hops=hops, send=send, mu=mu)
+        opts = dict(share=share, lam=lam, split=split, hops=hops, send=send, mu=mu, commands=commands)
         if kind == "tank":     # channel by channel: the same filters, far cheaper than a dense kernel
             m = spec.m if spec is not None else 0
             Gv, Ge = tank_spectra(tank_mus, copies, T), (tank_spectra(tank_mus, m, T) if m else None)
@@ -403,13 +405,14 @@ class Graph:
         return Graph(spec, spectra(vres, T), spectra(eres, T), Params.init(spec, rng), vertex_reservoirs=vres,
                      edge_reservoirs=eres, **opts)
 
-    def vertex_view(self, Y: torch.Tensor, M=None):
+    def vertex_view(self, Y: torch.Tensor, M=None, U=None):
         """What the vertex reservoirs read and what their readouts predict. Whole vertices: each reads [y_v; m_v]
         (or y_v without edges) and predicts y_v. Split: each vertex is d copies of one column, one per direction i, and
         copy (v, i) reads [y_v,i; m_v,i] and predicts y_v,i, so one readout serves every direction of every vertex.
-        M is one message or a list of them (one per hop and part sent). Y, M (B, n, d, T) -> inputs (B, copies, c, T),
-        targets (B, copies, d or 1, T)."""
+        M is one message or a list of them (one per hop and part sent); U the commands, last. Y, M, U (B, n, d, T) ->
+        inputs (B, copies, c, T), targets (B, copies, d or 1, T)."""
         Ms = [] if M is None else (list(M) if isinstance(M, (list, tuple)) else [M])
+        Ms = Ms + ([U] if U is not None else [])
         if not self.split:
             return torch.cat([Y] + Ms, 2), Y
         B, n, d, T = Y.shape
@@ -449,7 +452,7 @@ class Graph:
                 for h in range(self.hops) for part in self.parts]
 
     def vertices(self, Y: torch.Tensor, fit, burn: int, params: Params | None = None, mask=None,
-                 stride: int = 1):
+                 stride: int = 1, U=None):
         """Everything before the vertices' readout: the edges (states, readouts solved on the runs `fit`, predictions,
         messages) and what the vertex readouts see. Returns their features, targets, the rows t = burn .. T-2 that
         readouts are solved on (every `stride`-th), and the edges' parts."""
@@ -463,16 +466,16 @@ class Graph:
             Re = self.readout(fe[fit][..., rows], s[fit][..., rows + 1])
             shat = torch.einsum("mfk,bmft->bmkt", Re, fe)
             M = self.sent(p, s, shat, mask)
-        inputs, targets = self.vertex_view(Y, M)
+        inputs, targets = self.vertex_view(Y, M, U)
         fv = self.features(filt(onoff(inputs, 2), self.Gv))
         return fv, targets, rows, {"shat": shat, "s": s, "Re": Re}
 
     def forward(self, Y: torch.Tensor, fit, burn: int, params: Params | None = None, mask=None,
-                stride: int = 1) -> dict:
+                stride: int = 1, U=None) -> dict:
         """Teacher-forced pass over whole runs. Readouts are solved on the runs `fit` (rows t = burn .. T-2, each
         predicting t + 1; every `stride`-th row, to save time while training) and applied to every run. Returns each
         node's prediction of its next state (index t predicts t + 1), the edge states, and the readouts."""
-        fv, targets, rows, edges = self.vertices(Y, fit, burn, params, mask, stride)
+        fv, targets, rows, edges = self.vertices(Y, fit, burn, params, mask, stride, U)
         Rv = self.readout(fv[fit][..., rows], targets[fit][..., rows + 1])
         yhat = torch.einsum("vfd,bvft->bvdt", Rv, fv).reshape(Y.shape)
         return {"yhat": yhat, "Rv": Rv, **edges}
@@ -586,21 +589,10 @@ def energy(Y: torch.Tensor, yhat: torch.Tensor, runs, burn: int) -> torch.Tensor
     return ((Y[runs][..., burn + 1:] - yhat[runs][..., burn:-1]) ** 2).mean()
 
 
-def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng) -> Params:
-    """Start each edge from the data, as "learned by causality on the covariance". One joint least-squares fit predicts
-    every vertex's next reading from its own reservoir (one readout shared by all vertices, as in the graph) and from
-    the differences to all its candidate sources at once, each through its own 2 x 2 block:
-
-        y_b(t+1) ~ R^T f_b(t) + sum over sources a of  M_ba (y_a(t) - y_b(t))
-
-    Fitting the blocks together with the vertex's own memory conditions on everything else: a body two springs away
-    is not credited with its neighbour's pull, and the body's own past is not credited to a neighbour. An edge's axis
-    is the top singular vector v of its block (of the two directions' blocks averaged, for an edge that writes both
-    ends); it reads the difference along v, P^a = v / sqrt 2 and P^b = -v / sqrt 2, and writes along the top left
-    singular vector u (into b; -u into a), scaled by the block's strength relative to the strongest block, so pairs
-    with no spring start weak. Product channels start silent. Reading the difference matters: a readout shared by all
-    vertices cannot apply each body's own spring axes to its own reading, so the edge has to carry them. A split graph
-    is fitted the same way, with its own readout: one set of weights for every direction of every vertex."""
+def granger_blocks(g: Graph, Y: torch.Tensor, fit, burn: int, U=None) -> dict:
+    """The joint least-squares fit behind `granger_init`: every vertex's next reading from its own reservoir and from
+    the differences to all its candidate sources, each through its own d x d block (and, with commands U, the vertex's
+    own memory of its pushes). Returns {(target, source): block}."""
     d, s = g.spec.d, g.spec
     c = 1 if g.split else d                        # reading channels per vertex reservoir
     C = g.vertex_reservoirs[0].U.shape[1] // 2     # all its channels, before the ON/OFF pair
@@ -609,7 +601,7 @@ def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng) -> Params:
     else:                      # a dense kernel: keep only the columns of the reading's ON and OFF channels
         Gv = g.Gv[:, :, torch.cat([torch.arange(0, c), torch.arange(C, C + c)])]
     with torch.no_grad():
-        inputs, _ = g.vertex_view(Y[fit])
+        inputs, _ = g.vertex_view(Y[fit], None, None if U is None else U[fit])
         fv = features(filt(onoff(inputs, 2), Gv)).numpy()[..., burn:-1]     # (runs, copies, f, T')
     yp, yn = Y[fit].numpy()[..., burn:-1], Y[fit].numpy()[..., burn + 1:]
     runs, n = yp.shape[:2]
@@ -639,7 +631,37 @@ def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng) -> Params:
             targets.append(yn[:, b, out].reshape(-1))
     A, y = np.concatenate(rows), np.concatenate(targets)
     coef = np.linalg.lstsq(A, y, rcond=None)[0]
-    M = {blk: coef[width + 4 * i:width + 4 * i + 4].reshape(d, d) for i, blk in enumerate(blocks)}
+    return {blk: coef[width + 4 * i:width + 4 * i + 4].reshape(d, d) for i, blk in enumerate(blocks)}
+
+
+def block_strengths(spec: Spec, M: dict) -> np.ndarray:
+    """Each edge's block strength in `granger_blocks`' fit, its top singular value (of the two directions' blocks
+    averaged, for an edge that writes both ends): how strongly the data say one end drives the other. (m,)"""
+    out = np.empty(spec.m)
+    for j, (a, b) in enumerate(spec.ends):
+        a, b = int(a), int(b)
+        out[j] = np.linalg.svd(M[(b, a)] if spec.config == "free" else 0.5 * (M[(b, a)] + M[(a, b)]),
+                               compute_uv=False)[0]
+    return out
+
+
+def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng, U=None) -> Params:
+    """Start each edge from the data, as "learned by causality on the covariance". One joint least-squares fit predicts
+    every vertex's next reading from its own reservoir (one readout shared by all vertices, as in the graph) and from
+    the differences to all its candidate sources at once, each through its own 2 x 2 block:
+
+        y_b(t+1) ~ R^T f_b(t) + sum over sources a of  M_ba (y_a(t) - y_b(t))
+
+    Fitting the blocks together with the vertex's own memory conditions on everything else: a body two springs away
+    is not credited with its neighbour's pull, and the body's own past is not credited to a neighbour. An edge's axis
+    is the top singular vector v of its block (of the two directions' blocks averaged, for an edge that writes both
+    ends); it reads the difference along v, P^a = v / sqrt 2 and P^b = -v / sqrt 2, and writes along the top left
+    singular vector u (into b; -u into a), scaled by the block's strength relative to the strongest block, so pairs
+    with no spring start weak. Product channels start silent. Reading the difference matters: a readout shared by all
+    vertices cannot apply each body's own spring axes to its own reading, so the edge has to carry them. A split graph
+    is fitted the same way, with its own readout: one set of weights for every direction of every vertex."""
+    s = g.spec
+    M = granger_blocks(g, Y, fit, burn, U)
     p = Params.init(s, rng)
     Pa, Pb = p.Pa.clone(), p.Pb.clone()
     Ea, Eb = torch.zeros_like(p.Ea), torch.zeros_like(p.Eb)     # product channels start silent
@@ -648,8 +670,8 @@ def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng) -> Params:
         a, b = int(a), int(b)
         svd[j] = np.linalg.svd(M[(b, a)] if s.config == "free" else 0.5 * (M[(b, a)] + M[(a, b)]))
     top = max(S[0] for _, S, _ in svd.values())
-    for j, (U, S, Vt) in svd.items():
-        v, u = Vt[0], U[:, 0] * S[0] / top      # an edge starts as strong as its block: weak pairs start weak
+    for j, (Ul, S, Vt) in svd.items():
+        v, u = Vt[0], Ul[:, 0] * S[0] / top     # an edge starts as strong as its block: weak pairs start weak
         Pa[j, 0], Pb[j, 0] = torch.from_numpy(v / np.sqrt(2)), torch.from_numpy(-v / np.sqrt(2))
         Eb[j, :, 0], Ea[j, :, 0] = torch.from_numpy(u), torch.from_numpy(-u)
     return Params(Pa, Pb, p.Qa, p.Qb, Ea, Eb)
@@ -660,7 +682,7 @@ FINE_RIDGES = (1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-4, 1e-2)
 NONLINEAR = (1e-8, 1e-6, 1e-4, 1e-2, 1.0, math.inf)     # the nonlinear block's ridge; inf: a linear readout
 
 
-def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES, mus=None) -> float:
+def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES, mus=None, U=None) -> float:
     """Choose the readouts' ridge on held-out runs: readouts solved on `fit`, the vertices' energy measured on `val`.
     Random reservoirs give nearly collinear features, so a ridge too small lets the readouts fit the noise. A graph
     whose readouts are linear by default (`g.mu` set) chooses its nonlinear block's ridge too, from `mus`, jointly."""
@@ -669,7 +691,7 @@ def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES, mu
         scores = []
         if g.spec is None or g.send == "now":
             # nothing the vertices read depends on a readout: build their features once, try every ridge on them
-            fv, targets, rows, _ = g.vertices(Y, fit, burn)
+            fv, targets, rows, _ = g.vertices(Y, fit, burn, U=U)
             G, C = gram(fv[fit][..., rows], targets[fit][..., rows + 1], g.share)
             for lam, mu in pairs:
                 R = solve(G, C, lam, mu, None if mu is None else (fv.shape[2] - 1) // 4 + 1)
@@ -679,18 +701,18 @@ def select_ridge(g: Graph, Y: torch.Tensor, fit, val, burn: int, grid=RIDGES, mu
         else:
             for lam, mu in pairs:
                 g.lam, g.mu = lam, mu
-                scores.append(float(energy(Y, g.forward(Y, fit, burn)["yhat"], val, burn)))
+                scores.append(float(energy(Y, g.forward(Y, fit, burn, U=U)["yhat"], val, burn)))
     g.lam, g.mu = pairs[int(np.nanargmin(scores))]
     return g.lam
 
 
 def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: float = 0.03, stride: int = 1,
-          log=None, grid=RIDGES, mus=None) -> dict:
+          log=None, grid=RIDGES, mus=None, U=None) -> dict:
     """Learn the projections and embeddings by gradient of the vertices' energy on the held-out runs `val`, with
     every readout re-solved on the runs `fit` inside each step. Keeps the best maps seen. The readouts' ridge is chosen
     on the same held-out runs before and after (from `grid`, and `mus` for a readout linear by default). Returns the
     curve."""
-    select_ridge(g, Y, fit, val, burn, grid, mus)
+    select_ridge(g, Y, fit, val, burn, grid, mus, U)
     if g.spec is None:
         return {"curve": [], "ridge": g.lam}
     leaves = [t.clone().requires_grad_(True) for t in g.params.tensors()]
@@ -699,7 +721,7 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
     for step in range(steps + 1):
         opt.zero_grad()
         p = Params(*leaves)
-        e = energy(Y, g.forward(Y, fit, burn, p, stride=stride)["yhat"], val, burn)
+        e = energy(Y, g.forward(Y, fit, burn, p, stride=stride, U=U)["yhat"], val, burn)
         curve.append(float(e.detach()))
         if curve[-1] < best[0]:
             best = (curve[-1], p.detached())
@@ -710,7 +732,7 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
         if log and step % 25 == 0:
             log(step, curve[-1])
     g.params = best[1]
-    return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn, grid, mus)}
+    return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn, grid, mus, U)}
 
 
 # --------------------------------------------------------------------------------------------------- cross-fitting
@@ -723,11 +745,12 @@ def parts(runs: int, count: int) -> list[np.ndarray]:
     return [np.arange(i * runs // count, (i + 1) * runs // count) for i in range(count)]
 
 
-def _crossfit_grams(g: Graph, Y: torch.Tensor, folds, burn: int, params: Params | None, stride: int):
+def _crossfit_grams(g: Graph, Y: torch.Tensor, folds, burn: int, params: Params | None, stride: int, mask=None,
+                    U=None):
     """The vertices' features on every run, and the normal equations on all runs and on each part (`gram`)."""
     if g.spec is not None and g.send != "now":
         raise ValueError("cross-fitting needs the vertices' inputs free of every readout: send 'now'")
-    fv, targets, rows, _ = g.vertices(Y, slice(None), burn, params, stride=stride)
+    fv, targets, rows, _ = g.vertices(Y, slice(None), burn, params, mask, stride=stride, U=U)
     F, Z = fv[..., rows], targets[..., rows + 1]
     whole = gram(F, Z, g.share)
     each = [gram(F[torch.as_tensor(idx)], Z[torch.as_tensor(idx)], g.share) for idx in folds]
@@ -748,39 +771,39 @@ def _crossfit_from(g: Graph, fv, targets, whole, each, folds, burn: int, lam: fl
 
 
 def crossfit_energy(g: Graph, Y: torch.Tensor, folds, burn: int, params: Params | None = None,
-                    stride: int = 1) -> torch.Tensor:
+                    stride: int = 1, mask=None, U=None) -> torch.Tensor:
     """The vertices' energy, cross-fitted over the training runs Y: for each part in `folds`, every readout is solved on
     the other parts (rows burn .. T-2, every `stride`-th) and the energy is measured on that part's runs; the mean over
     every held-out row. Every run teaches the edges once, where `energy` on a fixed held-out set uses one part. With
     `send` "now" no input of the vertices depends on a readout, so one pass of features serves every part; the parts'
-    normal equations are the whole set's minus their own."""
-    fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, params, stride)
+    normal equations are the whole set's minus their own. `mask` (m,) scales each edge's messages (a gate)."""
+    fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, params, stride, mask, U)
     return _crossfit_from(g, fv, targets, whole, each, folds, burn, g.lam, g.mu)
 
 
 def select_ridge_crossfit(g: Graph, Y: torch.Tensor, folds, burn: int, grid=RIDGES, mus=None,
-                          stride: int = 1) -> float:
+                          stride: int = 1, U=None) -> float:
     """`select_ridge`, scored by the cross-fitted energy instead of one held-out part."""
     pairs = [(lam, g.mu) for lam in grid] if mus is None or g.mu is None else [(lam, mu) for mu in mus for lam in grid]
     with torch.no_grad():
-        fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, None, stride)
+        fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, None, stride, None, U)
         scores = [float(_crossfit_from(g, fv, targets, whole, each, folds, burn, lam, mu)) for lam, mu in pairs]
     g.lam, g.mu = pairs[int(np.nanargmin(scores))]
     return g.lam
 
 
 def train_crossfit(g: Graph, Y: torch.Tensor, folds, burn: int, steps: int = 150, lr: float = 0.03,
-                   stride: int = 1, grid=RIDGES, mus=None) -> dict:
+                   stride: int = 1, grid=RIDGES, mus=None, U=None) -> dict:
     """`train`, with the cross-fitted energy (`crossfit_energy`) in place of one held-out part's: the same start, the
     same steps, the best maps kept, the ridges chosen by the same energy before and after."""
-    select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride)
+    select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride, U)
     leaves = [t.clone().requires_grad_(True) for t in g.params.tensors()]
     opt = torch.optim.Adam(leaves, lr=lr)
     best, curve = (float("inf"), None), []
     for step in range(steps + 1):
         opt.zero_grad()
         p = Params(*leaves)
-        e = crossfit_energy(g, Y, folds, burn, p, stride)
+        e = crossfit_energy(g, Y, folds, burn, p, stride, None, U)
         curve.append(float(e.detach()))
         if curve[-1] < best[0]:
             best = (curve[-1], p.detached())
@@ -789,7 +812,52 @@ def train_crossfit(g: Graph, Y: torch.Tensor, folds, burn: int, steps: int = 150
         e.backward()
         opt.step()
     g.params = best[1]
-    return {"curve": curve, "best": best[0], "ridge": select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride)}
+    return {"curve": curve, "best": best[0], "ridge": select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride, U)}
+
+
+# --------------------------------------------------------------------------------------------------- gates: finding the edges
+
+def gate_values(u: torch.Tensor) -> torch.Tensor:
+    """One gate per edge in (0, 1], scaled so that the largest is 1. A shared readout sets the edges' overall
+    strength, so only the gates' ratios mean anything; fixing the largest at 1 keeps a penalty on their sum from
+    shrinking them all while the readout grows to match."""
+    s = torch.sigmoid(u)
+    return s / s.max()
+
+
+def train_gated(g: Graph, objective, gates0, steps: int = 60, lr: float = 0.003, gate_lr: float = 0.1,
+                l1: float = 1e-3, maps=None) -> dict:
+    """Learn the edges' maps and one gate per edge together. Adam on `objective(params, gates)` (the vertices'
+    energy with each edge's messages scaled by its gate, as `mask`), divided by its value at the start, plus `l1`
+    times the sum of the gates: an edge whose messages do not pay for their gate is pushed shut, a penalty on whole
+    edges. Gates start at `gates0` (in (0, 1]) and move faster than the maps (`gate_lr`). `maps` = (leaves, build)
+    learns the maps through other numbers (`build(leaves)` -> Params; say, every axis from the vertices' positions);
+    by default the maps' own tensors. Keeps the best point. Returns the curve, the gates, the energy (not divided)
+    and the leaves at the best point."""
+    if maps is None:
+        leaves, build = [t.clone().requires_grad_(True) for t in g.params.tensors()], (lambda lv: Params(*lv))
+    else:
+        leaves, build = [t.clone().requires_grad_(True) for t in maps[0]], maps[1]
+    start = torch.clamp(torch.as_tensor(np.asarray(gates0, float)), 1e-4, 1.0 - 1e-4)
+    u = torch.logit(start).clone().requires_grad_(True)
+    opt = torch.optim.Adam([{"params": leaves, "lr": lr}, {"params": [u], "lr": gate_lr}])
+    with torch.no_grad():
+        e0 = float(objective(build(leaves), gate_values(u)))
+    best, curve = (float("inf"), None, None, None, None), []
+    for step in range(steps + 1):
+        opt.zero_grad()
+        p, w = build(leaves), gate_values(u)
+        e = objective(p, w)
+        total = e / e0 + l1 * w.sum()
+        curve.append(float(total.detach()))
+        if curve[-1] < best[0]:
+            best = (curve[-1], p.detached(), w.detach().clone(), float(e.detach()), [t.detach().clone() for t in leaves])
+        if step == steps:
+            break
+        total.backward()
+        opt.step()
+    g.params = best[1]
+    return {"curve": curve, "gates": best[2].numpy(), "energy": best[3], "start": e0, "leaves": best[4]}
 
 
 # --------------------------------------------------------------------------------------------------- difference edges' angles

@@ -157,6 +157,29 @@ def exact_step(world: World, P: np.ndarray, edges: list[Edge], gates=None, orien
     return expm(generator(world, P, edges, gates, oriented) * world.dt)
 
 
+def push_matrix(n: int, pushed) -> np.ndarray:
+    """Where pushes enter: one column per pushed body and direction, a unit torque per inertia on that rate
+    (state ordered body x phase x direction, rates at 4v + 2 + i). (4n, 2 len(pushed))"""
+    B = np.zeros((4 * n, 2 * len(pushed)))
+    for j, v in enumerate(pushed):
+        B[4 * v + 2, 2 * j] = 1.0
+        B[4 * v + 3, 2 * j + 1] = 1.0
+    return B
+
+
+def exact_step_driven(world: World, P: np.ndarray, edges: list[Edge], pushed, gates=None,
+                      oriented: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """The exact small-swing step with pushes held over each tick (zero-order hold): x(t+1) = Phi x(t) + Gamma u(t),
+    from the exponential of [[A, B], [0, 0]] dt. Returns (Phi, Gamma)."""
+    A = generator(world, P, edges, gates, oriented)
+    B = push_matrix(len(P), pushed)
+    D, m = A.shape[0], B.shape[1]
+    M = np.zeros((D + m, D + m))
+    M[:D, :D], M[:D, D:] = A, B
+    E = expm(M * world.dt)
+    return E[:D, :D], E[:D, D:]
+
+
 def simulate_exact(world: World, P: np.ndarray, edges: list[Edge], schedule: GateSchedule, x0: np.ndarray,
                    oriented: bool = True) -> np.ndarray:
     """Small-swing world, exact, switching gates between schedule segments. x0: (ntraj, 4n) -> (ntraj, T + 1, 4n)."""
