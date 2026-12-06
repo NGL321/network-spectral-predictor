@@ -1051,3 +1051,64 @@ def s7b_table(runs):
             viz.fmt(float(np.median([row["horizons"][str(h)]["default_over_linear"] for row in sel])), 3) for h in hs2)
             + " |")
     return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S5
+
+def s5_margins(runs):
+    """How clearly each reading was made, every layout (filled: main level; open: quietest). Left: the directions,
+    the best split's residual against the runner-up's. Middle: the bodies, the best pairing's score against the next.
+    Right: the learned graph's excess over the graph told the bodies and springs."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
+    for qi, q in enumerate(qs):
+        sel = rows(runs, q)
+        for r in sel:
+            ok = r["directions"]["right"]
+            axes[0].scatter(r["directions"]["residual"], r["directions"]["runner_up"], s=24,
+                            color=C["nominal"] if ok else C["out"], facecolors=None if qi == 0 else "none",
+                            edgecolors=C["nominal"] if ok else C["out"])
+            sc = r["pairing"]["scores"]
+            if len(sc) > 1:
+                ok = r["pairing"]["right"]
+                axes[1].scatter(sc[0], sc[1], s=24, color=C["nominal"] if ok else C["out"],
+                                facecolors=None if qi == 0 else "none", edgecolors=C["nominal"] if ok else C["out"])
+        v = [r["ratio_to_known"] for r in sel]
+        _strip(axes[2], v, qi, C["nominal"], 3)
+    for ax, what in ((axes[0], "split's residual"), (axes[1], "pairing's score")):
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        lo, hi = ax.get_xlim()[0], max(ax.get_xlim()[1], ax.get_ylim()[1])
+        ax.plot([lo, hi], [lo, hi], color=C["muted"], lw=0.8, ls=":")
+        ax.set_xlabel(f"best {what}")
+    axes[0].set_ylabel("runner-up split's residual")
+    axes[1].set_ylabel("next pairing's score")
+    axes[0].set_title("The two directions (blue: read right)", fontsize=10)
+    axes[1].set_title("The bodies (blue: paired right)", fontsize=10)
+    axes[2].axvline(1.0, color=C["actual"], lw=0.8, ls=":")
+    axes[2].set_yticks(range(len(qs)))
+    axes[2].set_yticklabels([f"{level_name(runs, q)} level" for q in qs])
+    axes[2].set_ylim(len(qs) - 0.5, -0.6)
+    axes[2].set_xlabel("learned graph's excess ÷ the graph told everything")
+    axes[2].set_title("What not being told costs", fontsize=10)
+    fig.suptitle("From scratch: how clearly the fit read the world (far above the diagonal = clear)", x=0.01,
+                 ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s5_table(runs):
+    """Per level: the readings right, the springs kept, and the excess against the graph told everything."""
+    lines = [("| Level | Directions right | Bodies paired right | Exactly the springs kept | Springs kept, true + false "
+              "(median) | Excess ÷ told everything (median) | Told everything: excess (median) |"), "|---" * 7 + "|"]
+    for q in levels(runs):
+        sel = rows(runs, q)
+        n = len(sel)
+        tk = float(np.median([r["springs_found"]["true_kept"] for r in sel]))
+        fk = float(np.median([r["springs_found"]["false_kept"] for r in sel]))
+        lines.append(f"| {level_name(runs, q)} | {sum(r['directions']['right'] for r in sel)} of {n} | "
+                     f"{sum(r['pairing']['right'] for r in sel)} of {n} | "
+                     f"{sum(r['springs_found']['exact_graph'] for r in sel)} of {n} | {viz.fmt(tk, 2)} + {viz.fmt(fk, 2)} | "
+                     f"{viz.fmt(float(np.median([r['ratio_to_known'] for r in sel])), 3)} | "
+                     f"{viz.fmt(100 * (float(np.median([r['known_over_exact'] for r in sel])) - 1), 3)}% |")
+    return Markdown("\n".join(lines))

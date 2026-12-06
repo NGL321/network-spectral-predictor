@@ -542,6 +542,70 @@ Transfer that copies everything fails as soon as the new world is not quite the 
     ]
 
 
+# --------------------------------------------------------------------------------------------------- S5
+
+S5_QUESTION = r"""## The question
+
+**What the graph is given:** the twelve tilt channels, in an order drawn per layout. Not which two channels are one body, not which direction of the world each reads, not which bodies are joined. It has a pool of eight slots, each a vertex of the usual kind (two directions, the family's readout): more than it needs.
+
+**One fit says it all.** The start is S1's addendum's time-symmetric fit of every channel at once, which gives the stiffness $K$ between channels, $x(t+L)+x(t-L)=2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)\,x(t)$. Three readings of $K$'s shape, with $C=K-\lambda_{\min}(K)\,I$ (the lone pendulum's own pull taken off):
+
+$$\underbrace{\min_{v\,\in\,\{\pm1\}^{12},\ \sum v=0}\ \lVert C\,v\rVert}_{\text{directions: a shift of every body alike stretches no spring}}\qquad
+\underbrace{\min_{\text{pairings}}\ \sum_{\text{body pairs }(u,w)}\sigma_2\big(C_{uw}\big)^{2}}_{\text{bodies: a spring's pull is one }2\times2\text{ block of rank one}}\qquad
+\underbrace{\sigma_1\big(C_{uw}\big)}_{\text{springs: rank the pairs}}$$
+
+with $v$ a split of the channels into two halves of six (the two directions, $+1$ and $-1$), $C_{uw}$ the $2\times2$ block between bodies $u$ and $w$ once the channels are paired, and $\sigma_1\ge\sigma_2$ its singular values. Paired the wrong way, a slot's two channels mix two bodies' pulls and the blocks are no longer rank one: like matching the left and right gloves of six pairs by how they fit together.
+
+**Then as before.** Each body's channels fill one slot (two idle), S1's selection keeps the top $k$ pairs with $k$ chosen by the learner's energy, and among pairings scored within a factor 10 of the best (at most 3) the energy chooses too. The graph on the slots and pairs kept is learned as S0 learns, and compared with the same graph told the bodies and the springs.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) the two directions read right in all nine layouts at both levels; (2) the channels paired into the bodies right in at least 8 of 9 layouts at each level; (3) exactly the springs kept in at least 8 of 9 at each level; (4) the learned graph's excess within 1.1 times that of the graph told the bodies and springs, at each level (median)."""
+
+
+def s5():
+    return [
+        md(f"""# S5 · From scratch
+{TAG}
+
+Until now the graph was told which readings are which body. A new world will not say. Here it gets twelve unlabelled channels and a pool of vertices, and has to work out the world's two directions, which channels are one body, and which bodies are joined, before learning anything."""),
+        headers("Part 3, rung 5: S0's world, layouts and runs, the channels unlabelled.",
+                PART2 + " S1's addendum: the time-symmetric fit reads every spring from twenty runs.", SENTINEL,
+                "One time-symmetric fit over the unlabelled channels: the split that stretches no spring gives the "
+                "directions, rank-one blocks give the bodies, the blocks between slots the springs; then S1's "
+                "selection and S0's learner, against the graph told everything."),
+        setup_cell("s5", IMPORTS),
+        code('F.ledger("s5")'),
+        md(S5_QUESTION, slide=True),
+        code('runs = F.ensure_results("s5")'),
+        md("## How clearly the world was read", slide=True),
+        code("F.s5_margins(runs);"),
+        code("F.s5_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S5_REPORT),
+        md("<!-- S5_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S5_REPORT = r"""import numpy as np
+rep = []
+for q in F.levels(runs):
+    sel, lvl = F.rows(runs, q), F.level_name(runs, q)
+    n = len(sel)
+    d = sum(r["directions"]["right"] for r in sel)
+    rep.append({"characteristic": f"The two directions read right ({lvl})", "nominal": f"{n} of {n}",
+                "actual": f"{d} of {n}", "tolerance": "—", "status": "in" if d == n else "out"})
+    b = sum(r["pairing"]["right"] for r in sel)
+    rep.append({"characteristic": f"The channels paired into the bodies right ({lvl})", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{b} of {n}", "tolerance": "—", "status": "in" if b >= 8 * n / 9 else "out"})
+    e = sum(r["springs_found"]["exact_graph"] for r in sel)
+    rep.append({"characteristic": f"Exactly the springs kept ({lvl})", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{e} of {n}", "tolerance": "—", "status": "in" if e >= 8 * n / 9 else "out"})
+    rk = float(np.median([r["ratio_to_known"] for r in sel]))
+    rep.append({"characteristic": f"Learned graph's excess ÷ the graph told everything ({lvl}, median)", "nominal": "≤ 1.1",
+                "actual": f"{rk:.3f}", "tolerance": "—", "status": "in" if rk <= 1.1 else "out"})
+viz.inspection_report(rep, title="S5 against its registered expectations")"""
+
+
 # --------------------------------------------------------------------------------------------------- S6
 
 S6_QUESTION = r"""## The question
@@ -937,7 +1001,7 @@ viz.inspection_report(rep, title="S7d against its registered expectations")"""
 
 
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
-             "s4_transfer": s4, "s4b_kinds": s4b, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
+             "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
              "s7_goals": s7, "s7d_seek": s7d}
 
 
