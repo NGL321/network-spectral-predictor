@@ -1084,6 +1084,8 @@ def s5_margins(runs):
                                 facecolors=None if qi == 0 else "none", edgecolors=C["nominal"] if ok else C["out"])
         v = [r["ratio_to_known"] for r in sel]
         _strip(axes[2], v, qi, C["nominal"], 3)
+        allv = [r["ratio_to_known"] for r in rows(runs)]
+        axes[2].set_xlim(min(0.95, min(allv) * 0.98), max(1.15, max(allv) * 1.05))
     for ax, what in ((axes[0], "split's residual"), (axes[1], "pairing's score")):
         ax.set_xscale("log")
         ax.set_yscale("log")
