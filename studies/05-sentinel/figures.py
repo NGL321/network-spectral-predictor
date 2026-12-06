@@ -597,10 +597,15 @@ def s7_rhos(runs):
     return sorted({float(r["rho"]) for r in rows(runs)}, reverse=True)
 
 
+def row_levels(runs):
+    """The noise levels in the rows (main, louder, first): for stages whose summary is keyed by more than the level."""
+    return sorted({float(r["q"]) for r in rows(runs)}, reverse=True)
+
+
 def s7_share(runs, band):
     """The share of LQG's gain over doing nothing that each controller keeps, (open - it) / (open - LQG), for one band:
     a panel per goal and push cost; dots are layouts (filled: main level; open: quietest), bars the medians."""
-    qs, rhos = levels(runs), s7_rhos(runs)
+    qs, rhos = row_levels(runs), s7_rhos(runs)
     combos = [(g, r) for g in ("still", "hold") for r in rhos]
     fig, axes = plt.subplots(1, len(combos), figsize=(4.0 * len(combos), 4.4), sharey=True)
     arms = list(S7_ARMS)
@@ -662,7 +667,7 @@ def s7_table(runs):
     """Medians over layouts: cost over LQG and share of its gain, every arm, band, goal and push cost, per level."""
     lines = ["| Level | Band | Goal | Push cost | " + " | ".join(S7_ARMS[a] for a in S7_ARMS if a != "open")
              + " | no pushes |", "|---" * (5 + len(S7_ARMS) - 1) + "|"]
-    for q in levels(runs):
+    for q in row_levels(runs):
         for band in ("full", "hidden"):
             for goal in ("still", "hold"):
                 for rho in s7_rhos(runs):

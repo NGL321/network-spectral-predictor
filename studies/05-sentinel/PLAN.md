@@ -193,6 +193,20 @@ after the burn (see Changes). Over the nine layouts:
    push cost; the graph's plans of either horizon keep within 2 points of the true model's plans of the same horizon.
 4. With every body sensed the habit keeps at least 85% of LQG's gain (median), at each push cost.
 
+**S7d, pushes chosen for what they reveal** (6 Dec, before the run; see Changes). One run at a time on S3's pushed
+world, every body sensed; three runs per layout and level, each run once quiet, once with random pushes and once with
+pushes chosen as it goes, all three from the same start, jolts, noise and first 128 ticks. Over the nine layouts
+(27 runs per level):
+
+1. One quiet run leaves a direction seen only through the noise (the least-seen direction's variance under 2
+   sense-noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level.
+2. At the same push power (within 10%, run by run), the chosen pushes read the springs exactly in more runs than random
+   pushes at each level, and in at least 18 of 27.
+3. Run by run, the chosen pushes' median spring-angle error is below random pushes' in at least 18 of 27 runs at each
+   level.
+4. The chosen pushes leave the least-seen direction at least twice the variance random pushes leave (median), at each
+   level: they reveal what the free swing lacks.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -321,4 +335,19 @@ after the burn (see Changes). Over the nine layouts:
   graph's excess on all twenty. The thresholds stay Noah's placeholders (1.25, 1.25, a third); S8 reports the
   share of LQG's gain beside criterion 2, since doing nothing already costs only 1.2 to 2.7 times LQG over an
   episode (S7).
+- **6 Dec, S7d, before it runs.** The information-seeking half of S7 runs as S7d (`s7d_seek.py`, its own results),
+  after S7: S3's pushed world, every body sensed and the bodies each push moves known, as S3's graph knows them. S1
+  raised the question. One quiet run cannot teach the springs: the four motions that stretch no spring swing at one
+  frequency, one run's free swing spans two of them, and a check on seed 5 found the least-seen direction of a quiet
+  run's readings at the sense noise's level (0.9 to 1.3 noise variances). Pushes add what the free swing lacks; S7d asks
+  whether pushes chosen for it beat random ones of the same power. The choice is the classical one for a sequential
+  design (Wynn 1970; Fedorov 1972): every 64 ticks the time-symmetric fit on the run so far (the pushes as regressors)
+  gives the world's modes, and the pushes drive, at its own frequency, the mode whose push most raises the
+  log-determinant of the readings' scatter, on which the fit's precision rests. That check (seed 5: three layouts, both
+  levels, three runs each) compared it with a first rule, which drove the mode reaching furthest into the least-seen
+  direction. Wynn's rule read the springs exactly in 16 of 18 runs (the first rule 15, random pushes 7, quiet runs 0)
+  and its median spring-angle error was below random pushes' in 17 of 18 (the first rule 14); it left the least-seen
+  direction 14 to 18 noise variances (median at each level), random pushes 3.7 to 4.5. S7d is modest by design: a rule written for this fit,
+  not inference over the energy with an information term (the epistemic part of expected free energy; Friston et al.
+  2015, "Active inference and epistemic value"), which is not written.
 

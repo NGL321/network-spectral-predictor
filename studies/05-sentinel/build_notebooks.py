@@ -542,8 +542,61 @@ Transfer that copies everything fails as soon as the new world is not quite the 
     ]
 
 
+# --------------------------------------------------------------------------------------------------- S7
+
+S7_QUESTION = r"""## The question
+
+**Goals are priors on future senses.** The sentinel's one energy has a second term: for some sensed copies a preferred value $x^\star$, weighted by $W$, on the ticks ahead; and each command has a prior too, zero-mean with weight $\rho$ (what a push costs). Choosing commands means lowering that energy over the ticks ahead:
+
+$$\mathcal E_{\text{goal}}(u)\;=\;\sum_{k=1}^{H}\underbrace{\big\lVert G\,s(t{+}k)-x^\star\big\rVert_{W}^{2}}_{\text{goal: priors on future senses}}\;+\;\sum_{k=0}^{H-1}\underbrace{\rho\,\lVert u(t{+}k)\rVert^{2}}_{\text{what pushes cost}},\qquad s(t{+}1)=F\,s(t)+B\,u(t)+c,$$
+
+with $s$ the graph's own state (its tanks and its copies' states, `nsp.pgraph_ss`), $F$, $B$, $c$ its model with commands, $G$ the sensed copies and $H$ the ticks ahead. The prediction errors' own terms do not depend on the commands (under the model their expected value is the innovations' variance whatever $u$ is), so this is a quadratic in the commands, and its exact minimiser is **the backward Riccati recursion of linear-quadratic control** (`nsp.control`, tested against the least-squares minimiser written out whole). With the Kalman filter for the beliefs and the true model it is **LQG**, optimal for this cost in a linear Gaussian world by the separation principle. The graph does the same with its own model and its own filter.
+
+**Episodes, not an unbounded horizon.** In four of six layouts checked, the two pushed bodies cannot reach one of the world's modes (a motion at the lone pendulum's frequency that stretches no spring and leaves both pushed bodies still), and reachable modes decay over hundreds of ticks. A regulator built for an unbounded horizon spends on decays an episode never sees. So each controller runs an episode, the 399 ticks after the burn, and LQG is the plan to the episode's end: exactly optimal for the episode's expected cost.
+
+| Controller | Beliefs | Plan |
+| --- | --- | --- |
+| no pushes | | |
+| LQG | exact Kalman filter, true model | to the episode's end, true model |
+| LQG, h ticks ahead | the same | only h ticks ahead, replanned every tick |
+| the graph | its own filter (S2a's) | to the episode's end, its own model |
+| the graph, h ticks ahead | its own filter | h ticks ahead |
+| the graph at the true axes | its own filter | to the end |
+| habit | its own filter | none: one readout for the motor family maps each pushed copy's tank to its command, trained on the graph's plans in episodes of its own |
+
+**Two goals:** *still* (every sensed tilt at zero: calm the swinging) and *hold* (one body that is not pushed, a spring away from a pushed one, held at a tilt of the world's swing, the others at zero). **Two bands:** every body sensed, and one body hidden (its tilts out of the goal). **Two push costs:** $\rho=1$ (the optimal controller pushes about as hard as S3's random pushes) and $\rho=0.01$ (three to four times harder: high gain, where a model's errors tell more).
+
+**Scores.** The mean cost per tick of the episode over LQG's; and **the share of LQG's gain over doing nothing** that a controller keeps, $(\text{open}-\text{it})/(\text{open}-\text{LQG})$. The part of the cost no controller can change (the unreachable mode) dilutes the ratio, not the share.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) every body sensed, the graph's plan within 1.01 times LQG's cost and at least 98% of its gain; (2) one body hidden, within 1.02 times at the main level and 1.05 at the quietest; (3) 64 ticks of planning keep at least 85% of the gain, 16 ticks less than 90% at the gentle push cost, and the graph's horizon-limited plans within 2 points of the true model's; (4) the habit keeps at least 85% of LQG's gain."""
+
+
+def s7():
+    return [
+        md(f"""# S7 · Reaching goals with its own model
+{TAG}
+
+The sentinel acts. Its goals are priors on what it will sense, and it chooses pushes by lowering the same energy it learns from, over the ticks ahead. In a linear world that is exactly linear-quadratic control, so the yardstick is the best possible controller: the true model with the exact filter."""),
+        headers("Part 3, rung 7: S3's pushed world and graph, now choosing its own pushes.",
+                PART2 + " S3: the graph reading its commands predicts as the exact filter given them.", SENTINEL,
+                "Two goals, two bands, two push costs, over episodes of 399 ticks, against finite-horizon LQG."),
+        setup_cell("s7", IMPORTS),
+        code('F.ledger("s7")'),
+        md(S7_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7")'),
+        md("## One episode", slide=True),
+        code("F.s7_example(runs);"),
+        md("## What each controller keeps of LQG's gain", slide=True),
+        code('F.s7_share(runs, "full");'),
+        code('F.s7_share(runs, "hidden");'),
+        code("F.s7_table(runs)"),
+        md("<!-- S7_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
-             "s4_transfer": s4, "s4b_kinds": s4b}
+             "s4_transfer": s4, "s4b_kinds": s4b, "s7_goals": s7}
 
 
 if __name__ == "__main__":
