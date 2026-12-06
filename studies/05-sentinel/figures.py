@@ -1180,15 +1180,15 @@ def s8_test(runs):
         if not v:
             continue
         _strip(ax, v, y, C["nominal"], 4)
-        ax.scatter(op, np.full(len(op), y + 0.3), s=10, color=C["off"])
-        ax.text(0.0, y - 0.42, f"keeps {viz.fmt(100 * float(np.median(sh)), 3)}% of LQG's gain (median); grey: no pushes",
-                transform=ax.get_yaxis_transform(), fontsize=8)
+        ax.scatter(op, np.full(len(op), y), s=12, color=C["off"], marker="s")
+        ax.text(0.99, y + 0.47, f"keeps {viz.fmt(100 * float(np.median(sh)), 3)}% of LQG's gain (median)",
+                transform=ax.get_yaxis_transform(), fontsize=8, ha="right", va="center")
     ax.axvline(crit["goals"], color=C["out"], lw=0.9, ls="--")
     ax.axvline(1.0, color=C["actual"], lw=0.8, ls=":")
     ax.set_yticks([0, 1])
     ax.set_yticklabels(["still", "hold"])
-    ax.set_ylim(1.6, -0.7)
-    ax.set_xlabel("episode cost ÷ LQG's (dashed: the criterion)")
+    ax.set_ylim(1.75, -0.55)
+    ax.set_xlabel("episode cost ÷ LQG's (dashed: the criterion; grey squares: no pushes)")
     ax.set_title("(2) Goals, its own model and filter", fontsize=10)
     ax = axes[2]
     for sd, t in s8_transfers(runs):
@@ -1199,8 +1199,13 @@ def s8_test(runs):
                 ax.plot(*zip(*pts), color=col, lw=1.0, marker="o", ms=3, alpha=0.8)
         ax.scatter([20], [full], color=C["off"], marker="s", s=14)
         ax.plot([1, 20], [reach * full] * 2, color=C["muted"], lw=0.6, ls=":", alpha=0.6)
+    from matplotlib.ticker import LogLocator
     ax.set_xscale("log", base=2)
+    runs_ticks = sorted({c["runs"] for _, t in s8_transfers(runs) for c in t["curve"]} | {20})
+    ax.set_xticks(runs_ticks)
+    ax.set_xticklabels([str(m) for m in runs_ticks])
     ax.set_yscale("log")
+    ax.yaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
     _plain_log(ax, "y")
     ax.set_xlabel("the layout's training runs")
     ax.set_ylabel("excess over the exact filter (%)")

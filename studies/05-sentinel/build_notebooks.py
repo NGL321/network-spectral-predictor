@@ -1106,18 +1106,25 @@ for goal in ("still", "hold"):
     rep.append({"characteristic": f"(2) Goal '{goal}': cost ÷ LQG's (median); share of LQG's gain kept",
                 "nominal": f"≤ {crit['goals']}", "actual": f"{m2:.4f}; {100 * float(np.median(sh)):.1f}%" if v else "—",
                 "tolerance": "—", "status": "in" if v and len(v) == n and m2 <= crit["goals"] else "out"})
-ratios, bounds = [], 0
+lo, hi, bounds = [], [], 0
 for _, t in F.s8_transfers(runs):
     mc, _ = F.s8_need(t, "carried", total)
     ms, exact = F.s8_need(t, "scratch", total)
-    ratios.append(float("inf") if mc is None else mc / ms)
-    bounds += (mc is not None and not exact)
-m3 = float(np.median(ratios)) if ratios else float("nan")
-rep.append({"characteristic": "(3) Transfer: runs the carried readout needs ÷ scratch's (median)",
-            "nominal": f"≤ {crit['transfer']:.3f}",
-            "actual": (f"{'≤ ' if bounds else ''}{m3:.3f} ({len(ratios)} layouts" + (f"; {bounds} bounded above" if bounds else "")
-                       + ")") if ratios else "—",
-            "tolerance": "—", "status": "in" if ratios and len(ratios) == n and m3 <= crit["transfer"] else "out"})
+    if mc is None:                                   # the carried readout never came within reach on the curve
+        lo.append(float("inf")); hi.append(float("inf"))
+    elif exact:
+        lo.append(mc / ms); hi.append(mc / ms)
+    else:                                            # scratch needs more than its last point, at most all its runs
+        lo.append(mc / total); hi.append(mc / ms); bounds += 1
+if lo:
+    mlo, mhi = float(np.median(lo)), float(np.median(hi))
+    st3 = "in" if len(hi) == n and mhi <= crit["transfer"] else ("out" if mlo > crit["transfer"] else None)
+    shown = f"{mhi:.3f}" if mlo == mhi else f"between {mlo:.3f} and {mhi:.3f}"
+    rep.append({"characteristic": "(3) Transfer: runs the carried readout needs ÷ scratch's (median)",
+                "nominal": f"≤ {crit['transfer']:.3f}",
+                "actual": f"{shown} ({len(hi)} layouts" + (f"; scratch had not reached by its last point in {bounds}"
+                                                           if bounds else "") + ")",
+                "tolerance": "—", "status": st3})
 viz.inspection_report(rep, title="The sentinel's test (thresholds: Noah's placeholders)")"""
 
 
