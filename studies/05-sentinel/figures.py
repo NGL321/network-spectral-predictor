@@ -151,7 +151,7 @@ def s0_arms(runs):
                            label=f"seed {sd}" if (y == 0 and ax is np.atleast_1d(axes)[0]) else None)
             med = 100 * float(np.median(s0_excess(runs, q, m)))
             ax.plot([med, med], [y - 0.38, y + 0.38], color=col, lw=2.6, zorder=4)
-            ax.text(max(100 * s0_excess(runs, q, m).max(), med) * 1.15, y, viz.fmt(med, 2) + "%", fontsize=8.5,
+            ax.text(max(100 * s0_excess(runs, q, m).max(), med) * 1.15, y, viz.fmt(med, 3) + "%", fontsize=8.5,
                     color=C["actual"], va="center")
         ax.set_xscale("log")
         ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
@@ -214,10 +214,14 @@ def s0_cost(runs):
     ax.legend(fontsize=7.5, frameon=False, loc="upper left")
     ax.set_title("What the angle errors cost: predicted against actual")
     ax = axes[1]
-    for q, col in zip(levels(runs), (C["nominal"], C["spring"])):
-        curv = np.concatenate([np.asarray(row["sensitivity"]["curvature"]) for row in rows(runs, q)])
-        ax.hist(curv / 1e3, bins=24, color=col, alpha=0.6, label=level_name(runs, q))
-    ax.set_xlabel("curvature of the excess in one spring's angle (thousands per radian²)")
+    curvs = {q: np.concatenate([np.asarray(row["sensitivity"]["curvature"]) for row in rows(runs, q)])
+             for q in levels(runs)}
+    every = np.concatenate(list(curvs.values()))
+    bins = np.logspace(np.log10(every.min() / 1e3) - 0.02, np.log10(every.max() / 1e3) + 0.02, 30)
+    for (q, curv), col in zip(curvs.items(), (C["nominal"], C["spring"])):
+        ax.hist(curv / 1e3, bins=bins, color=col, alpha=0.6, label=level_name(runs, q))
+    ax.set_xscale("log")
+    ax.set_xlabel("curvature of the excess in one spring's angle (thousands per radian², log)")
     ax.set_ylabel("springs")
     ax.legend(fontsize=8.5, frameon=False)
     ax.set_title("How sharply each spring's angle matters")
@@ -234,13 +238,13 @@ def s0_table(runs):
              + " | ".join(f"median angle off, {level_name(runs, q)}" for q in qs) + " | time per setting |",
              "|---" * (2 + 3 * len(qs)) + "|"]
     for m in S0_ARMS:
-        ex = " | ".join(viz.fmt(100 * float(np.median(s0_excess(runs, q, m))), 2) + "%" for q in qs)
+        ex = " | ".join(viz.fmt(100 * float(np.median(s0_excess(runs, q, m))), 3) + "%" for q in qs)
         if m in ("part1", "true"):
             rat = " | ".join("—" for _ in qs)
             ang = " | ".join("—" if m == "part1" else "0" for _ in qs)
             sec = "—" if m == "part1" else ""
         else:
-            rat = " | ".join(viz.fmt(float(np.median(s0_ratio(runs, q, m))), 2) for q in qs)
+            rat = " | ".join(viz.fmt(float(np.median(s0_ratio(runs, q, m))), 3) for q in qs)
             ang = " | ".join(viz.fmt(float(np.median([row["arms"][m]["median_angle_deg"] for row in rows(runs, q)])),
                                      3) + "°" for q in qs)
             sec = viz.fmt(float(np.median([row["arms"][m]["seconds"] for row in rows(runs)])) / 60, 2) + " min"

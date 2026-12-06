@@ -1,0 +1,9 @@
+{
+ "setting": "seed 0, layout 0, q 1e-8",
+ "code_now": "29a15d2",
+ "code_saved": "42c9910+dirty",
+ "numbers": 307,
+ "identical": true,
+ "largest_relative_difference": 0.0,
+ "first_differences": []
+}

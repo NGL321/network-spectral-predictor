@@ -91,9 +91,33 @@ Part 3 opens. Before the graph learns anything new, the one gap Part 2 left open
         code(S0_COST),
         md("## Inspection report", slide=True),
         code(S0_REPORT),
-        md("<!-- S0_SAYS -->"),
+        md(S0_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S0_SAYS = r"""## What this says
+
+**The gap G4 left was data, not the optimizer.** In every one of the nine layouts at the main level, and in every one at the quietest, the edges learned as G4 learns fit the four held-out runs they learned from better than the true axes fit them. The optimizer is not stopping short of its target; its target sits off the truth by sampling error. Sharpening the optimizer on the same four runs (L-BFGS) moves the main level's learned ÷ true from 1.53 to 1.50.
+
+**Cross-fitting closes most of it.** Learned from the energy cross-fitted over all twenty training runs (each run held out once, readouts solved on the other sixteen: five times the data for one pass of features), the edges cost 1.09 times the true axes' excess at the main level instead of 1.53 (median over nine layouts; the worst layout 1.52 instead of 3.66), and 1.12 instead of 1.17 at the quietest. Their angles sit 0.0099° off instead of 0.025° (main) and 0.0063° instead of 0.012° (quietest). Against Part 1 with the sheaf given, the learned graph now leaves 0.71% against 0.60% at the main level and 4.4% against 4.3% at the quietest: 1.18 and 1.03 times (G4: 1.72 and 1.09). Refining the cross-fitted edges adds a little more (1.06 and 1.09) for a third more time.
+
+**Seeds matter.** Seed 0 alone said cross-fitting did not help at the main level (1.04 → 1.11 times the true axes); seeds 1 and 2, whose G4 edges had cost the most, carry the gain. One seed would have told the wrong story.
+
+**What an angle error costs.** Predicted spring by spring from each spring's slope and curvature in the test error at the true axes, the cost of the learned angles tracks their actual cost with correlation 0.95 across the 18 settings (0.99 for the cross-fitted edges). A spring's curvature runs from 1,200 to 3,000 per radian² at the main level and from 18,000 to 60,000 at the quietest, so 0.03° off in one median spring costs 0.03 points of excess at the main level and 0.4 at the quietest. The costs are lopsided: in the median layout one spring carries 70% of G4's predicted cost at the main level. The slope at the true axes is not zero (the readouts are fitted to noisy runs), which is why learned angles can beat the true axes on test, as the cross-fitted edges do in two layouts at the main level.
+
+**As registered,** all five expectations hold: G4 reproduced to machine precision (2.2 × 10⁻¹⁶ relative, all 18 settings); the learned edges beat the truth on their own held-out runs in 9 of 9 layouts; refining on the same runs moves the ratio 2%; cross-fitting brings it to 1.09 and refining adds 3%; the predicted cost tracks the actual at r = 0.95.
+
+**For the rest of Part 3,** every stage learns edges from the cross-fitted energy, without refinement.
+
+## Next
+
+- **S1 · finding the springs**, with this learner, among all fifteen pairs.
+
+## Log
+
+- **5 Dec, seed 0** (39 minutes, while S1's smoke test also ran): launched a minute before the tree it ran on was committed as 3b1fc08, so its record reads `42c9910+dirty`. A rerun of its first setting from committed code (29a15d2) reproduced every number of that setting exactly (`results/s0/seed-0/spotcheck.json`).
+- **5 Dec, seeds 1 and 2** (33 and 51 minutes; the second shared the cores with S2b's tests): from committed code, 118c3ac and d90c399. Nothing S0 runs changed between them."""
 
 
 S0_HEADLINE = r"""import numpy as np
@@ -101,15 +125,15 @@ qs = F.levels(runs)
 qm, qq = qs
 e = lambda m, q: 100 * float(np.median(F.s0_excess(runs, q, m)))
 rat = lambda m, q: float(np.median(F.s0_ratio(runs, q, m)))
-fmt = lambda x: viz.fmt(x, 2) + "%"
+fmt = lambda x: viz.fmt(x, 3) + "%"
 F.say(f"Over nine layouts, the true axes leave {fmt(e('true', qm))} more error variance than the exact Kalman filter "
       f"at the main level and {fmt(e('true', qq))} at the quietest (medians); Part 1, given the sheaf, "
       f"{fmt(e('part1', qm))} and {fmt(e('part1', qq))}. Learned as in G4: {fmt(e('adam', qm))} and "
-      f"{fmt(e('adam', qq))}, {viz.fmt(rat('adam', qm), 2)} and {viz.fmt(rat('adam', qq), 2)} times the true axes "
-      f"(median of the per-layout ratios). Refined on the same runs: {viz.fmt(rat('adam_refine', qm), 2)} and "
-      f"{viz.fmt(rat('adam_refine', qq), 2)}. Cross-fitted over all 20 runs: {viz.fmt(rat('crossfit', qm), 2)} and "
-      f"{viz.fmt(rat('crossfit', qq), 2)}; refined too: {viz.fmt(rat('crossfit_refine', qm), 2)} and "
-      f"{viz.fmt(rat('crossfit_refine', qq), 2)}.")"""
+      f"{fmt(e('adam', qq))}, {viz.fmt(rat('adam', qm), 3)} and {viz.fmt(rat('adam', qq), 3)} times the true axes "
+      f"(median of the per-layout ratios). Refined on the same runs: {viz.fmt(rat('adam_refine', qm), 3)} and "
+      f"{viz.fmt(rat('adam_refine', qq), 3)}. Cross-fitted over all 20 runs: {viz.fmt(rat('crossfit', qm), 3)} and "
+      f"{viz.fmt(rat('crossfit', qq), 3)}; refined too: {viz.fmt(rat('crossfit_refine', qm), 3)} and "
+      f"{viz.fmt(rat('crossfit_refine', qq), 3)}.")"""
 
 S0_OBJECTIVE = r"""below = lambda m, q: sum(row["arms"][m]["objective"]["learned"] < row["arms"][m]["objective"]["true"]
                          for row in F.rows(runs, q))
@@ -142,15 +166,15 @@ rep.append({"characteristic": "Learned edges fit their own held-out runs better 
             "nominal": "≥ 6 of 9", "actual": f"{low} of {nset}", "tolerance": "—", "status": "in" if low >= 6 else "out"})
 ch = abs(rat("adam_refine", qm) / rat("adam", qm) - 1)
 rep.append({"characteristic": "Refining on the same 4 runs changes learned ÷ true (main, median)", "nominal": "< 10%",
-            "actual": f"{100 * ch:.1f}% ({viz.fmt(rat('adam', qm), 2)} → {viz.fmt(rat('adam_refine', qm), 2)})",
+            "actual": f"{100 * ch:.1f}% ({viz.fmt(rat('adam', qm), 3)} → {viz.fmt(rat('adam_refine', qm), 3)})",
             "tolerance": "—", "status": "in" if ch < 0.10 else "out"})
 rep.append({"characteristic": "Cross-fitting: learned ÷ true at the main level (median)", "nominal": "≤ 1.2",
-            "actual": viz.fmt(rat("crossfit", qm), 2), "tolerance": "—",
+            "actual": viz.fmt(rat("crossfit", qm), 3), "tolerance": "—",
             "status": "in" if rat("crossfit", qm) <= 1.2 else "out"})
 chc = abs(rat("crossfit_refine", qm) / rat("crossfit", qm) - 1)
 rep.append({"characteristic": "Refining the cross-fitted edges changes learned ÷ true (main, median)",
-            "nominal": "little (< 10%, as for G4's)", "actual": f"{100 * chc:.1f}% ({viz.fmt(rat('crossfit', qm), 2)} → "
-            f"{viz.fmt(rat('crossfit_refine', qm), 2)})", "tolerance": "—", "status": "in" if chc < 0.10 else "out"})
+            "nominal": "little (< 10%, as for G4's)", "actual": f"{100 * chc:.1f}% ({viz.fmt(rat('crossfit', qm), 3)} → "
+            f"{viz.fmt(rat('crossfit_refine', qm), 3)})", "tolerance": "—", "status": "in" if chc < 0.10 else "out"})
 rep.append({"characteristic": "Cost predicted spring by spring against actual (adam, 18 settings)", "nominal": "r ≥ 0.8",
             "actual": viz.fmt(r_adam, 2), "tolerance": "—", "status": "in" if r_adam >= 0.8 else "out"})
 viz.inspection_report(rep, title="S0 against its registered expectations")"""

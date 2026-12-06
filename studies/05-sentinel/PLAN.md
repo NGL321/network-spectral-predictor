@@ -156,7 +156,8 @@ Changes). Over the nine layouts, at the main level:
   for only 2 steps in that test: 1.08). A coarse sweep over each angle first did not help (it judged directions
   with the start's gains and readout, and made the sensed springs worse) and is off; so is the EM arm. Up to twelve
   rounds, stopping once no angle moves 0.005 degrees in a round.
-- **5 Dec, the learner, from S0's verdict (two seeds, the third running).** The edges learn from the energy
-  cross-fitted over all 20 training runs, without L-BFGS refinement: refinement moved the median learned/true ratio
-  by 3% for a third more time per learning, which registered expectation 4 anticipated ("refining it adds little").
+- **5 Dec, the learner, from S0's verdict (all three seeds).** The edges learn from the energy cross-fitted over all
+  20 training runs, without L-BFGS refinement: refinement moved the median learned/true ratio by 3% (1.09 to 1.06 at
+  the main level) for a quarter more time per learning, which registered expectation 4 anticipated ("refining it
+  adds little").
 
