@@ -542,6 +542,94 @@ Transfer that copies everything fails as soon as the new world is not quite the 
     ]
 
 
+# --------------------------------------------------------------------------------------------------- S6
+
+S6_QUESTION = r"""## The question
+
+**What the graph is given:** the sensed bodies' tilts as channels, in an order drawn per layout. Not which two channels are one body, not how many bodies it does not sense, not which are joined. One or two bodies are hidden (S2a's, the same draws), and the pool has idle slots it can recruit as hidden vertices.
+
+**Counting what it cannot see.** Over the whole world the time-symmetric fit is exact. Split into the sensed tilts $x_s$ and the hidden ones $x_h$, its sensed rows read
+
+$$x_s(t+L)+x_s(t-L)\;=\;M_{ss}\,x_s(t)\;+\;\underbrace{M_{sh}\,x_h(t)}_{\text{the hidden bodies' pull}}.$$
+
+Fitting the sensed channels alone absorbs the part of $x_h$ that the sensed tilts predict, $B\,x_s(t)$; what is left over is $M_{sh}\big(x_h(t)-B\,x_s(t)\big)$ plus noise, a signal with **two directions per hidden body** (its two tilts). The residual's singular values above twice the noise's (the median of the smaller half) count the hidden directions; half of them, rounded up, are the bodies to recruit. Like hearing a second voice in a room by what the first voice's echo cannot explain.
+
+**Completing the readings.** The residual's leading directions $c(t)$ are the hidden body's motion seen through an unknown linear map. Completing $x_h(t)=A\,c(t)+B\,x_s(t)$, the fit over the completed channels must give a **symmetric** stiffness, since a spring pulls both its ends alike (Newton's third law). Choosing $A$ and $B$ so that it does (least squares from 6 starts) fixes the hidden body's tilts up to a turn of its frame, and the motions that stretch no spring (every body shifted alike) fix the turn.
+
+**Reading the structure** as S5 reads it, on the completed stiffness: the world's two directions, the sensed channels paired into bodies, the pairs ranked by their blocks, and the learner's energy choosing how many to keep. **Learning** as S2b learns, from that structure and its angles: the readout where the data are complete, then the angles through the graph's own filter.
+
+| Predictor of the sensed bodies' next tilts | What it is told |
+| --- | --- |
+| exact partial filter | everything: the true model (the yardstick) |
+| black box: subspace identification | nothing: canonical variate analysis of the sensed channels (Larimore 1990), its order the canonical correlations above 0.6, its own steady Kalman filter |
+| the sensed bodies' own graph | nothing: its structure read the same way, no hidden vertices |
+| from scratch | nothing: counted, completed, read and learned through its filter |
+| told the structure (S2b) | the bodies, the hidden body's place and the springs |
+
+With two hidden bodies the completion leaves their four channels mixed by an unknown rotation of four dimensions. Separating them is not written, so the graph from scratch is built only when the count says one; with two, the count and the black box are reported.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) the number hidden is read right in at least 8 of 9 layouts at the main level, for one and for two; (2) with one hidden at the main level, the directions, the sensed bodies and the springs (the hidden body's included) are all read exactly in at least 8 of 9; (3) with one hidden at the main level, the graph from scratch predicts within 1.5 times the exact partial filter's error (median), and within 1.25 times the excess of the graph told the structure (median of the per-layout ratios); (4) it beats the sensed bodies' own graph in every layout at the main level."""
+
+
+def s6():
+    return [
+        md(f"""# S6 · From scratch, through a narrow band
+{TAG}
+
+The sentinel will not sense everything it has to model. Here it gets some bodies' readings, in no particular order, and nothing else: not which channels are one body, not how many bodies it cannot see, not which are joined. It has to count what it cannot see, place it, and learn it."""),
+        headers("Part 3, rung 6: S2a's hidden bodies, read from scratch.",
+                PART2 + " S5 asked the same with every body sensed; S2b learned a body it never senses, told the "
+                "structure.", SENTINEL,
+                "Count the hidden bodies from what the sensed channels' fit cannot explain; complete the readings so "
+                "that the stiffness is symmetric; read the structure as S5 does; learn through the filter as S2b "
+                "does. Against the exact filter, a black box and the graph told the structure."),
+        setup_cell("s6", IMPORTS),
+        code('F.ledger("s6")'),
+        md(S6_QUESTION, slide=True),
+        code('runs = F.ensure_results("s6")\nruns_s2b = F.ensure_results("s2b")'),
+        md("## Counting what it cannot see", slide=True),
+        code("F.s6_count(runs);"),
+        md("## Predicting through the band", slide=True),
+        code("F.s6_arms(runs, runs_s2b);"),
+        code("F.s6_table(runs, runs_s2b)"),
+        md("## Inspection report", slide=True),
+        code(S6_REPORT),
+        md("<!-- S6_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S6_REPORT = r"""import numpy as np
+qm = F.row_levels(runs)[0]
+rep = []
+for h in (1, 2):
+    pairs = F.s6_pairs(runs, runs_s2b, qm, h)
+    n, right = len(pairs), sum(bool(row["arms"]["count"]["right"]) for row, _ in pairs)
+    rep.append({"characteristic": f"Number hidden read right, {h} hidden (main)", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{right} of {n}", "tolerance": "—", "status": "in" if right >= 8 * n / 9 else "out"})
+pairs = F.s6_pairs(runs, runs_s2b, qm, 1)
+n = len(pairs)
+sc = [row["arms"].get("scratch") or row["arms"].get("scratch_structure") or {} for row, _ in pairs]
+exact = sum(bool(x.get("directions_right") and x.get("bodies_right") and x.get("exact_graph")) for x in sc)
+rep.append({"characteristic": "Directions, sensed bodies and springs all read exactly, one hidden (main)",
+            "nominal": f"≥ {8 * n / 9:.0f} of {n}", "actual": f"{exact} of {n}", "tolerance": "—",
+            "status": "in" if exact >= 8 * n / 9 else "out"})
+ran = [(row, told) for row, told in pairs if "scratch" in row["arms"]]
+ov = float(np.median([row["arms"]["scratch"]["over_exact_partial"] for row, _ in ran])) if ran else float("nan")
+rep.append({"characteristic": "From scratch ÷ the exact partial filter, one hidden (main, median)", "nominal": "≤ 1.5",
+            "actual": f"{ov:.3f} (built in {len(ran)} of {n})", "tolerance": "—",
+            "status": "in" if ran and len(ran) == n and ov <= 1.5 else "out"})
+ratio = [F.s6_excess(row, told, "scratch") / F.s6_excess(row, told, "told") for row, told in ran if told is not None]
+med = float(np.median(ratio)) if ratio else float("nan")
+rep.append({"characteristic": "From scratch ÷ told the structure (S2b), excess, one hidden (main, median)",
+            "nominal": "≤ 1.25", "actual": f"{med:.3f} ({len(ratio)} layouts)", "tolerance": "—",
+            "status": "in" if ratio and med <= 1.25 else "out"})
+beats = sum(row["arms"]["scratch"]["sensed"] < row["arms"]["sensed_only"]["sensed"] for row, _ in ran)
+rep.append({"characteristic": "From scratch beats the sensed bodies' own graph, one hidden (main)",
+            "nominal": f"{n} of {n}", "actual": f"{beats} of {n}", "tolerance": "—", "status": "in" if beats == n else "out"})
+viz.inspection_report(rep, title="S6 against its registered expectations")"""
+
+
 # --------------------------------------------------------------------------------------------------- S7
 
 S7_QUESTION = r"""## The question
@@ -717,7 +805,7 @@ viz.inspection_report(rep, title="S7d against its registered expectations")"""
 
 
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
-             "s4_transfer": s4, "s4b_kinds": s4b, "s7_goals": s7, "s7d_seek": s7d}
+             "s4_transfer": s4, "s4b_kinds": s4b, "s6_narrow": s6, "s7_goals": s7, "s7d_seek": s7d}
 
 
 if __name__ == "__main__":

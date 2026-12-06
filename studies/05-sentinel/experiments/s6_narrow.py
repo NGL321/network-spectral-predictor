@@ -19,8 +19,10 @@ The start reads S1's addendum's time-symmetric fit, x(t + L) + x(t - L) from x(t
               no spring (a balanced +-1 pattern on the sensed channels), the hidden body's frame turned until those
               motions move it as they move the others, the sensed channels paired into bodies by rank-one blocks, and
               the pairs ranked by their blocks, the learner's energy on the completed runs choosing how many to keep.
-  learning    The graph on those slots and pairs, the hidden vertices included, learned by S0's learner on the
-              completed training runs; at test, the hidden bodies withheld, it predicts through its own filter.
+  learning    The graph on those slots and pairs, the hidden vertex included, learned as S2b learns, from that
+              structure and its angles: the readout solved where the data are complete (the sensed bodies whose every
+              spring leads to a sensed body), then the angles by L-BFGS through the graph's own filter, on the sensed
+              copies' one-step prediction error; at test, the hidden body withheld, it predicts through its filter.
 
 Predictors of the sensed bodies' next tilts on the test runs:
 
@@ -28,7 +30,9 @@ Predictors of the sensed bodies' next tilts on the test runs:
   cva             subspace identification (`nsp.subspace`): canonical variate analysis of the sensed channels, its
                   order the canonical correlations above `cva_threshold`, its own steady filter: the black box
   sensed_only     the graph of the sensed bodies alone, its structure read the same way (no hidden vertices)
-  scratch         the graph from scratch, as above (one hidden body; with two, the completion's quality is reported)
+  scratch         the graph from scratch, as above, when the count says one hidden body (completing two bodies'
+                  channels, mixed by an unknown rotation of four dimensions, is not written: with two, the count and
+                  the black box are reported)
 S2b's `through_filter` on the same settings is the graph told the structure (its notebook joins them).
 """
 

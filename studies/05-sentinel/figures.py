@@ -68,11 +68,15 @@ DESCRIBE = {
     "runs": "single runs per layout and level, each run in every condition",
     "seek_after": "ticks of random pushes before the first choice", "every": "ticks between choices (the fit redone)",
     "rule": "which mode the chosen pushes drive (see *The question*)",
+    "rank_factor": "a hidden direction: a singular value of the residual above this many times the noise's",
+    "starts": "the completion's least squares, from this many starts",
+    "cva_past": "subspace identification: past and future windows (ticks)",
+    "cva_threshold": "subspace identification's order: canonical correlations above this",
 }
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
-                          "s5": "s5_scratch", "s7": "s7_goals", "s7a": "s7a_sampling", "s7b": "s7b_horizons",
-                          "s7d": "s7d_seek"},
+                          "s5": "s5_scratch", "s6": "s6_narrow", "s7": "s7_goals", "s7a": "s7a_sampling",
+                          "s7b": "s7b_horizons", "s7d": "s7d_seek"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
@@ -756,4 +760,122 @@ def s7d_table(runs):
                          f"{sum(bool(r['conditions'][c]['exact']) for r in sel)} of {len(sel)} | "
                          f"{viz.fmt(med('auroc'), 3)} | {viz.fmt(med('angle_deg'), 3)} | {viz.fmt(med('seen_least'), 3)} | "
                          f"{viz.fmt(med('push_power'), 3)} | {viz.fmt(med('swing'), 3)} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S6
+
+S6_ARMS = {"cva": "black box: subspace identification (CVA)", "sensed_only": "the sensed bodies' own graph",
+           "scratch": "from scratch: counted, completed, learned through its filter",
+           "told": "told the structure, learned through its filter (S2b)"}
+S6_COLOR = {"cva": C["out"], "sensed_only": C["off"], "scratch": C["nominal"], "told": C["spring"]}
+S6_HCOLOR = {1: C["nominal"], 2: C["out"]}
+
+
+def s6_pairs(runs, runs_s2b=None, q=None, h=None):
+    """(S6's row, S2b's row on the same seed, layout, level and hidden bodies, or None) for each setting."""
+    told = {(seed_of(r), row["layout"], float(row["q"]), tuple(row["hidden"])): row
+            for r in runs_s2b or [] for row in r["metrics"]["rows"]}
+    return [(row, told.get((seed_of(r), row["layout"], float(row["q"]), tuple(row["hidden"]))))
+            for r in runs for row in r["metrics"]["rows"]
+            if (q is None or float(row["q"]) == float(q)) and (h is None or len(row["hidden"]) == h)]
+
+
+def s6_excess(row, told, arm):
+    """An arm's error on the sensed bodies over the exact partial filter's, minus one; None where it did not run."""
+    if arm == "told":
+        return None if told is None else told["arms"]["through_filter"]["over_exact_partial"] - 1
+    a = row["arms"].get(arm)
+    return None if not isinstance(a, dict) or "over_exact_partial" not in a else a["over_exact_partial"] - 1
+
+
+def s6_count(runs):
+    """The residual's singular values over the noise's, every setting: what the sensed channels' fit cannot explain.
+    One line per setting, coloured by how many bodies were hidden; dotted, the threshold that counts a direction."""
+    qs = row_levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(6.2 * len(qs), 3.9), squeeze=False)
+    factor = float(runs[0]["meta"]["config"]["s6"]["rank_factor"])
+    for ax, q in zip(axes[0], qs):
+        right = {1: 0, 2: 0}
+        total = {1: 0, 2: 0}
+        for row, _ in s6_pairs(runs, None, q):
+            h = len(row["hidden"])
+            sv = np.array(row["arms"]["count"]["singular_over_median"])
+            ax.plot(np.arange(1, len(sv) + 1), sv, color=S6_HCOLOR[h], lw=1.0, alpha=0.6, marker="o", ms=2.5)
+            right[h] += bool(row["arms"]["count"]["right"])
+            total[h] += 1
+        ax.axhline(factor, color=C["actual"], lw=0.8, ls=":")
+        ax.set_yscale("log")
+        ax.set_xlabel("singular value of the residual, largest first")
+        ax.set_ylabel("over the noise's (median of the smaller half)")
+        ax.set_title(f"{level_name(runs, q).capitalize()} level: count right for one hidden in {right[1]} of "
+                     f"{total[1]}, for two in {right[2]} of {total[2]}", fontsize=10)
+        for h in (1, 2):
+            ax.plot([], [], color=S6_HCOLOR[h], label=f"{h} hidden {'body' if h == 1 else 'bodies'}")
+        ax.legend(fontsize=8.5, frameon=False)
+    fig.suptitle("Counting what it cannot see: the sensed channels' unexplained pull", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s6_arms(runs, runs_s2b=None):
+    """Each predictor's error on the sensed bodies over the exact filter given the same readings, each layout: a panel
+    per number hidden (rows) and level (columns); bars are medians."""
+    qs = row_levels(runs)
+    hs = sorted({len(r["hidden"]) for r in rows(runs)})
+    arms = list(S6_ARMS)
+    fig, axes = plt.subplots(len(hs), len(qs), figsize=(6.6 * len(qs), 1.0 * len(arms) * len(hs) + 2.2), sharey=True,
+                             squeeze=False)
+    for i, h in enumerate(hs):
+        for j, q in enumerate(qs):
+            ax = axes[i, j]
+            pairs = s6_pairs(runs, runs_s2b, q, h)
+            for y, arm in enumerate(arms):
+                v = [s6_excess(row, told, arm) for row, told in pairs]
+                v = 100 * np.array([x for x in v if x is not None])
+                if not len(v):
+                    ax.text(0.02, y, "not run", transform=ax.get_yaxis_transform(), fontsize=8.5, va="center",
+                            color=C["muted"])
+                    continue
+                ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=18, color=S6_COLOR[arm],
+                           alpha=0.85)
+                med = float(np.median(v))
+                ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S6_COLOR[arm], lw=2.4)
+                ax.text(1.01, y, viz.fmt(med, 3) + "%", transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
+            ax.set_xscale("symlog", linthresh=1.0)
+            ax.axvline(0, color=C["actual"], lw=0.8)
+            ax.set_title(f"{h} hidden · {level_name(runs, q)} level", fontsize=10)
+            ax.set_yticks(range(len(arms)))
+            ax.set_yticklabels([S6_ARMS[a] for a in arms], fontsize=8.5)
+            ax.set_ylim(len(arms) - 0.5, -0.6)
+            if i == len(hs) - 1:
+                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+    fig.suptitle("Predicting through a narrow band, from scratch", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s6_table(runs, runs_s2b=None):
+    """Per level and number hidden: the count, the structure read (one hidden), and each predictor's median excess."""
+    lines = [("| Level | Hidden | Count right | Directions, bodies, springs right | "
+              + " | ".join(S6_ARMS.values()) + " | Scratch ÷ told (excess, median) |"), "|---" * (5 + len(S6_ARMS)) + "|"]
+    for q in row_levels(runs):
+        for h in sorted({len(r["hidden"]) for r in rows(runs)}):
+            pairs = s6_pairs(runs, runs_s2b, q, h)
+            n = len(pairs)
+            count = sum(bool(row["arms"]["count"]["right"]) for row, _ in pairs)
+            sc = [row["arms"].get("scratch") or row["arms"].get("scratch_structure") for row, _ in pairs]
+            sc = [x for x in sc if x]
+            struct = (f"{sum(x['directions_right'] for x in sc)}, {sum(x['bodies_right'] for x in sc)}, "
+                      f"{sum(x['exact_graph'] for x in sc)} of {n}") if sc else "—"
+            cells = []
+            for arm in S6_ARMS:
+                v = [s6_excess(row, told, arm) for row, told in pairs]
+                v = [x for x in v if x is not None]
+                cells.append(f"{viz.fmt(100 * float(np.median(v)), 3)}%" if v else "—")
+            ratio = [s6_excess(row, told, "scratch") / s6_excess(row, told, "told") for row, told in pairs
+                     if s6_excess(row, told, "scratch") is not None and s6_excess(row, told, "told")]
+            lines.append(f"| {level_name(runs, q)} | {h} | {count} of {n} | {struct} | " + " | ".join(cells)
+                         + f" | {viz.fmt(float(np.median(ratio)), 3) if ratio else '—'} |")
     return Markdown("\n".join(lines))
