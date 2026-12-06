@@ -24,10 +24,9 @@ import time
 
 import numpy as np
 import torch
-from common import main
+from common import finished, main
 from g1_memory import data, tank_reference
 from g3s_true_axes import true_params
-
 from nsp import config, sheaf
 from nsp import pgraph as pg
 from nsp import pgraph_ss as ss
@@ -149,7 +148,7 @@ def run(cfg: dict, seed: int):
     rows = []
     for k in range(p["layouts"]):
         for q in p["levels"]:
-            rows += setting(cfg, seed, k, q)
+            rows += finished((k, q), lambda k=k, q=q: (setting(cfg, seed, k, q), {}))[0]
     summary = {}
     for q in p["levels"]:
         for h in p["hidden_counts"]:

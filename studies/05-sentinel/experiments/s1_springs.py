@@ -26,10 +26,9 @@ import time
 
 import numpy as np
 import torch
-from common import main
+from common import finished, main
 from g1_memory import data, tank_reference
 from g4_readout import READOUTS
-
 from nsp import config, metrics, sheaf
 from nsp import pgraph as pg
 from nsp import reservoir as rs
@@ -212,7 +211,7 @@ def run(cfg: dict, seed: int):
     rows = []
     for k in range(p["layouts"]):
         for q in p["levels"]:
-            row, _ = setting(cfg, seed, k, q)
+            row, _ = finished((k, q), lambda k=k, q=q: setting(cfg, seed, k, q))
             rows.append(row)
     summary = {}
     for q in p["levels"]:
