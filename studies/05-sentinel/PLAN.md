@@ -122,6 +122,23 @@ Changes). Over the nine layouts, at the main level:
 3. With one body never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs
    (median ratio of their errors on the sensed bodies).
 
+**S4a** (5 Dec, before the run). Each layout a target once, its source the seed's next layout; the target learned
+from its first 1 to 16 runs, from scratch or with the source's readout carried over. Over the nine layouts, at the
+main level:
+
+1. Carried over, the readout reaches 1.25 times what learning from scratch reaches with all 20 runs with at most a
+   third of the runs that learning from scratch needs to get there (median over layouts): the sentinel's test (3).
+2. With 4 runs, the carried readout beats learning from scratch in at least 7 of 9 layouts.
+3. With 16 runs, the carried readout is within 1.25 times what learning from scratch reaches with all 20 (median).
+
+**S4b** (5 Dec, before the run). Two kinds of body and two stiffnesses of spring mixed in a layout; one readout per
+kind learned on a home layout with the kinds known; on a new layout, gates choose among them. Over the nine
+layouts, at the main level:
+
+1. With 4 runs or more, the gates name every body's kind in at least 8 of 9 layouts.
+2. With 4 runs, the gated graph is within 1.25 times the stored readouts told every kind (median).
+3. With 4 runs, the gated graph beats learning from scratch (median).
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -160,4 +177,13 @@ Changes). Over the nine layouts, at the main level:
   20 training runs, without L-BFGS refinement: refinement moved the median learned/true ratio by 3% (1.09 to 1.06 at
   the main level) for a quarter more time per learning, which registered expectation 4 anticipated ("refining it
   adds little").
+- **5 Dec, S4, before it runs.** S4 is split in two. S4a carries a readout to a new layout of the same kinds. S4b
+  mixes kinds and gates among stored readouts. Smoke tests (seed 5, tiny runs) shaped both. Carried with its
+  angles poorly learned (one 140-tick run leaves them 10 to 36 degrees off), a fixed readout does far worse than
+  one re-solved on the run, so the carried graph's angles are learned by L-BFGS with the readout fixed. Readouts
+  stored from worlds of one kind alone did not carry to a mixed world even told every kind (thousands of percent):
+  a readout is tuned to its whole world's modes, so S4b learns one readout per kind (a family, in the energy above)
+  on a home layout where the kinds already mix and are known. Blended gates fit the training runs but not the test,
+  so each vertex then holds to its gate's choice; unbounded edge scales could shut an edge, so they stay between a
+  quarter and four times the stored springs', and the selection fit starts twice. S4b runs at the main level only.
 

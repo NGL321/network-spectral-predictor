@@ -19,8 +19,9 @@ From the new layout's first n training runs (n in `curve_runs`, the springs give
 
   gated     the stored readouts, held fixed; the angles from the closed-form start, then the angles, the vertices'
             gates and the edges' scales together by L-BFGS on the vertices' energy over the n runs; then each vertex
-            held to the kind its gate chose (a selection, not a blend) while the angles and scales settle. A scale
-            stays between a quarter and four times the stored springs' (`scale_of`)
+            held to the kind its gate chose (a selection, not a blend) while the angles and scales settle, from the
+            soft fit's scales and from scales of 1, keeping the better fit to the n runs. A scale stays between a
+            quarter and four times the stored springs' (`scale_of`)
   oracle    the stored readouts with every body's true kind and every spring's true scale; only the angles learned:
             the best the stored kinds allow
   scratch   S0's learner on the n runs alone, one readout for every body (`s4_transfer.scratch`)
@@ -213,7 +214,12 @@ def setting(cfg, seed, k, q):
         pi = torch.softmax(soft["a"], 1).numpy()
         chosen = torch.full((n, K), -20.0, dtype=torch.float64)
         chosen[np.arange(n), pi.argmax(1)] = 20.0
-        gated = fit_gated(g, Yn, b, Rs, soft["theta"], chosen, soft["u"], p["iterations"], free=("theta", "u"))
+        tries = [fit_gated(g, Yn, b, Rs, soft["theta"], chosen, u0, p["iterations"], free=("theta", "u"))
+                 for u0 in (soft["u"], torch.zeros(len(springs)))]          # from the soft fit's scales, and from 1
+        with torch.no_grad():
+            e = [float(pg.energy(Yn, predict_gated(g, Yn, b, Rs, t["theta"], t["a"], t["u"]), slice(0, m), b))
+                 for t in tries]
+        gated = tries[int(np.argmin(e))]                                    # the better fit to the n runs
         with torch.no_grad():
             yh = predict_gated(g, Yall, b, Rs, gated["theta"], gated["a"], gated["u"])
         sc = scale_of(gated["u"]).numpy()
