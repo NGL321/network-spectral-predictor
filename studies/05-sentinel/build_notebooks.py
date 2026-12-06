@@ -231,7 +231,7 @@ Every graph so far was handed its springs. The sentinel will not be: a new world
         code("F.s1_keep(runs);"),
         md("## Inspection report", slide=True),
         code(S1_REPORT),
-        md("<!-- S1_SAYS -->"),
+        md(S1_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -265,6 +265,30 @@ if "lagged" in F.s1_rankings(runs):
     rep.append({"characteristic": "Addendum: kept graph ÷ known springs' graph (excess, worse level, median)",
                 "nominal": "≤ 1.1", "actual": f"{lk:.3f}", "tolerance": "—", "status": "in" if lk <= 1.1 else "out"})
 viz.inspection_report(rep, title="S1 against its registered expectations")"""
+
+
+S1_SAYS = r"""## What this says
+
+**At the main level the springs are found, by both rankings.** The closed-form fit and the gated edges each put all eight springs above all seven other pairs in every one of the nine layouts (AUROC 1.000), and the learner's own energy kept exactly the eight springs in all nine: keeping one pair more or fewer raises it by 12.5% or more for the gated ranking (0.6% or more for the closed-form one). The graph kept is then the graph told the springs (the same pairs, learned the same way), so its excess is the known springs' exactly. At selection the gated edges' angles sit 0.02° to 0.07° from the springs' axes; the closed-form fit's 1.5° to 6°, which S0's learner then corrects.
+
+**At the quietest level both fail.** The closed-form fit's median AUROC is 0.70 (0.34 to 0.98 across layouts) and the gated edges' 0.79 (0.43 to 1.00). The energy kept exactly the springs in 0 and 2 of 9 layouts; over the nine, the closed-form ranking kept 25 pairs that are not springs and missed 20 springs (gated: 12 and 23). A missed spring is expensive here: the graph told the springs leaves 2.7% to 6.0% excess over the exact filter, and the kept graphs a median 152 times that (closed-form; 98 to 184 across layouts) and 128 times (gated). The energy offers no clear minimum either: one pair more or fewer moves it by about 0.2% (median).
+
+**Why, and the fix.** In the quiet world almost nothing new arrives from tick to tick, so each body's own past already predicts it, and asking tick by tick how one body's next reading depends on another's (Granger's question) has little to work with. The springs are still in the data. The time-symmetric fit, registered as an addendum after the first seed and before it ran, regresses $x(t+L)+x(t-L)$ on $x(t)$: exact in a world of undamped oscillators, and about $L^2=64$ times better conditioned than one tick's step. Run through the same selection it found the springs in all 18 settings: AUROC 1.000, exactly the springs kept in 9 of 9 layouts at each level, the kept graph the known one. Its separation is not marginal: the weakest spring's block is 530 to 840 times the strongest other pair's at the main level, and 1,090 to 1,490 times at the quietest (closed-form: 1.2 to 3.9 times, and 0.1 to 0.85, an overlap). Every spring's block comes out at the springs' common stiffness and every other pair's near zero (the right-hand panel), and its angles sit 0.007° to 0.026° from the springs' axes before any learning, as close as S0's learned edges (0.0099° at the main level). Like listening to a bell's ring over a second instead of a single click, the time-symmetric fit hears each spring's pull over many ticks.
+
+**As registered,** expectation 1 fails at the quietest level (median AUROC 0.70 against 0.99); 2, 3 and 4 hold (exactly the springs in 9 of 9 at the main level; the gated ranking at least as high in 9 and 8 of 9 layouts; the kept graph 1.000 times the known springs' excess). The addendum's three expectations hold (AUROC 1.000 at both levels; 9 of 9 at each level; 1.000 times).
+
+**The limit, up front.** The time-symmetric identity holds for undamped linear oscillators, which is this world. With damping or bending it is no longer exact, and a two-time fit ($x(t+L)$ from $x(t)$ and $x(t-L)$, exact for any linear world of second order) would replace it (`PLAN.md`). The gated edges assume nothing about the world's physics, and find the springs at the main level with angles nearly as good; they fail where the world is quiet.
+
+**For the rest of Part 3,** the time-symmetric fit is how the graph reads structure: S5 and S6 start from it, and S8 adds its pushes as regressors.
+
+## Next
+
+- **S2 · hidden bodies**: S2a (inference through the graph's own filter, running now), then S2b (learning bodies it never senses).
+
+## Log
+
+- **5 and 6 Dec, S1** (about 45 minutes a seed): seeds 0, 1 and 2 ran from three commits (`7d71e56`, `d265287`, `128a3b4`) as Part 3's code grew around them. None changed these arms; the addendum's ranking was added beside them. The graph told the springs, learned in every run, came out bit for bit the same in all 18 settings across those three commits and the addendum's (`86d1486`). Seed 2 was killed once for memory (too many jobs at once) and rerun from its start.
+- **6 Dec, S1L** (17 minutes a seed): all three seeds from `86d1486`."""
 
 
 # --------------------------------------------------------------------------------------------------- S2
