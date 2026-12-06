@@ -1,0 +1,13 @@
+{
+ "rerun_at": "6966696",
+ "rerun_utc": "2026-12-06T00:11:17+00:00",
+ "numbers": 1239,
+ "identical": 1239,
+ "max_abs": 0.0,
+ "max_rel": 0.0,
+ "rtol": 1e-09,
+ "beyond_rtol": [],
+ "one_side": [],
+ "shape": [],
+ "other": []
+}

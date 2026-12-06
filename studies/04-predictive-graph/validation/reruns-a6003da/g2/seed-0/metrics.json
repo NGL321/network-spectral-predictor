@@ -1,0 +1,419 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "one_step": {
+    "exact": {
+     "nll": -5.472186598000028,
+     "coverage": 0.9034043441938179,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.471158850422288,
+     "coverage": 0.9035087719298246,
+     "excess_nll": 0.0010277475777398237
+    },
+    "vertex": {
+     "nll": -5.354897484522249,
+     "coverage": 0.9008771929824562,
+     "excess_nll": 0.1172891134777787
+    },
+    "free": {
+     "nll": -5.465480062634257,
+     "coverage": 0.9027151211361738,
+     "excess_nll": 0.006706535365770705
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0013163229775954,
+     "spectrum_distance": 0.014314089696078244,
+     "coupling_error": 0.0019469708474656555
+    },
+    "tank_shared2": {
+     "var_ratio": 1.0012192844660488,
+     "spectrum_distance": 0.009162771272891248,
+     "coupling_error": 0.001576069835502398
+    },
+    "vertex_sense": {
+     "var_ratio": 0.9816688268709539,
+     "spectrum_distance": 0.030124333244142244,
+     "coupling_error": 0.12643642200312222
+    },
+    "free_sense": {
+     "var_ratio": 0.9995561553667084,
+     "spectrum_distance": 0.012569049529383524,
+     "coupling_error": 0.0025695470358198472
+    },
+    "free_reservoir": {
+     "var_ratio": 0.9987484362669207,
+     "spectrum_distance": 0.014275016556124235,
+     "coupling_error": 0.00279443207006732
+    }
+   },
+   "reservoir_noise_scale": 1.4971883704071514e-05,
+   "reservoir_share": 0.05324133547554181
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "one_step": {
+    "exact": {
+     "nll": -5.435762890420808,
+     "coverage": 0.9022765246449457,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.434914931724247,
+     "coverage": 0.9007518796992481,
+     "excess_nll": 0.0008479586965606245
+    },
+    "vertex": {
+     "nll": -5.347332615876014,
+     "coverage": 0.9009398496240602,
+     "excess_nll": 0.0884302745447938
+    },
+    "free": {
+     "nll": -5.430725514258611,
+     "coverage": 0.8995822890559733,
+     "excess_nll": 0.005037376162197127
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0009881769862523,
+     "spectrum_distance": 0.01916879420473394,
+     "coupling_error": 0.0030230393675103784
+    },
+    "tank_shared2": {
+     "var_ratio": 1.0027384823182592,
+     "spectrum_distance": 0.029577883429782063,
+     "coupling_error": 0.004248999461198718
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0340778202515732,
+     "spectrum_distance": 0.042838653724805865,
+     "coupling_error": 0.08279989358254858
+    },
+    "free_sense": {
+     "var_ratio": 1.0035210759800797,
+     "spectrum_distance": 0.012443539972090417,
+     "coupling_error": 0.006022167140980696
+    },
+    "free_reservoir": {
+     "var_ratio": 0.9993217865377345,
+     "spectrum_distance": 0.029046241041559458,
+     "coupling_error": 0.004274619084088505
+    }
+   },
+   "reservoir_noise_scale": 3.1415259702262784e-05,
+   "reservoir_share": 0.10811682559121151
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "one_step": {
+    "exact": {
+     "nll": -5.464812121414833,
+     "coverage": 0.899624060150376,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.463370971186964,
+     "coverage": 0.8986633249791145,
+     "excess_nll": 0.001441150227869059
+    },
+    "vertex": {
+     "nll": -5.326978646681954,
+     "coverage": 0.8960317460317461,
+     "excess_nll": 0.13783347473287932
+    },
+    "free": {
+     "nll": -5.45536995255461,
+     "coverage": 0.897765246449457,
+     "excess_nll": 0.009442168860222644
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0010901925341618,
+     "spectrum_distance": 0.01958378510154695,
+     "coupling_error": 0.0011011040215562003
+    },
+    "tank_shared2": {
+     "var_ratio": 1.0010044317577285,
+     "spectrum_distance": 0.02097240439639757,
+     "coupling_error": 0.0016698285873407407
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0527482221203237,
+     "spectrum_distance": 0.03156766635972098,
+     "coupling_error": 0.09897000495620073
+    },
+    "free_sense": {
+     "var_ratio": 0.9992468118180939,
+     "spectrum_distance": 0.014798209176484334,
+     "coupling_error": 0.00210163072755997
+    },
+    "free_reservoir": {
+     "var_ratio": 1.0005711722304398,
+     "spectrum_distance": 0.020306315553744934,
+     "coupling_error": 0.0033671242203477574
+    }
+   },
+   "reservoir_noise_scale": 1.5979628843549143e-05,
+   "reservoir_share": 0.04897087955004475
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "one_step": {
+    "exact": {
+     "nll": -5.420072578225232,
+     "coverage": 0.8967209690893901,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.419518505527898,
+     "coverage": 0.8987259816207185,
+     "excess_nll": 0.00055407269733454
+    },
+    "vertex": {
+     "nll": -5.317323374832996,
+     "coverage": 0.8970551378446115,
+     "excess_nll": 0.10274920339223659
+    },
+    "free": {
+     "nll": -5.414820130774972,
+     "coverage": 0.8965747702589808,
+     "excess_nll": 0.0052524474502604335
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0021944247193737,
+     "spectrum_distance": 0.010119910517507942,
+     "coupling_error": 0.004300864184808578
+    },
+    "tank_shared2": {
+     "var_ratio": 0.9998565061532746,
+     "spectrum_distance": 0.01811249881560515,
+     "coupling_error": 0.004629535165531329
+    },
+    "vertex_sense": {
+     "var_ratio": 0.967187656305367,
+     "spectrum_distance": 0.03726695294987769,
+     "coupling_error": 0.06816418532312755
+    },
+    "free_sense": {
+     "var_ratio": 0.9975310172212493,
+     "spectrum_distance": 0.024434268346895348,
+     "coupling_error": 0.005070717217625479
+    },
+    "free_reservoir": {
+     "var_ratio": 1.008182310570158,
+     "spectrum_distance": 0.02958889944568136,
+     "coupling_error": 0.005232127090434774
+    }
+   },
+   "reservoir_noise_scale": 3.256614786453165e-05,
+   "reservoir_share": 0.12430682151718181
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "one_step": {
+    "exact": {
+     "nll": -5.466122193289506,
+     "coverage": 0.8999791144527987,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.465355049931597,
+     "coverage": 0.8974937343358396,
+     "excess_nll": 0.0007671433579083953
+    },
+    "vertex": {
+     "nll": -5.340811281332393,
+     "coverage": 0.8953634085213033,
+     "excess_nll": 0.1253109119571123
+    },
+    "free": {
+     "nll": -5.455494356775666,
+     "coverage": 0.8951963241436925,
+     "excess_nll": 0.010627836513839917
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 0.9995160344678217,
+     "spectrum_distance": 0.022106895675194603,
+     "coupling_error": 0.0008915624255818938
+    },
+    "tank_shared2": {
+     "var_ratio": 1.0001630665320724,
+     "spectrum_distance": 0.03034858590582107,
+     "coupling_error": 0.0008912379702600247
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0050121478468839,
+     "spectrum_distance": 0.032559473296260695,
+     "coupling_error": 0.09186989377783994
+    },
+    "free_sense": {
+     "var_ratio": 0.9992157654647124,
+     "spectrum_distance": 0.01609010712901,
+     "coupling_error": 0.0010087923271156233
+    },
+    "free_reservoir": {
+     "var_ratio": 0.998437906008269,
+     "spectrum_distance": 0.021731258568756913,
+     "coupling_error": 0.001056973967363731
+    }
+   },
+   "reservoir_noise_scale": 1.545458237011678e-05,
+   "reservoir_share": 0.04808208422194201
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "one_step": {
+    "exact": {
+     "nll": -5.4278255350712,
+     "coverage": 0.9008980785296575,
+     "excess_nll": 0.0
+    },
+    "tank_shared2": {
+     "nll": -5.427235695636807,
+     "coverage": 0.9005012531328321,
+     "excess_nll": 0.0005898394343928359
+    },
+    "vertex": {
+     "nll": -5.3268261324517105,
+     "coverage": 0.8998538011695907,
+     "excess_nll": 0.10099940261948959
+    },
+    "free": {
+     "nll": -5.4229151779403555,
+     "coverage": 0.8987886382623225,
+     "excess_nll": 0.004910357130844645
+    }
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0026164225413596,
+     "spectrum_distance": 0.012537734267240893,
+     "coupling_error": 0.0033262795504696236
+    },
+    "tank_shared2": {
+     "var_ratio": 0.9998524451766828,
+     "spectrum_distance": 0.020666252614601928,
+     "coupling_error": 0.003672906009635434
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0081053496823713,
+     "spectrum_distance": 0.03248515166991533,
+     "coupling_error": 0.10572120903620716
+    },
+    "free_sense": {
+     "var_ratio": 1.0008629003335168,
+     "spectrum_distance": 0.01840366521624785,
+     "coupling_error": 0.004201722022035362
+    },
+    "free_reservoir": {
+     "var_ratio": 0.9982704374222836,
+     "spectrum_distance": 0.007639696006459487,
+     "coupling_error": 0.004297156777033543
+    }
+   },
+   "reservoir_noise_scale": 1.1258772971891309e-05,
+   "reservoir_share": 0.11317437715649668
+  }
+ ],
+ "summary": {
+  "1e-08": {
+   "excess_nll": {
+    "exact": 0.0,
+    "tank_shared2": 0.0010277475777398237,
+    "vertex": 0.1253109119571123,
+    "free": 0.009442168860222644
+   },
+   "coverage": {
+    "exact": 0.8999791144527987,
+    "tank_shared2": 0.8986633249791145,
+    "vertex": 0.8960317460317461,
+    "free": 0.897765246449457
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0010901925341618,
+     "spectrum_distance": 0.01958378510154695,
+     "coupling_error": 0.0011011040215562003
+    },
+    "tank_shared2": {
+     "var_ratio": 1.0010044317577285,
+     "spectrum_distance": 0.02097240439639757,
+     "coupling_error": 0.001576069835502398
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0050121478468839,
+     "spectrum_distance": 0.03156766635972098,
+     "coupling_error": 0.09897000495620073
+    },
+    "free_sense": {
+     "var_ratio": 0.9992468118180939,
+     "spectrum_distance": 0.014798209176484334,
+     "coupling_error": 0.00210163072755997
+    },
+    "free_reservoir": {
+     "var_ratio": 0.9987484362669207,
+     "spectrum_distance": 0.020306315553744934,
+     "coupling_error": 0.00279443207006732
+    }
+   }
+  },
+  "1e-07": {
+   "excess_nll": {
+    "exact": 0.0,
+    "tank_shared2": 0.0005898394343928359,
+    "vertex": 0.10099940261948959,
+    "free": 0.005037376162197127
+   },
+   "coverage": {
+    "exact": 0.9008980785296575,
+    "tank_shared2": 0.9005012531328321,
+    "vertex": 0.8998538011695907,
+    "free": 0.8987886382623225
+   },
+   "free_run": {
+    "true_model": {
+     "var_ratio": 1.0021944247193737,
+     "spectrum_distance": 0.012537734267240893,
+     "coupling_error": 0.0033262795504696236
+    },
+    "tank_shared2": {
+     "var_ratio": 0.9998565061532746,
+     "spectrum_distance": 0.020666252614601928,
+     "coupling_error": 0.004248999461198718
+    },
+    "vertex_sense": {
+     "var_ratio": 1.0081053496823713,
+     "spectrum_distance": 0.03726695294987769,
+     "coupling_error": 0.08279989358254858
+    },
+    "free_sense": {
+     "var_ratio": 1.0008629003335168,
+     "spectrum_distance": 0.01840366521624785,
+     "coupling_error": 0.005070717217625479
+    },
+    "free_reservoir": {
+     "var_ratio": 0.9993217865377345,
+     "spectrum_distance": 0.029046241041559458,
+     "coupling_error": 0.004297156777033543
+    }
+   }
+  }
+ },
+ "sigma": 0.001
+}

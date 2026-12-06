@@ -58,7 +58,7 @@ python experiments/run_all.py                       # A1 to A6, three seeds each
 cd ../03-reservoir
 python experiments/run_all.py && python build_notebooks.py --execute --html   # R1, R1w, R2 (5 minutes), N1 (30 minutes)
 cd ../04-predictive-graph
-python experiments/run_all.py && python build_notebooks.py --execute --html   # G1 (about 1.5 hours on 2 cores), G1s, G1b, G3 (about 1 hour), G3s, G3d (20 minutes), G4 (about 1 hour), G2
+python experiments/run_all.py && python build_notebooks.py --execute --html   # G1 (75 minutes on 2 cores), G1s, G1b (25), G3 (70), G3s, G3d (11), G4 (35 a seed, three seeds), G2 (8)
 python ../../tools/build_graph_walkthrough.py --html  # Part 2's walkthrough
 ```
 
@@ -162,6 +162,16 @@ Metrology terms, inverted on purpose: **actual** is the generated world (determi
   and runs perfect edges in N1's world of large swings.
 - `count_parameters` read a tank's Fourier kernel shape as the reservoir's size and miscounted tank readouts while G1
   ran; it now counts from the reservoirs themselves, and G1's notebook counts its graphs from the architecture.
+- Validation: eight of Part 2's ten runs were saved from a tree with uncommitted changes (`+dirty`). On 5 Dec each was
+  rerun from the committed code and compared number by number with the published one (`tools/compare_runs.py`). Six
+  reproduce bit for bit, G1 too apart from the readout counts above; G1s and G2 differ only in their last digits (at most
+  1.94e-8 and 1.3e-6 relative). The record, the reruns and the commands to check them are in
+  `studies/04-predictive-graph/validation/`; each published run's check sits beside it as `reproduced.json`, and the
+  notebooks' logs show it.
+- A run records the version of the code that ran: read from the package's own repository at the start of the run, so a
+  rerun written outside the repository no longer records `unknown`, and an edit made while a run is going no longer marks
+  it dirty (if the tree changed, `meta.json` says so as `code_at_save`). Runs that use PyTorch also record its version
+  and thread count. A notebook's log lists every run the notebook reads.
 - G2's reservoir-noise sampler keeps the senses' own white noise and lets the reservoirs supply only the rest of the
   one-step spread: sense noise is the readings' whole spectrum above about 0.05 cycles per tick.
 - PyTorch is an optional dependency (`graph`); everything else in `nsp` runs without it, and `tests/test_pgraph.py`
