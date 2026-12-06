@@ -32,11 +32,12 @@ import torch
 from common import finished, main
 from g1_memory import data, tank_reference
 from learner import finish, learn
+from s2_hidden import graph, learn_linear
+
 from nsp import config, sheaf
 from nsp import pgraph as pg
 from nsp import pgraph_ss as ss
 from nsp import reservoir as rs
-from s2_hidden import graph, learn_linear
 
 
 def filter_eval(g, Yc, train_all, test, b, Xq, sensed, prior, score):

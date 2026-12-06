@@ -735,6 +735,37 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
     return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn, grid, mus, U)}
 
 
+def predict_with(g: Graph, Y: torch.Tensor, burn: int, Rv: torch.Tensor, params: Params | None = None,
+                 mask=None, U=None) -> torch.Tensor:
+    """Every vertex's prediction with a readout given, not solved: Rv (copies or 1, f, k), as `forward` returns it,
+    say from another layout (transfer). Index t of the result predicts t + 1."""
+    fv, _, _, _ = g.vertices(Y, slice(None), burn, params, mask, U=U)
+    R = Rv[:1].expand(fv.shape[1], -1, -1) if g.share else Rv
+    return torch.einsum("vfd,bvft->bvdt", R, fv).reshape(Y.shape)
+
+
+def train_with(g: Graph, Y: torch.Tensor, runs, burn: int, Rv: torch.Tensor, steps: int = 60, lr: float = 0.003,
+               U=None) -> dict:
+    """Learn the edges with the vertices' readout given (`predict_with`): Adam on the vertices' energy over `runs`.
+    Nothing is solved on the runs, so none is held out. Keeps the best maps seen. Returns the curve."""
+    leaves = [t.clone().requires_grad_(True) for t in g.params.tensors()]
+    opt = torch.optim.Adam(leaves, lr=lr)
+    best, curve = (float("inf"), None), []
+    for step in range(steps + 1):
+        opt.zero_grad()
+        p = Params(*leaves)
+        e = energy(Y, predict_with(g, Y, burn, Rv, p, U=U), runs, burn)
+        curve.append(float(e.detach()))
+        if curve[-1] < best[0]:
+            best = (curve[-1], p.detached())
+        if step == steps:
+            break
+        e.backward()
+        opt.step()
+    g.params = best[1]
+    return {"curve": curve, "best": best[0]}
+
+
 # --------------------------------------------------------------------------------------------------- cross-fitting
 
 def parts(runs: int, count: int) -> list[np.ndarray]:

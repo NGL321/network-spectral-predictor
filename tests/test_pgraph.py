@@ -495,6 +495,22 @@ def test_the_sensed_error_through_the_filter_is_the_filters_and_has_a_gradient()
     assert np.allclose(theta.grad.numpy(), th.grad.numpy(), rtol=1e-9, atol=1e-20)
 
 
+def test_a_readout_given_predicts_what_the_solved_one_did_and_lets_the_edges_learn():
+    """`predict_with` the readout `forward` solved gives `forward`'s predictions; `train_with` that readout held fixed
+    lowers the energy from a start turned off the springs."""
+    rng = np.random.default_rng(24)
+    g, Y, out = _linear_g4(rng, T=200, runs=4)
+    with torch.no_grad():
+        again = pg.predict_with(g, Y, 20, out["Rv"])
+    assert torch.allclose(again, out["yhat"], atol=1e-12)
+    th = pg.angles(g.params).detach()
+    g.params = pg.at_angles(g.params, th + 0.05)
+    with torch.no_grad():
+        e0 = float(pg.energy(Y, pg.predict_with(g, Y, 20, out["Rv"]), slice(0, 4), 20))
+    res = pg.train_with(g, Y, slice(0, 4), 20, out["Rv"], steps=30, lr=0.01)
+    assert res["best"] < 0.9 * e0
+
+
 def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
     """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
     matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,
