@@ -475,3 +475,10 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   first is not the fit's form but the signal from what the graph cannot see. S9c therefore runs at 0.1/s only; the
   sentinel at 0.3/s would need more than S8 has (more runs, or a count that can see a weaker direction), which is
   Noah's call.
+- **6 Dec, S9b's smoke test, seen after its expectations were registered** (`aad88ce`). Seed 0's first layout at the
+  main level, 0.3/s, with the runs halved (10 training runs, 4 test) and the machine shared with S3: Part 1's tank
+  readout 0.96% over the exact filter of the damped world, the graph along the true axes 0.78%, the learned graph
+  5.99%, its edges 0.64° off (S0's, without friction and from twice the runs: about 0.01°). The graph can carry the
+  damped world (the true axes do); learning its angles is what friction makes hard, as S9a's fits suggested. If the
+  full run agrees, expectations 1 to 3 fail at 0.3/s. The setting took 28 minutes and peaked at 1.7 GB; alone and at
+  full size it should take about 5 minutes and 3.4 GB, so S9b should take about three hours.
