@@ -334,16 +334,18 @@ def gains(lg: LinearGraph, sensed: np.ndarray, sigma2, prior: float, T: int) -> 
     return out
 
 
-def sensed_error(g: pg.Graph, theta, r, r0, X: torch.Tensor, sensed: np.ndarray, G: list, burn: int):
+def sensed_error(g: pg.Graph, theta, r, r0, X: torch.Tensor, sensed: np.ndarray, G: list, burn: int,
+                 U: torch.Tensor | None = None):
     """The sensed copies' one-step prediction error through the graph's own filter (its gains `G` held fixed), mean
     over runs, sensed copies and the ticks after `burn`: what the graph predicts of what it senses, with what it
-    cannot sense inferred tick by tick. Differentiable in theta, r and r0. X (runs, Q, T) readings.
+    cannot sense inferred tick by tick. Differentiable in theta, r and r0. X (runs, Q, T) readings; with commands,
+    U (runs, Q, T) the copies' known commands, entering their last channel at their own tick (as in `kalman`).
 
     The tanks are one small recursion per copy and channel and the readout is shared, so a tick costs Q C N^2, not
     D^2: z' = A z + B1 x^ + B2 x with x^ = R z + r0, B1 x^ writing x^ into each copy's first channel and K x^ into its
     second, B2 x writing K^2 x into its third. `torch_model` builds the same matrices whole."""
-    if g.commands:
-        raise ValueError("written for graphs without commands")
+    if g.commands and U is None:
+        raise ValueError("a graph that reads its commands needs them (U)")
     Wc, uc, N, C, Q, hops = _structure(g)
     dt = torch.float64
     Wc, uc = torch.as_tensor(Wc, dtype=dt), torch.as_tensor(uc, dtype=dt)
@@ -355,18 +357,26 @@ def sensed_error(g: pg.Graph, theta, r, r0, X: torch.Tensor, sensed: np.ndarray,
     Gz = [torch.as_tensor(x[:S]) for x in G]
     Gx = [torch.as_tensor(x[S:]) for x in G]
 
-    def write(xhat, xprev):
+    zero = torch.zeros(runs, Q, dtype=dt)
+
+    def write(xhat, xprev, t):
         cols = [xhat, xhat @ K.T] + ([xprev @ K2.T] if hops == 2 else [])
+        if g.commands:
+            cols.append(torch.as_tensor(U[:, :, t], dtype=dt))           # the command of this tick, known
         return torch.stack(cols, 2)[..., None] * uc                    # (runs, Q, C, N)
 
     x = torch.ones(runs, Q, dtype=dt) * r0                             # x(0) ~ N(r0 1, prior I)
-    z = write(x, torch.zeros(runs, Q, dtype=dt))
-    z = torch.cat([z[:, :, :1], torch.zeros_like(z[:, :, 1:])], 2)    # at t = 0 the tanks hold the first states only
+    z = write(x, zero, 0)
+    keep = torch.zeros(C, dtype=dt)                                    # at t = 0 the tanks hold the first states only,
+    keep[0] = 1.0                                                      # and the first command
+    if g.commands:
+        keep[C - 1] = 1.0
+    z = z * keep[None, None, :, None]
     total, count = 0.0, 0
     for t in range(T):
         if t > 0:
             xhat = torch.einsum("bqk,k->bq", z.reshape(runs, Q, C * N), r) + r0
-            z = torch.einsum("ij,bqcj->bqci", Wc, z) + write(xhat, x)
+            z = torch.einsum("ij,bqcj->bqci", Wc, z) + write(xhat, x, t)
             x = xhat
         e = X[:, obs, t] - x[:, obs]
         if t > burn:

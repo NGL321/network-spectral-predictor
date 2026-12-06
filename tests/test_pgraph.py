@@ -547,3 +547,42 @@ def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_inp
     assert np.allclose(pred, ss.teacher_forced(lg, Xq, Uq), atol=1e-11)
     err = lambda yhat: float(((Y[..., 21:] - yhat[..., 20:-1]) ** 2).mean())
     assert err(out["yhat"]) < 0.95 * err(out0["yhat"])         # knowing its pushes, the graph predicts better
+
+
+def test_the_sensed_error_through_the_filter_reads_known_commands_as_the_filter_does():
+    """With commands (pushes the graph knows it made), `sensed_error` is still the sensed copies' error of the graph's
+    own filter, `kalman` given the same commands, one body hidden."""
+    from nsp import config, sphere
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(24)
+    n, T, runs = 4, 200, 4
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi, Gam = sheaf.exact_step_driven(w, P, edges, [0, 2])
+    Ucmd = rng.normal(0.0, 0.05, (runs, T - 1, 4))
+    X = rs.simulate_driven(Phi, Gam, sphere.initial_states(n, runs, 0.1, rng, w.omega0), Ucmd, 1e-7, rng)
+    Y = torch.from_numpy((X[..., rs.position_index(n)].reshape(runs, T, n, 2)
+                          + rng.normal(0.0, 1e-3, (runs, T, n, 2))).transpose(0, 2, 3, 1).copy())
+    U = torch.zeros(runs, n, 2, T, dtype=torch.float64)
+    U[:, 0, :, :-1] = torch.from_numpy(Ucmd[:, :, 0:2].transpose(0, 2, 1))
+    U[:, 2, :, :-1] = torch.from_numpy(Ucmd[:, :, 2:4].transpose(0, 2, 1))
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    g = pg.Graph.make(pg.Spec.build(n, edges, "diff"), n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now",
+                      mu=math.inf, commands=True)
+    g.params = pg.granger_init(g, Y, slice(0, runs), 20, rng, U)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20, U=U)
+    lg = ss.linear_graph(g, out["Rv"])
+    Xq, Uq = Y.numpy().reshape(runs, 2 * n, T), U.numpy().reshape(runs, 2 * n, T)
+    sensed = np.ones(2 * n, bool)
+    sensed[2:4] = False
+    prof = ss.innovations(Y, out["yhat"], 20)
+    pred, _ = ss.kalman(lg, Xq, sensed, prof, 1e-2, U=Uq)
+    obs = np.flatnonzero(sensed)
+    ref = ((Xq[:, obs, 21:] - pred[:, obs, 20:-1]) ** 2).mean()
+    G = ss.gains(lg, sensed, prof, 1e-2, T)
+    r, r0 = torch.as_tensor(lg.R[0, :lg.C * lg.N]), torch.tensor(lg.r0, dtype=torch.float64)
+    loss = ss.sensed_error(g, pg.angles(g.params).detach(), r, r0, torch.as_tensor(Xq), sensed, G, 20,
+                           U=torch.as_tensor(Uq))
+    assert float(loss) == pytest.approx(ref, rel=1e-12)
