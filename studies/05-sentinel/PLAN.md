@@ -233,6 +233,19 @@ layouts, at 20 runs, at each level:
 5. Friction does not hide the springs: under every friction, every fit keeps median AUROC 1.000 and exactly the
    springs in at least 8 of 9 layouts.
 
+**S9b, the graph's own prediction in a damped world** (6 Dec, before the run; see Changes). S0's world, layouts,
+runs, graph and learner, every body sensed and the springs known, with friction the same for every body at 0.1/s
+and 0.3/s; S0's chosen learner (`crossfit`) and the true axes, scored against the exact Kalman filter of the damped
+world; S0's results are the undamped baseline (the same draws without friction). Registered before any of its
+results, its smoke test included. Over the nine layouts, at each level:
+
+1. The learned graph's excess over the exact filter is at most twice S0's at 0.1/s and at most three times at 0.3/s
+   (medians).
+2. Learning still costs little: the learned edges' excess is at most 1.25 times the true axes' (median ratio), at
+   each friction.
+3. The learned edges' angle error grows as the closed-form fits that allow for friction did in S9a: at most 4 times
+   S0's at 0.1/s and 12 times at 0.3/s (medians).
+
 **S9c, the sentinel in a damped world** (6 Dec, before the run; see Changes). S8 as it stands, its time-symmetric fit
 included, on S8's world, layouts (seeds 6, 7 and 8), runs and band, with friction the same for every body at 0.1/s;
 S8's results are the baseline (the same draws without friction). Seen before registering: S8's structure reading on

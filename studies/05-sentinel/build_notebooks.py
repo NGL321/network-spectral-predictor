@@ -1269,10 +1269,72 @@ S9A_SAYS = r"""## What this says
 - **6 Dec, S9a**: all three seeds from `624120f`, about two seconds each (closed form)."""
 
 
+# --------------------------------------------------------------------------------------------------- S9b
+
+S9B_QUESTION = r"""## The question
+
+**Noah's question about dissipation, asked of the world.** The graph's memory is its tanks: each vertex's reservoir rings at the training runs' own periods and forgets at its own fixed rate (`ring_decay`), whatever the world does. In a world with friction the swing itself fades,
+
+$$\ddot x=-\underbrace{K\,x}_{\text{pendulums and springs}}-\underbrace{\gamma\,\dot x}_{\text{friction}}+\text{jolts},\qquad \underbrace{\lVert x(t)\rVert}_{\text{the free swing}}\;\propto\;e^{-\gamma t/2},$$
+
+so a run says less about the world as it goes: at $\gamma=0.1$/s a run keeps about a fifth of its swing, at $0.3$/s 1 to 2%, and the motion is soon what the jolts sustain. Can a reservoir whose memory has its own schedule still predict a world that forgets on another?
+
+**The setting is S0's**, every body sensed and the springs known: difference edges along the springs, split vertices, two hops, a linear readout; its edges learned as S0 learns them (60 Adam steps on the energy cross-fitted over all twenty training runs) and set along the true axes, with Part 1's tank readout beside them. Every predictor is scored against the exact Kalman filter **of the damped world**, on the clean next tilt; S0's own results are the undamped baseline, from the same draws.
+
+**Expectations, registered before the run** (`PLAN.md`), over the nine layouts at each level: (1) the learned graph's excess over the exact filter is at most twice S0's at 0.1/s and three times at 0.3/s (medians); (2) learning still costs little: learned ÷ true axes at most 1.25; (3) the learned edges' angle error grows as the closed-form fits that allow for friction did in S9a: at most 4 times S0's at 0.1/s and 12 times at 0.3/s."""
+
+
+def s9b():
+    return [
+        md(f"""# S9b · The graph's own prediction in a damped world
+{TAG}
+
+The second part of Noah's damped world. S9a asked whether the springs can still be read; here the graph itself, learned as S0 learns it, predicts a world that loses energy."""),
+        headers("Part 3, S9 (the damped world), part b: S0's world, layouts, runs and graph, every body sensed, with friction.",
+                PART2 + " S0: learned from all twenty runs, the edges cost 1.09 times the true axes' excess.",
+                SENTINEL, "S0's learner and the true axes against the exact filter of a world with friction, at two "
+                "frictions, with S0 as the undamped baseline."),
+        setup_cell("s9b", IMPORTS),
+        code('F.ledger("s9b")'),
+        md(S9B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s9b")\nruns_s0 = F.ensure_results("s0")'),
+        md("## The headline", slide=True),
+        code("F.s9b_excess(runs, runs_s0);"),
+        code("F.s9b_table(runs, runs_s0)"),
+        md("## Inspection report", slide=True),
+        code(S9B_REPORT),
+        md("<!-- S9B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S9B_REPORT = r"""import numpy as np
+rep = []
+for q in F.row_levels(runs):
+    lv = F.level_name(runs, q)
+    base = F.s9b_rows(runs, runs_s0, q, 0)
+    ex0 = float(np.median([F.s0_value(r, "crossfit") for r in base]))
+    an0 = float(np.median([r["arms"]["crossfit"]["median_angle_deg"] for r in base]))
+    for g, mark, amark in ((0.1, 2, 4), (0.3, 3, 12)):
+        sel = F.s9b_rows(runs, runs_s0, q, g)
+        if not sel:
+            continue
+        ex = float(np.median([F.s0_value(r, "crossfit") for r in sel])) / ex0
+        rat = float(np.median([F.s0_value(r, "crossfit") / F.s0_value(r, "true") for r in sel]))
+        an = float(np.median([r["arms"]["crossfit"]["median_angle_deg"] for r in sel])) / an0
+        rep.append({"characteristic": f"(1) Learned graph's excess over S0's, {g:g}/s ({lv})", "nominal": f"≤ {mark}",
+                    "actual": f"{ex:.2f}", "tolerance": "—", "status": "in" if ex <= mark else "out"})
+        rep.append({"characteristic": f"(2) Learned ÷ true axes, {g:g}/s ({lv}, median)", "nominal": "≤ 1.25",
+                    "actual": f"{rat:.3f}", "tolerance": "—", "status": "in" if rat <= 1.25 else "out"})
+        rep.append({"characteristic": f"(3) Learned edges' angle error over S0's, {g:g}/s ({lv})", "nominal": f"≤ {amark}",
+                    "actual": f"{an:.2f}", "tolerance": "—", "status": "in" if an <= amark else "out"})
+viz.inspection_report(rep, title="S9b against its registered expectations")"""
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
              "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8,
-             "s9a_fits": s9a}
+             "s9a_fits": s9a, "s9b_damped": s9b}
 
 
 if __name__ == "__main__":
