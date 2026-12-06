@@ -767,9 +767,10 @@ def main():
             subprocess.run([sys.executable, "-m", "nbconvert", "--to", "notebook", "--execute", "--inplace",
                             "--ExecutePreprocessor.timeout=600", str(path)], check=True, cwd=OUT)
         if args.html:
-            (OUT / "html").mkdir(exist_ok=True)
-            subprocess.run([sys.executable, "-m", "nbconvert", "--to", "html", "--no-input",
-                            "--output-dir", str(OUT / "html"), str(path)], check=True, cwd=OUT)
+            # math as SVG paths, so it renders where web fonts are blocked
+            from nsp.export import export_html
+
+            export_html(path, OUT / "html", no_input=True, cwd=OUT)
 
 
 if __name__ == "__main__":

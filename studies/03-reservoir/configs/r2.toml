@@ -1,0 +1,28 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]
+
+[r2]
+# R1's world and data (named random streams: the same layouts and runs as R1 at these two levels)
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 4
+amplitude = 0.1
+noise = 0.01
+q_levels = [1e-8, 1e-7]              # the quietest level and the main one, in R1's order
+burn = 256
+steps = 656
+train_runs = 20
+test_runs = 10
+traces = 7                           # octave decays at 1, 2, 4, ..., 64 ticks (both tanks)
+ring_decay = 32.0                    # the ringing tank's three modes fade over 32 ticks; periods from the data's band
+horizons = [1, 4, 16, 64]            # steps ahead (64 ticks = 3.2 s, about one lone-pendulum period)
+reaches = [1, 2, 3, 5]               # powers of the lens in the readout (5 = every body of a 6-body layout)
+lens_scale = 4.0                     # the lens is divided by this fixed number in every layout (conditioning)

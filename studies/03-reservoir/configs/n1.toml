@@ -1,0 +1,42 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]
+
+[n1]
+n = 6
+chords = 2
+layouts = 2                          # per world and seed
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # of the training runs, held out to stop the trained networks early
+test_runs = 10
+noise = 0.01                         # sense noise, fraction of the swing
+horizons = [1, 16]                   # steps ahead
+traces = 7                           # the tank: octave decays at 1, 2, 4, ..., 64 ticks
+ring_decay = 32.0                    # plus three ringing modes in the training data's band, fading over 32 ticks
+lens_scale = 4.0                     # the lens divided by this in every layout (conditioning only)
+reach = 2                            # hops through the lens the readouts see
+# the linear control: R1's world (its first layouts and runs at the main level)
+linear_box = 2.0
+linear_min_sep = 0.45
+linear_amplitude = 0.1
+linear_q = 1e-7
+# large swings: stage 1.5's A4 world (RATTLE), no jolts
+swing_box = 3.0                      # pivots further apart, so bobs swinging 0.5 rod lengths do not meet
+swing_min_sep = 0.9
+swing_amplitudes = [0.1, 0.3, 0.5]   # tilt scale, rod lengths (0.5 is about 30 degrees)
+substeps = 50                        # RATTLE substeps per sample
+# readouts
+random_units = 1024                  # fixed random ReLU (or leaky) units (256 barely helped in a trial)
+hidden_units = 128                   # trained network's hidden units
+leaky_slope = 0.01
+epochs = 150
+batch = 256
+patience = 15                        # epochs without improvement on the held-out runs before stopping
+learning_rate = 3e-3                 # Adam; 1e-3 did slightly worse in a trial at the largest swing

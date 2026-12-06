@@ -7,6 +7,7 @@ figures.py and build_notebooks.py. Notebooks only display and trigger; the machi
 
 from __future__ import annotations
 
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from . import config, viz
+from .export import export_html
 from .results import load_runs
 
 
@@ -49,20 +51,54 @@ class Study:
         return viz.ledger(rows)
 
 
+def _up(x: float) -> str:
+    """x rounded up to two significant digits, so that "within" stays true."""
+    if x <= 0:
+        return "0"
+    e = math.floor(math.log10(x)) - 1
+    return f"{math.ceil(round(x / 10 ** e, 9)) * 10 ** e:.2g}"
+
+
+def reproduced(rec: dict | None) -> str:
+    """One line on a rerun's check of a run (`tools/compare_runs.py --record`), for the log."""
+    if not rec:
+        return ""
+    head = f"at `{rec['rerun_at']}` ({rec['rerun_utc'][:10]}): "
+    n, same = rec["numbers"], rec["identical"]
+    loose = rec["one_side"] or rec["shape"] or rec["other"]
+    line = head + (f"all {n:,} numbers identical" if same == n else
+                   f"{same:,} of {n:,} numbers identical, the rest within {_up(rec['max_rel'])} relative")
+    if loose:
+        line += f"; {len(loose)} entries on one side only or of another shape or kind"
+    ex = rec.get("expected")
+    if ex and ex["differ"]:
+        line += f"; {len(ex['differ'])} differ as expected: {ex['note']}"
+    return line
+
+
 def log(runs: list[dict]):
+    """Each run's provenance: seed (and experiment, when the runs come from several), the code version it ran at, when,
+    the libraries, and a rerun's check of it, if one was recorded."""
     from IPython.display import Markdown
-    lines = ["| Seed | Code version | Run at (UTC) | Python | NumPy | SciPy |", "| --- | --- | --- | --- | --- | --- |"]
+    many = len({r["dir"].parent.name for r in runs}) > 1
+    checked = any(r.get("reproduced") for r in runs)
+    cols = (["Experiment"] if many else []) + ["Seed", "Code version", "Run at (UTC)", "Python", "NumPy", "SciPy"] + \
+        (["Reproduced"] if checked else [])
+    lines = ["| " + " | ".join(cols) + " |", "|" + " --- |" * len(cols)]
     for r in runs:
         m = r["meta"]
-        lines.append(f"| {r['dir'].name.split('-')[1]} | `{m['code']}` | {m['time_utc']} | {m['python']} | "
-                     f"{m['numpy']} | {m['scipy']} |")
+        name = r["dir"].parent.name
+        cells = ([name[:1].upper() + name[1:]] if many else []) + \
+            [r["dir"].name.split("-")[1], f"`{m['code']}`", m["time_utc"], m["python"], m["numpy"], m["scipy"]] + \
+            ([reproduced(r.get("reproduced"))] if checked else [])
+        lines.append("| " + " | ".join(cells) + " |")
     return Markdown("\n".join(lines))
 
 
 def spread(values) -> str:
     """'mean (min to max)' across seeds."""
     v = np.asarray(values, float)
-    if len(v) == 1:
+    if len(v) == 1 or np.all(v == v[0]):
         return viz.fmt(v[0])
     return f"{viz.fmt(v.mean())} ({viz.fmt(v.min())} to {viz.fmt(v.max())})"
 
@@ -135,7 +171,5 @@ def build(study_root, notebooks: dict, names=None, execute: bool = False, html: 
             subprocess.run([sys.executable, "-m", "nbconvert", "--to", "notebook", "--execute", "--inplace",
                             "--ExecutePreprocessor.timeout=600", str(path)], check=True, cwd=out)
         if html:
-            (out / "html").mkdir(exist_ok=True)
-            subprocess.run([sys.executable, "-m", "nbconvert", "--to", "html", "--no-input",
-                            "--output-dir", str(out / "html"), str(path)], check=True, cwd=out)
+            export_html(path, out / "html", no_input=True, cwd=out)
     return paths

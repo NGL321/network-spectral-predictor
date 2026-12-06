@@ -1,0 +1,554 @@
+{
+ "rows": [
+  {
+   "seed": 2,
+   "world": "linear",
+   "layout": 0,
+   "h": 1,
+   "clean": {
+    "lin_shared": 0.1286305503986992,
+    "lin_full": 0.13023211011476868,
+    "relu_fixed": 0.17138269450116742,
+    "leaky_fixed": 0.17138269450119797,
+    "relu_trained": 0.13094066711491756,
+    "leaky_trained": 0.13049445708474885
+   },
+   "never_active": {
+    "relu_fixed": 0.0078125,
+    "leaky_fixed": 0.0078125,
+    "relu_trained": 0.265625,
+    "leaky_trained": 0.0390625
+   },
+   "epochs": {
+    "relu_trained": 42,
+    "leaky_trained": 31
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8485.41874909318,
+   "oracle": 0.12774227425536527
+  },
+  {
+   "seed": 2,
+   "world": "linear",
+   "layout": 0,
+   "h": 16,
+   "clean": {
+    "lin_shared": 0.3450924942386825,
+    "lin_full": 0.35113810666437945,
+    "relu_fixed": 0.4396060768286012,
+    "leaky_fixed": 0.43960607682073854,
+    "relu_trained": 0.36063157129220164,
+    "leaky_trained": 0.36039088565533706
+   },
+   "never_active": {
+    "relu_fixed": 0.0048828125,
+    "leaky_fixed": 0.0048828125,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0078125
+   },
+   "epochs": {
+    "relu_trained": 20,
+    "leaky_trained": 28
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8483.02984970725,
+   "oracle": 0.34345399533079496
+  },
+  {
+   "seed": 2,
+   "world": "linear",
+   "layout": 1,
+   "h": 1,
+   "clean": {
+    "lin_shared": 0.12993285011773095,
+    "lin_full": 0.13150563814500768,
+    "relu_fixed": 0.16405036242254506,
+    "leaky_fixed": 0.16405036242407853,
+    "relu_trained": 0.13247192246507447,
+    "leaky_trained": 0.13233067907889867
+   },
+   "never_active": {
+    "relu_fixed": 0.00390625,
+    "leaky_fixed": 0.00390625,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 17,
+    "leaky_trained": 22
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 7937.185875489337,
+   "oracle": 0.1290215664257851
+  },
+  {
+   "seed": 2,
+   "world": "linear",
+   "layout": 1,
+   "h": 16,
+   "clean": {
+    "lin_shared": 0.3402652814954737,
+    "lin_full": 0.34613394974791245,
+    "relu_fixed": 0.4211145036084639,
+    "leaky_fixed": 0.42111450361383457,
+    "relu_trained": 0.3497392308747551,
+    "leaky_trained": 0.35076828750244005
+   },
+   "never_active": {
+    "relu_fixed": 0.0068359375,
+    "leaky_fixed": 0.0068359375,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 18,
+    "leaky_trained": 18
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 7922.059520052707,
+   "oracle": 0.33639521930737015
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.1",
+   "layout": 0,
+   "h": 1,
+   "clean": {
+    "lin_shared": 0.526756844628679,
+    "lin_full": 0.5180788084714452,
+    "relu_fixed": 0.4741616084538858,
+    "leaky_fixed": 0.4741616084553935,
+    "relu_trained": 0.47269271599751916,
+    "leaky_trained": 0.4772129379007179
+   },
+   "never_active": {
+    "relu_fixed": 0.0107421875,
+    "leaky_fixed": 0.0107421875,
+    "relu_trained": 0.3203125,
+    "leaky_trained": 0.2421875
+   },
+   "epochs": {
+    "relu_trained": 60,
+    "leaky_trained": 67
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8270.648317040272
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.1",
+   "layout": 0,
+   "h": 16,
+   "clean": {
+    "lin_shared": 8.582651421241396,
+    "lin_full": 8.310408077143947,
+    "relu_fixed": 5.625430898635593,
+    "leaky_fixed": 5.625430898732956,
+    "relu_trained": 5.980690977363176,
+    "leaky_trained": 5.94480041640102
+   },
+   "never_active": {
+    "relu_fixed": 0.0048828125,
+    "leaky_fixed": 0.0048828125,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 38,
+    "leaky_trained": 65
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8281.834598089115
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.1",
+   "layout": 1,
+   "h": 1,
+   "clean": {
+    "lin_shared": 0.6122279297715929,
+    "lin_full": 0.6104213435693426,
+    "relu_fixed": 0.5883284480980225,
+    "leaky_fixed": 2.7824879290056717,
+    "relu_trained": 0.5476956452409255,
+    "leaky_trained": 0.5419389452115821
+   },
+   "never_active": {
+    "relu_fixed": 0.001953125,
+    "leaky_fixed": 0.001953125,
+    "relu_trained": 0.234375,
+    "leaky_trained": 0.2421875
+   },
+   "epochs": {
+    "relu_trained": 56,
+    "leaky_trained": 75
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8985.629963300382
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.1",
+   "layout": 1,
+   "h": 16,
+   "clean": {
+    "lin_shared": 14.854358161570282,
+    "lin_full": 15.104774884355798,
+    "relu_fixed": 10.429465594812202,
+    "leaky_fixed": 10.429465594783089,
+    "relu_trained": 10.564231587657607,
+    "leaky_trained": 10.474750114516787
+   },
+   "never_active": {
+    "relu_fixed": 0.0029296875,
+    "leaky_fixed": 0.0029296875,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 35,
+    "leaky_trained": 39
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 8945.578508057448
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.3",
+   "layout": 0,
+   "h": 1,
+   "clean": {
+    "lin_shared": 1.8312407922587388,
+    "lin_full": 1.839429775456489,
+    "relu_fixed": 1.8319444271693663,
+    "leaky_fixed": 1.831944427166482,
+    "relu_trained": 1.545557772862759,
+    "leaky_trained": 1.5286781376565057
+   },
+   "never_active": {
+    "relu_fixed": 0.0068359375,
+    "leaky_fixed": 0.0068359375,
+    "relu_trained": 0.015625,
+    "leaky_trained": 0.046875
+   },
+   "epochs": {
+    "relu_trained": 67,
+    "leaky_trained": 71
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 10354.707412893535
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.3",
+   "layout": 0,
+   "h": 16,
+   "clean": {
+    "lin_shared": 424.77509449652,
+    "lin_full": 427.84298207057174,
+    "relu_fixed": 336.37508799578904,
+    "leaky_fixed": 336.37564041795554,
+    "relu_trained": 266.09016320482374,
+    "leaky_trained": 280.4273450275264
+   },
+   "never_active": {
+    "relu_fixed": 0.0009765625,
+    "leaky_fixed": 0.0009765625,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 41,
+    "leaky_trained": 40
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 10359.854122041352
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.3",
+   "layout": 1,
+   "h": 1,
+   "clean": {
+    "lin_shared": 1.8257106604021476,
+    "lin_full": 1.8398959585205346,
+    "relu_fixed": 1.8248755356396036,
+    "leaky_fixed": 1.8248755356450657,
+    "relu_trained": 1.544391297383936,
+    "leaky_trained": 1.555211486027988
+   },
+   "never_active": {
+    "relu_fixed": 0.001953125,
+    "leaky_fixed": 0.001953125,
+    "relu_trained": 0.125,
+    "leaky_trained": 0.1015625
+   },
+   "epochs": {
+    "relu_trained": 92,
+    "leaky_trained": 72
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 10030.29922962655
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.3",
+   "layout": 1,
+   "h": 16,
+   "clean": {
+    "lin_shared": 427.2538375241445,
+    "lin_full": 411.03790145524545,
+    "relu_fixed": 311.56766389167257,
+    "leaky_fixed": 373.58715830971823,
+    "relu_trained": 268.98911960109564,
+    "leaky_trained": 266.67596104309007
+   },
+   "never_active": {
+    "relu_fixed": 0.001953125,
+    "leaky_fixed": 0.001953125,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 39,
+    "leaky_trained": 42
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 10048.410067980245
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.5",
+   "layout": 0,
+   "h": 1,
+   "clean": {
+    "lin_shared": 2.4816112798861436,
+    "lin_full": 2.581095497648797,
+    "relu_fixed": 2.7904541581129854,
+    "leaky_fixed": 2.7904541581224493,
+    "relu_trained": 2.1854057305525934,
+    "leaky_trained": 2.1953290695509784
+   },
+   "never_active": {
+    "relu_fixed": 0.0087890625,
+    "leaky_fixed": 0.0087890625,
+    "relu_trained": 0.109375,
+    "leaky_trained": 0.125
+   },
+   "epochs": {
+    "relu_trained": 91,
+    "leaky_trained": 91
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 6551.436052690705
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.5",
+   "layout": 0,
+   "h": 16,
+   "clean": {
+    "lin_shared": 1385.831623664092,
+    "lin_full": 1571.5852027737344,
+    "relu_fixed": 1350.3708766779048,
+    "leaky_fixed": 1350.370876676002,
+    "relu_trained": 998.284579923888,
+    "leaky_trained": 1042.1206072168059
+   },
+   "never_active": {
+    "relu_fixed": 0.001953125,
+    "leaky_fixed": 0.001953125,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 86,
+    "leaky_trained": 53
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 6551.147190898645
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.5",
+   "layout": 1,
+   "h": 1,
+   "clean": {
+    "lin_shared": 2.351556497860211,
+    "lin_full": 2.413993040710057,
+    "relu_fixed": 2.849603524553146,
+    "leaky_fixed": 2.878535596655791,
+    "relu_trained": 2.0280183405717627,
+    "leaky_trained": 2.017325227813275
+   },
+   "never_active": {
+    "relu_fixed": 0.0009765625,
+    "leaky_fixed": 0.0009765625,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.03125
+   },
+   "epochs": {
+    "relu_trained": 52,
+    "leaky_trained": 74
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 7470.462087722195
+  },
+  {
+   "seed": 2,
+   "world": "swing_0.5",
+   "layout": 1,
+   "h": 16,
+   "clean": {
+    "lin_shared": 1365.6573879846817,
+    "lin_full": 1385.1631588556932,
+    "relu_fixed": 1215.364201847057,
+    "leaky_fixed": 1215.463556340558,
+    "relu_trained": 797.2871390728786,
+    "leaky_trained": 792.1234066378538
+   },
+   "never_active": {
+    "relu_fixed": 0.0009765625,
+    "leaky_fixed": 0.0009765625,
+    "relu_trained": 0.0,
+    "leaky_trained": 0.0
+   },
+   "epochs": {
+    "relu_trained": 48,
+    "leaky_trained": 72
+   },
+   "learned": {
+    "lin_shared": 42,
+    "lin_full": 170,
+    "relu_fixed": 2218,
+    "leaky_fixed": 2218,
+    "relu_trained": 11308,
+    "leaky_trained": 11308
+   },
+   "signal": 7475.338610004714
+  }
+ ],
+ "models": [
+  "lin_shared",
+  "lin_full",
+  "relu_fixed",
+  "leaky_fixed",
+  "relu_trained",
+  "leaky_trained"
+ ],
+ "worlds": [
+  "linear",
+  "swing_0.1",
+  "swing_0.3",
+  "swing_0.5"
+ ],
+ "horizons": [
+  1,
+  16
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "true_axes": {
+    "tied_both_2": 0.05930523972515234,
+    "free_both_2": 0.0603313679921893,
+    "tied_now_2": 0.050097718667553526,
+    "tied_both_1": 0.2099757596788181
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-10,
+    "tied_both_1": 1e-08
+   }
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "true_axes": {
+    "tied_both_2": 0.014497140229558836,
+    "free_both_2": 0.015152344272081342,
+    "tied_now_2": 0.011823410834732373,
+    "tied_both_1": 0.02486347034857639
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-08,
+    "tied_both_1": 1e-10
+   }
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "true_axes": {
+    "tied_both_2": 0.07625219541921613,
+    "free_both_2": 0.07987942211047816,
+    "tied_now_2": 0.06021291161430087,
+    "tied_both_1": 0.22863759364306246
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-10,
+    "tied_both_1": 1e-08
+   }
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "true_axes": {
+    "tied_both_2": 0.022402097027481416,
+    "free_both_2": 0.023407532722182545,
+    "tied_now_2": 0.016534175755802183,
+    "tied_both_1": 0.027325282261279504
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-10,
+    "tied_both_1": 1e-08
+   }
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "true_axes": {
+    "tied_both_2": 0.060048297615022284,
+    "free_both_2": 0.0639113159001563,
+    "tied_now_2": 0.03891424182409886,
+    "tied_both_1": 0.21185760740884563
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-10,
+    "tied_both_1": 1e-08
+   }
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "true_axes": {
+    "tied_both_2": 0.01280643611468868,
+    "free_both_2": 0.013260087764525474,
+    "tied_now_2": 0.014867015897055413,
+    "tied_both_1": 0.022044152254805383
+   },
+   "ridge": {
+    "tied_both_2": 1e-08,
+    "free_both_2": 1e-08,
+    "tied_now_2": 1e-10,
+    "tied_both_1": 1e-10
+   }
+  }
+ ],
+ "sigma": 0.001
+}
