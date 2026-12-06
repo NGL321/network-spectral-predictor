@@ -1,0 +1,4222 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 1.0105388006764187,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 44.13814478275236
+     },
+     "damped": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 43.94341970566538,
+      "gamma": 0.0045322880845782045
+     },
+     "two_time": {
+      "auroc": 0.8035714285714286,
+      "exact": false,
+      "angle_deg": 51.017880830031146,
+      "gamma": 2.468968789419647
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.6030667663504898
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.6515394975629101,
+      "gamma": 0.0027901494506345206
+     },
+     "two_time": {
+      "auroc": 0.8571428571428571,
+      "exact": false,
+      "angle_deg": 57.80031358629576,
+      "gamma": 0.7862882690040373
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02839029224276665
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03168761406682558,
+      "gamma": 0.0011812504084637188
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7457698039233097,
+      "gamma": 0.03904455372936541
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.005612484610979523
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.00577465575009215,
+      "gamma": 0.0009600955060908443
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0033150240182422018,
+      "gamma": 0.001578272373477176
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.006922183948376454
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.007273972174137798,
+      "gamma": 0.0009127580896531623
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.00797947229030776,
+      "gamma": 0.0012190250491239212
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.005397785254210733
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0048262149514257295,
+      "gamma": 0.0008469069462485664
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.006548830658190147,
+      "gamma": 0.0010355749933719145
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.22148221367171111,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.6071428571428571,
+      "exact": false,
+      "angle_deg": 52.78873420352956
+     },
+     "damped": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 44.22752991933449,
+      "gamma": 0.11786412956281712
+     },
+     "two_time": {
+      "auroc": 0.75,
+      "exact": false,
+      "angle_deg": 54.152966034648976,
+      "gamma": 2.916183708565707
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.9380175730965605
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 3.3824817028835845,
+      "gamma": 0.1110288668868262
+     },
+     "two_time": {
+      "auroc": 0.875,
+      "exact": false,
+      "angle_deg": 59.80543546076561,
+      "gamma": 0.9152214087381177
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.8838985767088828
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.15233954205776423,
+      "gamma": 0.1046490567088345
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 5.215830500008289,
+      "gamma": 0.27998062903367366
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.19633937605832408
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.028665345967875348,
+      "gamma": 0.10344923351354529
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05069669217400204,
+      "gamma": 0.10585642039990499
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.16579658767388847
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.027455390402144512,
+      "gamma": 0.10312411303547286
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02963802805882599,
+      "gamma": 0.1043622694290083
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.07182303547113275
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.019523345217324378,
+      "gamma": 0.10292550445160764
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.015856269878607276,
+      "gamma": 0.10371038777836543
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.010974560414263488,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.4642857142857143,
+      "exact": false,
+      "angle_deg": 51.31082056831492
+     },
+     "damped": {
+      "auroc": 0.16071428571428573,
+      "exact": false,
+      "angle_deg": 46.06036346600253,
+      "gamma": 0.4580010270993616
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 60.51345276102401,
+      "gamma": 4.005997308579926
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.375,
+      "exact": false,
+      "angle_deg": 42.08353283491911
+     },
+     "damped": {
+      "auroc": 0.21428571428571427,
+      "exact": false,
+      "angle_deg": 29.78047893127958,
+      "gamma": 0.3779990110065526
+     },
+     "two_time": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 69.7890775564237,
+      "gamma": 1.9568917348876431
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.209582564937416
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7493132952520973,
+      "gamma": 0.32304942566967904
+     },
+     "two_time": {
+      "auroc": 0.32142857142857145,
+      "exact": false,
+      "angle_deg": 38.24921430020723,
+      "gamma": 0.8234453109802381
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.5919786888612433
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09906628455289476,
+      "gamma": 0.3124278869805131
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4459002026433234,
+      "gamma": 0.3260200387024404
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1754496503711274
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09633922890604316,
+      "gamma": 0.3099941951443491
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10136324720875414,
+      "gamma": 0.31622178897161096
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.377391168541769
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08329699911446106,
+      "gamma": 0.30932783267181474
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09376047030775754,
+      "gamma": 0.31326211130183684
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "friction": "per_body",
+   "gammas": [
+    0.036845932372373505,
+    0.10977997932529954,
+    0.055484152344352,
+    0.19172271600118415,
+    0.11924931889076205,
+    0.12782767478835777
+   ],
+   "swing_kept": 0.26389536700671595,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.6428571428571429,
+      "exact": false,
+      "angle_deg": 15.52229165623163
+     },
+     "damped": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 19.382706500175686,
+      "gamma": 0.15317800607555865
+     },
+     "two_time": {
+      "auroc": 0.42857142857142855,
+      "exact": false,
+      "angle_deg": 57.2572498200539,
+      "gamma": 2.319898624728909
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.0244903554977287
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5132072545579995,
+      "gamma": 0.10685750063078134
+     },
+     "two_time": {
+      "auroc": 0.4642857142857143,
+      "exact": false,
+      "angle_deg": 52.20021739118912,
+      "gamma": 0.8317611831184681
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.4778248201775166
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.6469580752746378,
+      "gamma": 0.10916719711786056
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2558817379828504,
+      "gamma": 0.14208075306461318
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.18386404724886407
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.15832945042426844,
+      "gamma": 0.10436099081537006
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06255044742697546,
+      "gamma": 0.1128824486282089
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1828246022655319
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14139859942510574,
+      "gamma": 0.09870226977133387
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02582401921623676,
+      "gamma": 0.11175823380257477
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.24882303782138754
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.16319867986652856,
+      "gamma": 0.09832161910994093
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.013627298595711297,
+      "gamma": 0.11088991110425979
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 0.996769885627195,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5892857142857143,
+      "exact": false,
+      "angle_deg": 69.87920820634997
+     },
+     "damped": {
+      "auroc": 0.5892857142857143,
+      "exact": false,
+      "angle_deg": 69.29867256666142,
+      "gamma": 0.004604961298309563
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 78.8914927280592,
+      "gamma": 2.7393348499142873
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.4924023465405698
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.3059648686991017,
+      "gamma": 0.0026753759410288115
+     },
+     "two_time": {
+      "auroc": 0.6071428571428571,
+      "exact": false,
+      "angle_deg": 72.94659628332306,
+      "gamma": 1.2852610073187736
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05464131210131909
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06103727361538415,
+      "gamma": 0.0011171613930752557
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1101529824507045,
+      "gamma": 0.021627316021764837
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03844894347003939
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.037226391064536735,
+      "gamma": 0.0007102079677454837
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.025343667547188656,
+      "gamma": 0.0018159663004557413
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02621572362255608
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.023921330589360246,
+      "gamma": 0.0008008360573878183
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02628217916144438,
+      "gamma": 0.0009691558367275546
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.018700016633103424
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.01766724532107831,
+      "gamma": 0.0008517835052483263
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.020588616390958478,
+      "gamma": 0.0009733625244996991
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.21985675322033787,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.48214285714285715,
+      "exact": false,
+      "angle_deg": 67.11427099756665
+     },
+     "damped": {
+      "auroc": 0.6428571428571429,
+      "exact": false,
+      "angle_deg": 69.15149711305946,
+      "gamma": 0.12261946260279907
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 74.86388719175085,
+      "gamma": 2.4548355989145163
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.6428571428571429,
+      "exact": false,
+      "angle_deg": 18.675911214766828
+     },
+     "damped": {
+      "auroc": 0.9821428571428571,
+      "exact": false,
+      "angle_deg": 8.000045597332747,
+      "gamma": 0.11228654952729666
+     },
+     "two_time": {
+      "auroc": 0.5892857142857143,
+      "exact": false,
+      "angle_deg": 71.74963792199263,
+      "gamma": 1.9331852833141132
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7411103821230778
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1363867067682575,
+      "gamma": 0.10402198879150747
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.8073838661484172,
+      "gamma": 0.19278575016144472
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.255775168285287
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06388923671098057,
+      "gamma": 0.10289693702213308
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06668165257404238,
+      "gamma": 0.1064350183403665
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.23474467005413757
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03904943034137926,
+      "gamma": 0.1030154069075048
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04396946911689681,
+      "gamma": 0.10367206876952455
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1167510160630179
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03817552165204912,
+      "gamma": 0.10304377223166694
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.032370264307191095,
+      "gamma": 0.10355151370934952
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.01490141146675733,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.4107142857142857,
+      "exact": false,
+      "angle_deg": 69.39972399708418
+     },
+     "damped": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 67.1377027096251,
+      "gamma": 0.42733985787223583
+     },
+     "two_time": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 68.77858934923833,
+      "gamma": 3.489190013389169
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.35714285714285715,
+      "exact": false,
+      "angle_deg": 56.5998540203751
+     },
+     "damped": {
+      "auroc": 0.7678571428571429,
+      "exact": false,
+      "angle_deg": 14.607889026517347,
+      "gamma": 0.37377713191527523
+     },
+     "two_time": {
+      "auroc": 0.44642857142857145,
+      "exact": false,
+      "angle_deg": 61.740232282764715,
+      "gamma": 2.219973677499959
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 8.442487813024949
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.3822263613403374,
+      "gamma": 0.32088989785884664
+     },
+     "two_time": {
+      "auroc": 0.8214285714285714,
+      "exact": false,
+      "angle_deg": 14.473797541456285,
+      "gamma": 0.6761495575772387
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.379822527616592
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.18877480404793884,
+      "gamma": 0.310778079327462
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2675340480270533,
+      "gamma": 0.3265776263384096
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7291747442727428
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06349868768801158,
+      "gamma": 0.3100054967434915
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06333530013658195,
+      "gamma": 0.3131974017082288
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.3862722033873049
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04698876033629222,
+      "gamma": 0.3096990867127328
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04056984193099271,
+      "gamma": 0.31199407414087554
+     }
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "friction": "per_body",
+   "gammas": [
+    0.036845932372373505,
+    0.10977997932529954,
+    0.055484152344352,
+    0.19172271600118415,
+    0.11924931889076205,
+    0.12782767478835777
+   ],
+   "swing_kept": 0.2801246701486917,
+   "springs": [
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 25.37029621474978
+     },
+     "damped": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 17.065926611167225,
+      "gamma": 0.20871770571675624
+     },
+     "two_time": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 64.30795675520794,
+      "gamma": 2.2989955443266887
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.5362974553326558
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.2334887906452532,
+      "gamma": 0.139235788258137
+     },
+     "two_time": {
+      "auroc": 0.25,
+      "exact": false,
+      "angle_deg": 38.00291440172998,
+      "gamma": 0.9766418203098809
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.2751304543285429
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.8205311472633333,
+      "gamma": 0.1162876159109698
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5397247305564844,
+      "gamma": 0.13002299656371374
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4921267509875061
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5037237902675382,
+      "gamma": 0.10323128202134967
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08054176259519351,
+      "gamma": 0.11338312321633874
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2772676702422475
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.18646264280802008,
+      "gamma": 0.09992198993803093
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04252376356553229,
+      "gamma": 0.11069747159751914
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14067264061537993
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14347159052612085,
+      "gamma": 0.10004941360805437
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03258532328520661,
+      "gamma": 0.11055609154653627
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 0.9953201708990075,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 54.83328835036888
+     },
+     "damped": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 54.58933823994029,
+      "gamma": 0.004680164822074063
+     },
+     "two_time": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 73.60010240271896,
+      "gamma": 3.2500431427085386
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 10.329557947633631
+     },
+     "damped": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 10.5623368861718,
+      "gamma": 0.0013776298624874977
+     },
+     "two_time": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 63.55059277923375,
+      "gamma": 0.9910085924683725
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.018463327287043505
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.019331314479672047,
+      "gamma": 0.0010445779736814782
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.013657819260290048,
+      "gamma": 0.001832279553805725
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008116240990073693
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008006475105319912,
+      "gamma": 0.0009336907030809648
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009828697417279066,
+      "gamma": 0.001310552018398729
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009505190892383324
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.007976565437387938,
+      "gamma": 0.0009154010826556654
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.005744915029732608,
+      "gamma": 0.0010338492720616173
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.005042875216450115
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.004237134466916273,
+      "gamma": 0.0009138554854603586
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.003882285035960944,
+      "gamma": 0.0009992720422349517
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.21872519718925387,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.625,
+      "exact": false,
+      "angle_deg": 57.37496846455987
+     },
+     "damped": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 53.35085823625861,
+      "gamma": 0.12523222534705117
+     },
+     "two_time": {
+      "auroc": 0.625,
+      "exact": false,
+      "angle_deg": 73.14383217913019,
+      "gamma": 3.1413565356583786
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.375,
+      "exact": false,
+      "angle_deg": 15.08249895204955
+     },
+     "damped": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 16.17206887608639,
+      "gamma": 0.10510384179290638
+     },
+     "two_time": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 62.7003744151584,
+      "gamma": 1.0673638930923348
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5644306399596883
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05038062249816044,
+      "gamma": 0.10410950425940205
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0404572776584841,
+      "gamma": 0.10780946415309567
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.3851661068770277
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.034077243251614125,
+      "gamma": 0.10343799228713682
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.024057976424635974,
+      "gamma": 0.10523825299378205
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.16578971094625078
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008790918573133643,
+      "gamma": 0.10329499183455931
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009278814311837127,
+      "gamma": 0.1038798853372449
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.16350443133929743
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.010964804011419967,
+      "gamma": 0.10320288033816999
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.012176721602900644,
+      "gamma": 0.10357862129862883
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.010975081404031785,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 38.969365933410984
+     },
+     "damped": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 34.532212730200136,
+      "gamma": 0.5127537169158325
+     },
+     "two_time": {
+      "auroc": 0.625,
+      "exact": false,
+      "angle_deg": 64.4605981618117,
+      "gamma": 3.7088268963747555
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 20.93167192292556
+     },
+     "damped": {
+      "auroc": 0.4107142857142857,
+      "exact": false,
+      "angle_deg": 21.28992792957819,
+      "gamma": 0.3389607214741995
+     },
+     "two_time": {
+      "auroc": 0.7678571428571429,
+      "exact": false,
+      "angle_deg": 58.400468977343635,
+      "gamma": 1.547402131112781
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 3.557220242084015
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2057343809773371,
+      "gamma": 0.32018556977028173
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.9177099140485349,
+      "gamma": 0.38706731328720334
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.0518466093576837
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.12048991881455687,
+      "gamma": 0.3125203429775102
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4063589297491218,
+      "gamma": 0.33182710510499347
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5851915583493322
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10359315807954964,
+      "gamma": 0.3110335954876343
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10095768224292198,
+      "gamma": 0.3154071052893506
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.3573098724199011
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.053369977902907234,
+      "gamma": 0.3103937515777044
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05942623443908391,
+      "gamma": 0.3126575897189057
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "friction": "per_body",
+   "gammas": [
+    0.005100256591722353,
+    0.13028760333727324,
+    0.11272071443804871,
+    0.03787314465352187,
+    0.042607359745566044,
+    0.11873923219675403
+   ],
+   "swing_kept": 0.35629674319582216,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5535714285714286,
+      "exact": false,
+      "angle_deg": 12.591587898941578
+     },
+     "damped": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 17.322893924177166,
+      "gamma": 0.0967639161930935
+     },
+     "two_time": {
+      "auroc": 0.4642857142857143,
+      "exact": false,
+      "angle_deg": 74.45844831550079,
+      "gamma": 3.048637429516154
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.9642857142857143,
+      "exact": false,
+      "angle_deg": 2.783971981879832
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 4.475613324495502,
+      "gamma": 0.06876794348534859
+     },
+     "two_time": {
+      "auroc": 0.375,
+      "exact": false,
+      "angle_deg": 42.16861512212327,
+      "gamma": 0.6819335407202357
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.2690896472876045
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4748006585156225,
+      "gamma": 0.06992510477986702
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.020391699179763453,
+      "gamma": 0.0803307740082155
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.3374831460069512
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.305174031922815,
+      "gamma": 0.06856653444877964
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009709651446903174,
+      "gamma": 0.07830776046565481
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13899340595381604
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1529829242981342,
+      "gamma": 0.0714996962286809
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.01068851916627611,
+      "gamma": 0.07738754662951879
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.12168320083609332
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13895159023017922,
+      "gamma": 0.07022753598156374
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.010678851880448688,
+      "gamma": 0.0772728157488765
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 0.9945812786011052,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.7321428571428571,
+      "exact": false,
+      "angle_deg": 35.005035516390286
+     },
+     "damped": {
+      "auroc": 0.75,
+      "exact": false,
+      "angle_deg": 34.43972800063683,
+      "gamma": 0.02050184409846076
+     },
+     "two_time": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 29.52487045677886,
+      "gamma": 2.2975502844668916
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.5852463963319938
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.7346545728386924,
+      "gamma": 0.0024423508021563347
+     },
+     "two_time": {
+      "auroc": 0.6964285714285714,
+      "exact": false,
+      "angle_deg": 58.05657634292967,
+      "gamma": 1.1268381012828008
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.022060159953862492
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03186364589205622,
+      "gamma": 0.0013925818516004964
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04590448354849051,
+      "gamma": 0.0029194612064236125
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0287583790797638
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02960379608419161,
+      "gamma": 0.0010882360120517754
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0257087223324522,
+      "gamma": 0.0015060894697257327
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.012227348837259188
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.012110831142762186,
+      "gamma": 0.0007968669048371241
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.007251796772045181,
+      "gamma": 0.0008716075456937552
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008606197146283759
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008277146710176698,
+      "gamma": 0.0007724557735488287
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009370961632949298,
+      "gamma": 0.0008516658809557265
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.21890551027101843,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.7321428571428571,
+      "exact": false,
+      "angle_deg": 33.18543054423127
+     },
+     "damped": {
+      "auroc": 0.7321428571428571,
+      "exact": false,
+      "angle_deg": 34.46245220029958,
+      "gamma": 0.17857750309255077
+     },
+     "two_time": {
+      "auroc": 0.625,
+      "exact": false,
+      "angle_deg": 20.966930182277007,
+      "gamma": 2.748509442517877
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.875,
+      "exact": false,
+      "angle_deg": 8.704563775065676
+     },
+     "damped": {
+      "auroc": 0.875,
+      "exact": false,
+      "angle_deg": 6.90797270155892,
+      "gamma": 0.11092842584260337
+     },
+     "two_time": {
+      "auroc": 0.7142857142857143,
+      "exact": false,
+      "angle_deg": 57.63349906620057,
+      "gamma": 1.149651678641136
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.50747580019809
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09384355217874378,
+      "gamma": 0.1054052093362078
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14215671426924315,
+      "gamma": 0.11205620384983776
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.20390937407115445
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06467125424236389,
+      "gamma": 0.1039836162621872
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.07518213017862985,
+      "gamma": 0.10580537678058628
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13872430964356564
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0341657062651728,
+      "gamma": 0.10293162803737682
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03555840803812141,
+      "gamma": 0.10334814681047237
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1750352453550238
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.015809202255611495,
+      "gamma": 0.10288922648821162
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0239254177644678,
+      "gamma": 0.10328297114015195
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.014608304040061748,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.48214285714285715,
+      "exact": false,
+      "angle_deg": 38.852361187622115
+     },
+     "damped": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 37.888868979954935,
+      "gamma": 0.9346034476466655
+     },
+     "two_time": {
+      "auroc": 0.6607142857142857,
+      "exact": false,
+      "angle_deg": 38.08994166455833,
+      "gamma": 3.46719446573514
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.8928571428571429,
+      "exact": false,
+      "angle_deg": 34.01453873352435
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 13.422113508052405,
+      "gamma": 0.42385340837910246
+     },
+     "two_time": {
+      "auroc": 0.6964285714285714,
+      "exact": false,
+      "angle_deg": 49.26065293555593,
+      "gamma": 1.9363041158903505
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.0972538561863767
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.6098308910929287,
+      "gamma": 0.3255068615249522
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.428541908993453,
+      "gamma": 0.4188104612123116
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.4593359133303236
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14589721556746327,
+      "gamma": 0.31464723034788367
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.12751895540687763,
+      "gamma": 0.3312631281814388
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.135057924594169
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10402046495811237,
+      "gamma": 0.3099712763659599
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09649658665212127,
+      "gamma": 0.31269088688663055
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.46582828633818896
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05143873325608962,
+      "gamma": 0.30990405692861517
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06284640341671155,
+      "gamma": 0.31203298170175026
+     }
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "friction": "per_body",
+   "gammas": [
+    0.005100256591722353,
+    0.13028760333727324,
+    0.11272071443804871,
+    0.03787314465352187,
+    0.042607359745566044,
+    0.11873923219675403
+   ],
+   "swing_kept": 0.35041773642389107,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.6428571428571429,
+      "exact": false,
+      "angle_deg": 22.573307465997843
+     },
+     "damped": {
+      "auroc": 0.625,
+      "exact": false,
+      "angle_deg": 23.727642604621106,
+      "gamma": 0.13550189541874502
+     },
+     "two_time": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 45.133942445441974,
+      "gamma": 2.1635780597762353
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 5.421902168297011
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.401330905920693,
+      "gamma": 0.07851929670789505
+     },
+     "two_time": {
+      "auroc": 0.375,
+      "exact": false,
+      "angle_deg": 46.78498539984632,
+      "gamma": 0.8184810918472688
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5967609316010826
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7458537009051894,
+      "gamma": 0.08182772839300113
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08669891392736645,
+      "gamma": 0.08552869631649179
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13277521773327783
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2158589474388139,
+      "gamma": 0.07669358372925553
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.07187028231059883,
+      "gamma": 0.07882724364752941
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.11302248351232055
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09792773942946426,
+      "gamma": 0.07360889765097567
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.028110277367528393,
+      "gamma": 0.0771264619777871
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1336905349753303
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06658501349341155,
+      "gamma": 0.07308830079151563
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.020077285802402447,
+      "gamma": 0.07711273588107175
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 0.9994585993789754,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.6607142857142857,
+      "exact": false,
+      "angle_deg": 56.52221565924329
+     },
+     "damped": {
+      "auroc": 0.6785714285714286,
+      "exact": false,
+      "angle_deg": 56.322732267390066,
+      "gamma": 0.0017462984227007935
+     },
+     "two_time": {
+      "auroc": 0.8214285714285714,
+      "exact": false,
+      "angle_deg": 35.5908768971061,
+      "gamma": 2.747619632893162
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5235430237991188
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4927655614594497,
+      "gamma": 0.0015185528065171715
+     },
+     "two_time": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 44.83787219166198,
+      "gamma": 0.8393102529895277
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.01180658425775852
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.018154563680014085,
+      "gamma": 0.0012128892599627143
+     },
+     "two_time": {
+      "auroc": 0.35714285714285715,
+      "exact": false,
+      "angle_deg": 21.90350760314152,
+      "gamma": 0.380524681586589
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.006651716530906441
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.009689658807772627,
+      "gamma": 0.0007431654876729452
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.011154588160189214,
+      "gamma": 0.001221037016886704
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.00828650615738725
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.008166590227490526,
+      "gamma": 0.0007523835550734997
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0081073025054897,
+      "gamma": 0.0009656592117473864
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.006778093690293494
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.006000254962980124,
+      "gamma": 0.0007706084399746759
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.00601421495528978,
+      "gamma": 0.0009556755503181136
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.21893968352902723,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.6785714285714286,
+      "exact": false,
+      "angle_deg": 64.44454378816474
+     },
+     "damped": {
+      "auroc": 0.6964285714285714,
+      "exact": false,
+      "angle_deg": 62.028209603673005,
+      "gamma": 0.11649979291605894
+     },
+     "two_time": {
+      "auroc": 0.7678571428571429,
+      "exact": false,
+      "angle_deg": 32.58022917355153,
+      "gamma": 2.832627640108107
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.9821428571428571,
+      "exact": false,
+      "angle_deg": 4.173029036087947
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 5.713984865183827,
+      "gamma": 0.10655662521134031
+     },
+     "two_time": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 47.552633057232946,
+      "gamma": 1.0340569008882494
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.0322241907627396
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03607913828345897,
+      "gamma": 0.10430991491005505
+     },
+     "two_time": {
+      "auroc": 0.39285714285714285,
+      "exact": false,
+      "angle_deg": 23.049432420822967,
+      "gamma": 0.46985780439979674
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7113772339905772
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03468482135376408,
+      "gamma": 0.10264534539013985
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.029416070327220947,
+      "gamma": 0.10476318643512435
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14686312479428287
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.005499203676704984,
+      "gamma": 0.10262728418266534
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.014052591356197373,
+      "gamma": 0.1034827629300223
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13598903857803823
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.011781465892967337,
+      "gamma": 0.1026707905924238
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.015668896312045294,
+      "gamma": 0.10337693502867808
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.010965840864264787,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.44642857142857145,
+      "exact": false,
+      "angle_deg": 72.38330616396948
+     },
+     "damped": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 73.98844961978565,
+      "gamma": 0.5027444750036101
+     },
+     "two_time": {
+      "auroc": 0.6071428571428571,
+      "exact": false,
+      "angle_deg": 51.85675418280118,
+      "gamma": 3.8038452778429463
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.42857142857142855,
+      "exact": false,
+      "angle_deg": 33.297984652692506
+     },
+     "damped": {
+      "auroc": 0.6428571428571429,
+      "exact": false,
+      "angle_deg": 24.413950486891473,
+      "gamma": 0.3480090705554229
+     },
+     "two_time": {
+      "auroc": 0.6607142857142857,
+      "exact": false,
+      "angle_deg": 61.706873279813905,
+      "gamma": 2.1481202488422975
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 6.0322961864815206
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.21948102366647715,
+      "gamma": 0.3185398997923987
+     },
+     "two_time": {
+      "auroc": 0.375,
+      "exact": false,
+      "angle_deg": 24.257353240998945,
+      "gamma": 0.699466605395716
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.9112371126982888
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08054887777953058,
+      "gamma": 0.3095296741859832
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.17815416732938116,
+      "gamma": 0.32446872803240134
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7190854971590428
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.05461328661284111,
+      "gamma": 0.3084435709004903
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08145053008646232,
+      "gamma": 0.31270445886782006
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5712160099785404
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0810570228626428,
+      "gamma": 0.3085091653672616
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08210503609705438,
+      "gamma": 0.3116306551920662
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "friction": "per_body",
+   "gammas": [
+    0.005007024948594108,
+    0.10317122338393254,
+    0.1490377602516689,
+    0.13954635416152006,
+    0.07307195536412302,
+    0.1367562525023447
+   ],
+   "swing_kept": 0.3241965870456322,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.7857142857142857,
+      "exact": false,
+      "angle_deg": 32.41347323229624
+     },
+     "damped": {
+      "auroc": 0.7321428571428571,
+      "exact": false,
+      "angle_deg": 22.69313976102456,
+      "gamma": 0.12888544985611525
+     },
+     "two_time": {
+      "auroc": 0.5357142857142857,
+      "exact": false,
+      "angle_deg": 61.44201880324579,
+      "gamma": 2.51073421264284
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 5.659099080081695
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.9281758462203933,
+      "gamma": 0.10176353987725577
+     },
+     "two_time": {
+      "auroc": 0.7142857142857143,
+      "exact": false,
+      "angle_deg": 33.27513982635836,
+      "gamma": 0.49457392790497295
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.088766042787802
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.9223228503310159,
+      "gamma": 0.08485699144101341
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4826098507992299,
+      "gamma": 0.12777663039872136
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.9763733580570622
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4465056043433344,
+      "gamma": 0.09172500877370234
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0409914285245073,
+      "gamma": 0.10600116968996821
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2999174332914518
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1926039589119456,
+      "gamma": 0.09393364140874078
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.021914076128010912,
+      "gamma": 0.10451664691113526
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.3128541044676784
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.11953246144700969,
+      "gamma": 0.09341301867267765
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.016529038558540363,
+      "gamma": 0.10436053717267602
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "friction": "none",
+   "gammas": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "swing_kept": 0.9987421482342138,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.4642857142857143,
+      "exact": false,
+      "angle_deg": 33.09938699469484
+     },
+     "damped": {
+      "auroc": 0.48214285714285715,
+      "exact": false,
+      "angle_deg": 33.41192102067645,
+      "gamma": 0.00276677016107639
+     },
+     "two_time": {
+      "auroc": 0.2857142857142857,
+      "exact": false,
+      "angle_deg": 71.96091848685319,
+      "gamma": 2.2815436562014786
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.424171875140592
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.4250199438883775,
+      "gamma": 0.0009234976555709416
+     },
+     "two_time": {
+      "auroc": 0.30357142857142855,
+      "exact": false,
+      "angle_deg": 54.772353998565336,
+      "gamma": 0.854431373830738
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0363851279544054
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.034167138533282126,
+      "gamma": 0.0008363060168971426
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.1183261296495388,
+      "gamma": 0.05459572979131785
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.031278243022939675
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.032636875709971445,
+      "gamma": 0.0007559020709905065
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.019850520117484657,
+      "gamma": 0.0013096886273010037
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.024423646107502972
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.0237555378369229,
+      "gamma": 0.0006853044267324657
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.021109884182440697,
+      "gamma": 0.0007621947052182018
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.017275798674212934
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.01754215608289625,
+      "gamma": 0.0006924054233803059
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.015264418594607886,
+      "gamma": 0.0007269648596122577
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "friction": "0.1",
+   "gammas": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "swing_kept": 0.22040065557087163,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 30.668979476919382
+     },
+     "damped": {
+      "auroc": 0.4642857142857143,
+      "exact": false,
+      "angle_deg": 31.974078110011703,
+      "gamma": 0.11811058613187733
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 69.70318416336836,
+      "gamma": 2.46868146449231
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 6.779862249305081
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 6.706176926643662,
+      "gamma": 0.1045916583947092
+     },
+     "two_time": {
+      "auroc": 0.32142857142857145,
+      "exact": false,
+      "angle_deg": 54.94295859063049,
+      "gamma": 1.1108509820455423
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7005772690313894
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.13946093115397795,
+      "gamma": 0.10322802424593526
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 6.160842321246049,
+      "gamma": 0.2929678648150665
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2134254782744147
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.059072565712211866,
+      "gamma": 0.10276117986387807
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08293801840792744,
+      "gamma": 0.10520162022783486
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1402271027992023
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.042698802357210575,
+      "gamma": 0.1024138565039541
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.02879345870465609,
+      "gamma": 0.10281013117934455
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08472781427161177
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.046653353995819054,
+      "gamma": 0.1024651792520153
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.04230693405994913,
+      "gamma": 0.10268410669361087
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "friction": "0.3",
+   "gammas": [
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "swing_kept": 0.01485563386906216,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.48214285714285715,
+      "exact": false,
+      "angle_deg": 32.35877716803273
+     },
+     "damped": {
+      "auroc": 0.35714285714285715,
+      "exact": false,
+      "angle_deg": 41.74350225284813,
+      "gamma": 0.7063672194685683
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 64.00688045887055,
+      "gamma": 3.091353842996062
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 10.82811101562632
+     },
+     "damped": {
+      "auroc": 0.6964285714285714,
+      "exact": false,
+      "angle_deg": 15.736404470180895,
+      "gamma": 0.33836590274541156
+     },
+     "two_time": {
+      "auroc": 0.5,
+      "exact": false,
+      "angle_deg": 57.178097211201575,
+      "gamma": 1.767765502159273
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.714383028505287
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.5033692842660646,
+      "gamma": 0.313782339850745
+     },
+     "two_time": {
+      "auroc": 0.5714285714285714,
+      "exact": false,
+      "angle_deg": 34.77777737267331,
+      "gamma": 0.6987475405637826
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 1.9606988556649232
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1905127295896164,
+      "gamma": 0.3096738991334236
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.4584500113065032,
+      "gamma": 0.3252195290134159
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.6537171246564217
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06979824614671926,
+      "gamma": 0.3080673634137242
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.09314995946747633,
+      "gamma": 0.31065932272348573
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.565561405071317
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.06378860320197871,
+      "gamma": 0.30811361006075494
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.08806694674729605,
+      "gamma": 0.30980382940800466
+     }
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "friction": "per_body",
+   "gammas": [
+    0.005007024948594108,
+    0.10317122338393254,
+    0.1490377602516689,
+    0.13954635416152006,
+    0.07307195536412302,
+    0.1367562525023447
+   ],
+   "swing_kept": 0.3535849924401657,
+   "springs": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "curve": [
+    {
+     "runs": 1,
+     "time_symmetric": {
+      "auroc": 0.5178571428571429,
+      "exact": false,
+      "angle_deg": 26.784391015612904
+     },
+     "damped": {
+      "auroc": 0.35714285714285715,
+      "exact": false,
+      "angle_deg": 24.148546666313784,
+      "gamma": 0.11296862447669229
+     },
+     "two_time": {
+      "auroc": 0.5535714285714286,
+      "exact": false,
+      "angle_deg": 69.85485232398536,
+      "gamma": 2.3816663763698815
+     }
+    },
+    {
+     "runs": 2,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 2.3132779975950237
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.7379365987777113,
+      "gamma": 0.08989092318204377
+     },
+     "two_time": {
+      "auroc": 0.5892857142857143,
+      "exact": false,
+      "angle_deg": 63.48465136188933,
+      "gamma": 0.6356780767316388
+     }
+    },
+    {
+     "runs": 4,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.8782092447255544
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.555484544483198,
+      "gamma": 0.08700793552262269
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.31998632526032883,
+      "gamma": 0.11561605638829518
+     }
+    },
+    {
+     "runs": 8,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.14866724824707614
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.38220804232868394,
+      "gamma": 0.08064103966378182
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10521467691966649,
+      "gamma": 0.10638331359302816
+     }
+    },
+    {
+     "runs": 16,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.24528540608488075
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.2088298164191006,
+      "gamma": 0.08470870815712944
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.028121287595039856,
+      "gamma": 0.10409688154723529
+     }
+    },
+    {
+     "runs": 20,
+     "time_symmetric": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.1412773677226564
+     },
+     "damped": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.10976762233249412,
+      "gamma": 0.08683240487850644
+     },
+     "two_time": {
+      "auroc": 1.0,
+      "exact": true,
+      "angle_deg": 0.03760415452734003,
+      "gamma": 0.10392808752439826
+     }
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "1e-08/0.1": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.13598903857803823
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.011781465892967337
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.015668896312045294
+   }
+  },
+  "1e-08/0.3": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.377391168541769
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.0810570228626428
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.08210503609705438
+   }
+  },
+  "1e-08/none": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.005397785254210733
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.0048262149514257295
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.00601421495528978
+   }
+  },
+  "1e-08/per_body": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.24882303782138754
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.13895159023017922
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.013627298595711297
+   }
+  },
+  "1e-07/0.1": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.1167510160630179
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.03817552165204912
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.032370264307191095
+   }
+  },
+  "1e-07/0.3": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.46582828633818896
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.05143873325608962
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.06284640341671155
+   }
+  },
+  "1e-07/none": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.017275798674212934
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.01754215608289625
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.015264418594607886
+   }
+  },
+  "1e-07/per_body": {
+   "time_symmetric": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.14067264061537993
+   },
+   "damped": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.10976762233249412
+   },
+   "two_time": {
+    "exact": 3,
+    "auroc": 1.0,
+    "angle_deg": 0.03258532328520661
+   }
+  }
+ }
+}
