@@ -7,6 +7,7 @@ figures.py and build_notebooks.py. Notebooks only display and trigger; the machi
 
 from __future__ import annotations
 
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,14 @@ class Study:
         return viz.ledger(rows)
 
 
+def _up(x: float) -> str:
+    """x rounded up to two significant digits, so that "within" stays true."""
+    if x <= 0:
+        return "0"
+    e = math.floor(math.log10(x)) - 1
+    return f"{math.ceil(round(x / 10 ** e, 9)) * 10 ** e:.2g}"
+
+
 def reproduced(rec: dict | None) -> str:
     """One line on a rerun's check of a run (`tools/compare_runs.py --record`), for the log."""
     if not rec:
@@ -58,7 +67,7 @@ def reproduced(rec: dict | None) -> str:
     n, same = rec["numbers"], rec["identical"]
     loose = rec["one_side"] or rec["shape"] or rec["other"]
     line = head + (f"all {n:,} numbers identical" if same == n else
-                   f"{same:,} of {n:,} numbers identical, the rest within {rec['max_rel']:.1g} relative")
+                   f"{same:,} of {n:,} numbers identical, the rest within {_up(rec['max_rel'])} relative")
     if loose:
         line += f"; {len(loose)} entries on one side only or of another shape or kind"
     ex = rec.get("expected")
