@@ -233,6 +233,17 @@ layouts, at 20 runs, at each level:
 5. Friction does not hide the springs: under every friction, every fit keeps median AUROC 1.000 and exactly the
    springs in at least 8 of 9 layouts.
 
+**S9c, the sentinel in a damped world** (6 Dec, before the run; see Changes). S8 as it stands, its time-symmetric fit
+included, on S8's world, layouts (seeds 6, 7 and 8), runs and band, with friction the same for every body at 0.1/s;
+S8's results are the baseline (the same draws without friction). Seen before registering: S8's structure reading on
+seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (Changes). Over the nine layouts:
+
+1. The count, the bodies, the springs and the actuators are read exactly in at least as many layouts as in S8, less
+   one.
+2. The hidden body's weaker residual direction stands at most half as far above the noise as in S8 (median over
+   layouts, in multiples of the noise): friction takes the swing that carries its pull.
+3. Each of the sentinel's three criteria that S8 passes, S9c passes too.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -438,3 +449,16 @@ layouts, at 20 runs, at each level:
   uniform frictions; S9c, the sentinel's test (S8 as it stands, its time-symmetric fit included) at 0.1/s, then at
   0.3/s if compute allows. Each part's expectations are registered before it runs; they queue after S8, the
   undamped baseline first.
+- **6 Dec, S9a ran; S9c before it runs.** S9a's five expectations hold at both levels (its notebook). Two things it
+  showed beyond them: the time-symmetric fit's misreading under friction shrinks as runs are added (at 0.3/s, 4° at 4
+  runs, 2° at 8, 1.1° at 16, 0.57° at 20), so "a bias" in the entry above needs that qualifier; and the two-time fit
+  needs twice the runs to read anything (8 against 4, without friction). Before registering S9c, S8's structure
+  reading (the time-symmetric fit with the pushes as regressors, the hidden count, the completion, the bodies and the
+  directions) was run on seed 5, three layouts, the main level. Without friction the hidden body's two residual
+  directions stand 8.1-10.9 and 5.0-7.6 times above the noise, and the count, bodies and directions come out right in
+  3 of 3. At 0.1/s they stand 3.7-4.8 and 2.2-3.3 times above it (the count's threshold is 2), still right in 3 of 3.
+  At 0.3/s the second falls to 1.5-1.8 times, the count finds one direction where there are two, and the bodies come
+  out wrong in 3 of 3: the hidden body's pull on the sensed ones fades with its swing, so what friction threatens
+  first is not the fit's form but the signal from what the graph cannot see. S9c therefore runs at 0.1/s only; the
+  sentinel at 0.3/s would need more than S8 has (more runs, or a count that can see a weaker direction), which is
+  Noah's call.

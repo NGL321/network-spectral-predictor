@@ -1113,7 +1113,7 @@ Everything Part 3 built, at once, in a world no stage has seen: a narrow band of
 
 S8_REPORT = r"""import numpy as np
 crit = F.s8_criteria(runs)
-total = int(runs[0]["meta"]["config"]["s8"]["train_runs"])
+total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
 rows = [r for _, r in F.s8_rows(runs)]
 n = len(rows)
 rep = []

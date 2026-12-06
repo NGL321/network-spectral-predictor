@@ -89,7 +89,7 @@ S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
                           "s5": "s5_scratch", "s6": "s6_narrow", "s7": "s7_goals", "s7a": "s7a_sampling",
                           "s7b": "s7b_horizons", "s7d": "s7d_seek", "s8": "s8_sentinel",
-                          "s9a": "s9a_fits"},
+                          "s9a": "s9a_fits", "s9b": "s9b_damped", "s9c": "s9c_sentinel"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
@@ -1149,7 +1149,8 @@ def s8_transfers(runs):
 
 
 def s8_criteria(runs):
-    return runs[0]["meta"]["config"]["s8"]["criteria"]
+    """The registered test's thresholds, from the run's own table (S8's, or S9c's: S8 in the damped world)."""
+    return runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["criteria"]
 
 
 def s8_need(t, arm, total):
@@ -1168,7 +1169,7 @@ def s8_test(runs):
     same band, against the graph told the structure. Middle: (2) each goal's cost over LQG's, and the share of LQG's
     gain kept. Right: (3) the excess as the layout's runs grow, from scratch and with a readout carried over."""
     crit = s8_criteria(runs)
-    reach = float(runs[0]["meta"]["config"]["s8"]["reach"])
+    reach = float(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["reach"])
     rs_ = [(sd, r) for sd, r in s8_rows(runs) if "scratch" in r]
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
     ax = axes[0]
@@ -1233,7 +1234,7 @@ def s8_test(runs):
 
 def s8_table(runs):
     """Layout by layout: what was read, and the three criteria."""
-    total = int(runs[0]["meta"]["config"]["s8"]["train_runs"])
+    total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
     tr = {(sd, t["layout"]): t for sd, t in s8_transfers(runs)}
     lines = [("| Seed · layout | Count | Bodies, springs, actuators read | Scratch excess | Told excess | (1) ratio | "
               "(2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) runs needed: scratch · carried |"), "|---" * 9 + "|"]
@@ -1354,4 +1355,68 @@ def s9a_table(runs):
                              f"{sum(bool(c[f]['exact']) for c in last)} of {len(last)} | "
                              f"{viz.fmt(float(np.median([c[f]['auroc'] for c in last])), 4)} | "
                              f"{viz.fmt(float(np.median([c[f]['angle_deg'] for c in last])), 3)} | {g} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S9b
+
+S9B_ARMS = {"part1": "Part 1's tank readout (given the sheaf)", "true": "the graph, true axes",
+            "crossfit": "the graph, learned (S0's learner)"}
+S9B_COLOR = {"part1": C["spring"], "true": C["in"], "crossfit": C["nominal"]}
+
+
+def s9b_rows(runs, runs_s0, q, friction):
+    """S9b's rows at one friction and level; friction 0 is S0's own rows (the undamped baseline)."""
+    if friction == 0:
+        return rows(runs_s0, q)
+    return [row for row in rows(runs, q) if float(row["friction"]) == float(friction)]
+
+
+def s9b_frictions(runs):
+    return [0.0] + sorted({float(row["friction"]) for row in rows(runs)})
+
+
+def s9b_excess(runs, runs_s0):
+    """Each arm's excess over the exact filter of its own world, per layout, at each friction (0: S0) and level."""
+    qs, frs = row_levels(runs), s9b_frictions(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13.5, 1.15 * len(frs) * len(S9B_ARMS) / 2 + 2.2), sharey=True,
+                             squeeze=False)
+    for ax, q in zip(axes[0], qs):
+        for y, g in enumerate(frs):
+            sel = s9b_rows(runs, runs_s0, q, g)
+            for j, arm in enumerate(S9B_ARMS):
+                v = 100 * np.array([s0_value(row, arm) for row in sel])
+                yy = y + (j - 1) * 0.26
+                ax.scatter(v, np.full(len(v), yy), s=14, color=S9B_COLOR[arm], alpha=0.7)
+                med = float(np.median(v))
+                ax.plot([med] * 2, [yy - 0.11, yy + 0.11], color=S9B_COLOR[arm], lw=2.4)
+                ax.text(1.01, yy, viz.fmt(med, 2) + "%", transform=ax.get_yaxis_transform(), fontsize=7.5,
+                        va="center", color=S9B_COLOR[arm])
+        ax.set_xscale("log")
+        _plain_log(ax)
+        ax.set_yticks(range(len(frs)))
+        ax.set_yticklabels(["no friction (S0)" if g == 0 else f"{g:g}/s, every body" for g in frs], fontsize=9)
+        ax.set_ylim(len(frs) - 0.45, -0.55)
+        ax.set_title(f"{level_name(runs, q)} level · q = {q:.0e}", fontsize=10)
+        ax.set_xlabel("excess over the exact filter of its own world (%, log; one dot per layout)")
+    handles = [plt.Line2D([], [], marker="o", ls="", color=S9B_COLOR[a]) for a in S9B_ARMS]
+    fig.legend(handles, list(S9B_ARMS.values()), loc="lower center", ncol=3, fontsize=8.5, frameon=False)
+    fig.suptitle("The graph's own prediction in a world with friction", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    return fig
+
+
+def s9b_table(runs, runs_s0):
+    """Per level and friction (0: S0), medians over the layouts: each arm's excess, learned over true axes, and the
+    learned edges' median angle error."""
+    lines = [("| Level | Friction | Part 1 (sheaf given) | True axes | Learned | Learned ÷ true | "
+              "Learned edges' angle error (°) |"), "|---" * 7 + "|"]
+    for q in row_levels(runs):
+        for g in s9b_frictions(runs):
+            sel = s9b_rows(runs, runs_s0, q, g)
+            med = lambda arm, sel=sel: viz.fmt(100 * float(np.median([s0_value(r, arm) for r in sel])), 3) + "%"
+            ratio = float(np.median([s0_value(r, "crossfit") / s0_value(r, "true") for r in sel]))
+            ang = float(np.median([r["arms"]["crossfit"]["median_angle_deg"] for r in sel]))
+            lines.append(f"| {level_name(runs, q)} | {'none (S0)' if g == 0 else f'{g:g}/s'} | {med('part1')} | "
+                         f"{med('true')} | {med('crossfit')} | {viz.fmt(ratio, 3)} | {viz.fmt(ang, 3)} |")
     return Markdown("\n".join(lines))
