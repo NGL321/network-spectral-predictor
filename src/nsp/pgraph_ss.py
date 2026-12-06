@@ -243,3 +243,131 @@ def smooth(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2, prior: fl
         ms = mf[t] + (ms - mp[t + 1]) @ J.T
         out[:, :, t] = ms[:, S:]
     return out
+
+
+# --------------------------------------------------------------------------------------------------- learning through inference
+
+def _structure(g: pg.Graph):
+    """What does not change while the graph learns: one channel's tank (Wc, uc), N, C, Q, hops, the edges' ends."""
+    tank = g.vertex_reservoirs[0]
+    hops = g.hops if g.spec is not None else 0
+    C = 1 + hops + int(g.commands)
+    N = tank.W.shape[0] // tank.U.shape[1]
+    Q = g.spec.n * g.spec.d
+    return tank.W[:N, :N], tank.U[:N, 0], N, C, Q, hops
+
+
+def torch_model(g: pg.Graph, theta: torch.Tensor, r: torch.Tensor, r0: torch.Tensor):
+    """`model` written in torch, differentiable in the difference edges' angles theta (m,), the shared readout's
+    linear weights r (C N) and its constant r0: Phi and kappa of xi(t+1) = Phi xi(t) + kappa + Gamma eps."""
+    if g.commands:
+        raise ValueError("written for graphs without commands")
+    Wc, uc, N, C, Q, hops = _structure(g)
+    dt = torch.float64
+    Wc, uc = torch.as_tensor(Wc, dtype=dt), torch.as_tensor(uc, dtype=dt)
+    nvec = torch.stack([torch.cos(theta), torch.sin(theta)], 1)                  # (m, 2)
+    d = g.spec.d
+    K = torch.zeros(Q, Q, dtype=dt)
+    for j, (a, b) in enumerate(g.spec.ends):
+        a, b = int(a), int(b)
+        blk = 0.5 * torch.outer(nvec[j], nvec[j])                                 # [a; b] = [n; -n] / sqrt 2
+        ia, ib = slice(a * d, (a + 1) * d), slice(b * d, (b + 1) * d)
+        K = K.index_put((torch.arange(Q)[ia, None], torch.arange(Q)[None, ia]), blk, accumulate=True)
+        K = K.index_put((torch.arange(Q)[ib, None], torch.arange(Q)[None, ib]), blk, accumulate=True)
+        K = K.index_put((torch.arange(Q)[ia, None], torch.arange(Q)[None, ib]), -blk, accumulate=True)
+        K = K.index_put((torch.arange(Q)[ib, None], torch.arange(Q)[None, ia]), -blk, accumulate=True)
+    eye = torch.eye(Q, dtype=dt)
+    chan = lambda c: torch.kron(eye, torch.kron(torch.eye(C, dtype=dt)[:, c:c + 1], uc[:, None]))   # (Q C N, Q)
+    B1 = chan(0) + (chan(1) @ K if hops >= 1 else 0.0)
+    B2 = chan(2) @ K @ K if hops == 2 else torch.zeros(Q * C * N, Q, dtype=dt)
+    A = torch.kron(torch.eye(Q * C, dtype=dt), Wc)
+    R = torch.kron(eye, r[None, :])
+    S = A.shape[0]
+    Phi = torch.cat([torch.cat([A + B1 @ R, B2], 1), torch.cat([R, torch.zeros(Q, Q, dtype=dt)], 1)], 0)
+    ones = torch.ones(Q, dtype=dt)
+    kappa = torch.cat([B1 @ ones * r0, ones * r0])
+    return Phi, kappa, B1, S
+
+
+def gains(lg: LinearGraph, sensed: np.ndarray, sigma2, prior: float, T: int) -> list:
+    """The filter's gains tick by tick (`kalman`'s), until they stop changing; the last serves every later tick."""
+    Phi, _, Gamma = model(lg)
+    S, Q = lg.S, lg.Q
+    D = S + Q
+    obs = np.flatnonzero(sensed)
+    Cx = np.zeros((len(obs), D))
+    Cx[np.arange(len(obs)), S + obs] = 1.0
+    prof = np.atleast_1d(np.asarray(sigma2, float))
+    GG = Gamma @ Gamma.T
+    Ginit = np.vstack([lg.B1, np.eye(Q)])
+    P = prior * Ginit @ Ginit.T
+    out = []
+    for t in range(T):
+        if t > 0:
+            P = Phi @ P @ Phi.T + (prof[t] if t < len(prof) - 1 else prof[-1]) * GG
+        G = np.linalg.solve(Cx @ P @ Cx.T, Cx @ P).T
+        Pn = P - G @ Cx @ P
+        P = 0.5 * (Pn + Pn.T)
+        if out and t >= len(prof) - 1 and np.abs(G - out[-1]).max() < 1e-10 * max(1.0, np.abs(G).max()):
+            break
+        out.append(G)
+    return out
+
+
+def sensed_error(g: pg.Graph, theta, r, r0, X: torch.Tensor, sensed: np.ndarray, G: list, burn: int):
+    """The sensed copies' one-step prediction error through the graph's own filter (its gains `G` held fixed), mean
+    over runs, sensed copies and the ticks after `burn`: what the graph predicts of what it senses, with what it
+    cannot sense inferred tick by tick. Differentiable in theta, r and r0. X (runs, Q, T) readings.
+
+    The tanks are one small recursion per copy and channel and the readout is shared, so a tick costs Q C N^2, not
+    D^2: z' = A z + B1 x^ + B2 x with x^ = R z + r0, B1 x^ writing x^ into each copy's first channel and K x^ into its
+    second, B2 x writing K^2 x into its third. `torch_model` builds the same matrices whole."""
+    if g.commands:
+        raise ValueError("written for graphs without commands")
+    Wc, uc, N, C, Q, hops = _structure(g)
+    dt = torch.float64
+    Wc, uc = torch.as_tensor(Wc, dtype=dt), torch.as_tensor(uc, dtype=dt)
+    K = _coupling_torch(g, theta, Q)
+    K2 = K @ K
+    obs = torch.as_tensor(np.flatnonzero(sensed))
+    runs, _, T = X.shape
+    S = Q * C * N
+    Gz = [torch.as_tensor(x[:S]) for x in G]
+    Gx = [torch.as_tensor(x[S:]) for x in G]
+
+    def write(xhat, xprev):
+        cols = [xhat, xhat @ K.T] + ([xprev @ K2.T] if hops == 2 else [])
+        return torch.stack(cols, 2)[..., None] * uc                    # (runs, Q, C, N)
+
+    x = torch.ones(runs, Q, dtype=dt) * r0                             # x(0) ~ N(r0 1, prior I)
+    z = write(x, torch.zeros(runs, Q, dtype=dt))
+    z = torch.cat([z[:, :, :1], torch.zeros_like(z[:, :, 1:])], 2)    # at t = 0 the tanks hold the first states only
+    total, count = 0.0, 0
+    for t in range(T):
+        if t > 0:
+            xhat = torch.einsum("bqk,k->bq", z.reshape(runs, Q, C * N), r) + r0
+            z = torch.einsum("ij,bqcj->bqci", Wc, z) + write(xhat, x)
+            x = xhat
+        e = X[:, obs, t] - x[:, obs]
+        if t > burn:
+            total = total + (e ** 2).sum()
+            count += e.numel()
+        j = min(t, len(G) - 1)
+        z = z + (e @ Gz[j].T).reshape(runs, Q, C, N)
+        x = x + e @ Gx[j].T
+    return total / count
+
+
+def _coupling_torch(g: pg.Graph, theta: torch.Tensor, Q: int) -> torch.Tensor:
+    """K of `coupling`, from the difference edges' angles, differentiable."""
+    d = g.spec.d
+    nvec = torch.stack([torch.cos(theta), torch.sin(theta)], 1)
+    K = torch.zeros(Q, Q, dtype=torch.float64)
+    idx = torch.arange(Q)
+    for j, (a, b) in enumerate(g.spec.ends):
+        a, b = int(a), int(b)
+        blk = 0.5 * torch.outer(nvec[j], nvec[j])
+        ia, ib = idx[a * d:(a + 1) * d], idx[b * d:(b + 1) * d]
+        for u, v, sgn in ((ia, ia, 1.0), (ib, ib, 1.0), (ia, ib, -1.0), (ib, ia, -1.0)):
+            K = K.index_put((u[:, None], v[None, :]), sgn * blk, accumulate=True)
+    return K

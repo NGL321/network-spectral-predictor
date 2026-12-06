@@ -457,6 +457,44 @@ def test_the_graphs_own_smoother_knows_the_hidden_body_better_than_its_filter():
     assert np.allclose(ss.smooth(lg, X, np.ones(lg.Q, bool), sigma2, 1e-2), X, atol=1e-12)
 
 
+def test_the_sensed_error_through_the_filter_is_the_filters_and_has_a_gradient():
+    """`sensed_error`, written on the tanks' block structure for speed, is the sensed copies' error of the graph's own
+    filter (`kalman`, its gains from `gains`), and its gradient in the angles is the one through the whole matrices
+    (`torch_model`)."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(23)
+    g, Y, out = _linear_g4(rng, T=200, runs=4)
+    lg = ss.linear_graph(g, out["Rv"])
+    X = Y.numpy().reshape(4, -1, 200)
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False
+    prof = ss.innovations(Y, out["yhat"], 20)
+    pred, _ = ss.kalman(lg, X, sensed, prof, 1e-2)
+    obs = np.flatnonzero(sensed)
+    ref = ((X[:, obs, 21:] - pred[:, obs, 20:-1]) ** 2).mean()
+    G = ss.gains(lg, sensed, prof, 1e-2, 200)
+    r, r0 = torch.as_tensor(lg.R[0, :lg.C * lg.N]), torch.tensor(lg.r0, dtype=torch.float64)
+    theta = pg.angles(g.params).detach().clone().requires_grad_(True)
+    loss = ss.sensed_error(g, theta, r, r0, torch.as_tensor(X), sensed, G, 20)
+    assert float(loss.detach()) == pytest.approx(ref, rel=1e-12)
+    loss.backward()
+    Phi, kappa, _, S = ss.torch_model(g, pg.angles(g.params).detach(), r, r0)
+    assert np.allclose(Phi.numpy(), ss.model(lg)[0], atol=1e-13)
+    th = pg.angles(g.params).detach().clone().requires_grad_(True)
+    Phi, kappa, B1, S = ss.torch_model(g, th, r, r0)
+    m = torch.cat([torch.ones(4, lg.Q, dtype=torch.float64) @ B1.T * r0, torch.ones(4, lg.Q, dtype=torch.float64) * r0], 1)
+    Xt, total, count = torch.as_tensor(X), 0.0, 0
+    for t in range(200):
+        if t > 0:
+            m = m @ Phi.T + kappa
+        e = Xt[:, obs, t] - m[:, S + obs]
+        if t > 20:
+            total, count = total + (e ** 2).sum(), count + e.numel()
+        m = m + e @ torch.as_tensor(G[min(t, len(G) - 1)]).T
+    (total / count).backward()
+    assert np.allclose(theta.grad.numpy(), th.grad.numpy(), rtol=1e-9, atol=1e-20)
+
+
 def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
     """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
     matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,

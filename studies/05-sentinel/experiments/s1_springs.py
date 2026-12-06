@@ -133,7 +133,7 @@ def setting(cfg, seed, k, q):
     gall.lam = 1e-8
     M = pg.granger_blocks(gall, Yt, fit, b)
     strengths = pg.block_strengths(gall.spec, M)
-    start_all = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0))
+    start_all = pg.granger_init(gall, Yt, fit, b, np.random.default_rng(0), blocks=M)
     start_angles = pg.angles(start_all).numpy()
     rankings = {"closed": (strengths, start_angles, time.time() - t0)}
 

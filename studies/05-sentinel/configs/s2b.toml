@@ -43,4 +43,9 @@ refine_iterations = 40
 folds = 5
 # Hidden bodies
 hidden_counts = [1, 2]               # bodies never sensed: S2a's, drawn per layout from its own stream
-em_iterations = 4                    # infer the hidden bodies, then learn in closed form, this many times
+em_iterations = 0                    # the em arm (infer, then refit in closed form, in turn): off, see PLAN.md
+sweep_directions = 0                 # a coarse sweep over each angle first: off, see PLAN.md
+filter_rounds = 12                   # learning through the filter: rounds of L-BFGS, the readout and the filter's gains
+                                     # recomputed between them, until no angle moves more than settled_deg in a round
+settled_deg = 0.005
+filter_iterations = 15               # L-BFGS iterations per round

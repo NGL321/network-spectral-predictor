@@ -112,6 +112,16 @@ its own Kalman filter. Over the nine layouts, at the main level:
 5. Reading the pushes helps beyond the motion they add: the pushed fit's median spring-angle error is at most the
    jolted fit's at every run count.
 
+**S2b** (5 Dec, before the run). One or two bodies never sensed; the graph learned through its own filter (see
+Changes). Over the nine layouts, at the main level:
+
+1. With one body never sensed, the learned graph's own filter predicts the sensed bodies within 1.5 times the exact
+   partial filter's error (median); with two, within 2 times.
+2. With one body never sensed, the hidden body's springs end within 2 degrees of their axes (median over layouts of
+   each layout's median).
+3. With one body never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs
+   (median ratio of their errors on the sensed bodies).
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -121,3 +131,32 @@ its own Kalman filter. Over the nine layouts, at the main level:
   closed-form and gated rankings both separating the springs perfectly at the main level, and the positional arm
   dropping three springs at selection when its positions were fitted briefly. The arm stays in the code
   (`rankings`), for a world dense enough for positions to bind.
+- **5 Dec, S2, before it runs.** S2 is split in two. S2a asks only about inference: the graph is learned with every
+  body sensed, then run through its own Kalman filter with one or two bodies hidden. S2b asks about learning with
+  bodies never sensed. A smoke test of S2a (seed 5, tiny runs) found the graph's own filter 27 times the exact
+  filter's error, the true axes as badly as the learned ones: while the tanks fill, the graph's predictions are
+  thousands of times worse than once they are full, and a filter that takes those errors at the later precision
+  credits them to the hidden body, then trusts what it concluded. The filter now takes the innovations' variance
+  tick by tick, measured on the training runs (`nsp.pgraph_ss.innovations`); on the smoke test it then sits at 1.4
+  times the exact filter's error with one body hidden.
+- **5 Dec, S2b, before it runs.** The first design, imputation EM (the graph's own smoother fills in the hidden
+  bodies, a closed-form refit on the completed runs, in turn), failed a test on seed 5 (one layout, main level, one
+  hidden body). It started from the sensed bodies' own graph and their unexplained motion, 80 and 20 degrees off on
+  the hidden springs and up to 34 on the others (the sensed graph's fit is biased by what it cannot see), and four
+  rounds drifted further off; the learned graph's filter ended 2.9 times the exact partial filter's error. Two
+  findings shaped the second design. The sensed bodies' own readout cannot be lent to the whole graph (missing the
+  hidden pull, it inflates its message weights eightfold), so the readout is solved where the data are complete,
+  on the bodies whose every spring leads to a sensed body. And the smoother, given the graph learned with every
+  body sensed, estimates the hidden body to 2.6 sense-noise variances but degrades fast with the hidden springs'
+  errors (79 at 2 degrees, 479 at 5), so the angles are learned where they are judged: through the filter, by
+  L-BFGS on the sensed copies' one-step prediction error, the readout and the filter's gains recomputed between
+  rounds. From the same start that took the hidden springs to 1.9 and 1.1 degrees in six rounds (the others to 0.55
+  or less), and after completing the runs with the smoother and S0's learner, to 1.2 and 0.7; the learned graph's
+  filter then sat at 1.22 times the exact partial filter's error (the graph learned with every body sensed, trained
+  for only 2 steps in that test: 1.08). A coarse sweep over each angle first did not help (it judged directions
+  with the start's gains and readout, and made the sensed springs worse) and is off; so is the EM arm. Up to twelve
+  rounds, stopping once no angle moves 0.005 degrees in a round.
+- **5 Dec, the learner, from S0's verdict (two seeds, the third running).** The edges learn from the energy
+  cross-fitted over all 20 training runs, without L-BFGS refinement: refinement moved the median learned/true ratio
+  by 3% for a third more time per learning, which registered expectation 4 anticipated ("refining it adds little").
+

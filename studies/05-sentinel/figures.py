@@ -291,6 +291,29 @@ def s1_auroc(runs):
     return fig
 
 
+def s1_keep(runs):
+    """How many pairs to keep: the learner's energy with the top k pairs of each ranking, every layout, relative to
+    its best k; the springs' count marked."""
+    qs, names = levels(runs), s1_rankings(runs)
+    fig, axes = plt.subplots(len(names), len(qs), figsize=(13, 2.9 * len(names) + 0.6), sharex=True, squeeze=False)
+    for i, m in enumerate(names):
+        for j, q in enumerate(qs):
+            ax = axes[i, j]
+            for row in rows(runs, q):
+                e = np.asarray(row["arms"][m]["energies"])
+                ax.plot(range(len(e)), 100 * (e / e.min() - 1), color=S1_COLOR[m], alpha=0.55, lw=1.2)
+                ax.scatter([row["arms"][m]["k"]], [0.0], color=S1_COLOR[m], s=18, zorder=3)
+            ax.axvline(len(rows(runs, q)[0]["springs"]), color=C["actual"], lw=0.8, ls=":")
+            ax.set_yscale("symlog", linthresh=0.1)
+            ax.set_title(f"{S1_ARMS[m]} · q = {q:.0e} ({level_name(runs, q)})", fontsize=10)
+            ax.set_ylabel("energy over its best (%)")
+            if i == len(names) - 1:
+                ax.set_xlabel("pairs kept (the ranking's top k); dotted: the springs' count")
+    fig.suptitle("How many pairs to keep: the learner's own energy chooses", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
 def s1_table(runs):
     """Per ranking and level: median AUROC, graphs found exactly, pairs kept wrongly or missed, and the kept graph's
     excess against the known springs' graph."""
