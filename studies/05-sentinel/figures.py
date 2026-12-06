@@ -65,10 +65,14 @@ DESCRIBE = {
     "rhos": "what a push costs per unit squared, against a squared tilt",
     "horizons": "planning only this many ticks ahead", "habit_runs": "episodes the planner controls to teach the habit",
     "habit_val_runs": "the last of them choose the habit's ridge", "habit_ridges": "the habit readout's ridges tried",
+    "runs": "single runs per layout and level, each run in every condition",
+    "seek_after": "ticks of random pushes before the first choice", "every": "ticks between choices (the fit redone)",
+    "rule": "which mode the chosen pushes drive (see *The question*)",
 }
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
-                          "s5": "s5_scratch", "s7": "s7_goals", "s7a": "s7a_sampling", "s7b": "s7b_horizons"},
+                          "s5": "s5_scratch", "s7": "s7_goals", "s7a": "s7a_sampling", "s7b": "s7b_horizons",
+                          "s7d": "s7d_seek"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
@@ -678,4 +682,78 @@ def s7_table(runs):
                                                f"({viz.fmt(100 * float(np.median([r['share_of_gain'][a] for r in sel])), 3)}%)")
                     lines.append(f"| {level_name(runs, q)} | {band} | {goal} | {viz.fmt(rho, 2)} | "
                                  + " | ".join(cell(a) for a in S7_ARMS if a != "open") + f" | {cell('open')} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S7d
+
+S7D_CONDITIONS = {"quiet": "quiet: no pushes", "random": "random pushes", "seek": "pushes chosen (Wynn's rule)"}
+S7D_COLOR = {"quiet": C["muted"], "random": C["out"], "seek": C["nominal"]}
+
+
+def s7d_reveal(runs):
+    """A row per level. Left: each run's median spring-angle error under each condition (dots: runs, filled when the
+    top eight pairs are exactly the springs; bars: medians). Middle: run by run, chosen pushes against random ones.
+    Right: the least-seen direction's variance each condition left, in sense-noise variances."""
+    qs = row_levels(runs)
+    fig, axes = plt.subplots(len(qs), 3, figsize=(15, 3.7 * len(qs)), squeeze=False,
+                             gridspec_kw={"width_ratios": [1.45, 1, 1]})
+    conds = list(S7D_CONDITIONS)
+    for i, q in enumerate(qs):
+        sel = rows(runs, q)
+        for col, key in ((0, "angle_deg"), (2, "seen_least")):
+            ax = axes[i, col]
+            for y, c in enumerate(conds):
+                v = np.array([r["conditions"][c][key] for r in sel])
+                ex = np.array([bool(r["conditions"][c]["exact"]) for r in sel])
+                jit = np.linspace(-0.25, 0.25, len(v))
+                ax.scatter(v[ex], y + jit[ex], s=16, color=S7D_COLOR[c])
+                ax.scatter(v[~ex], y + jit[~ex], s=16, facecolors="none", edgecolors=S7D_COLOR[c])
+                ax.plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=S7D_COLOR[c], lw=2.2)
+                ax.annotate(viz.fmt(float(np.median(v)), 2), (np.median(v), y - 0.38), fontsize=8, ha="center",
+                            va="bottom", color=S7D_COLOR[c])
+            ax.set_xscale("log")
+            ax.set_yticks(range(len(conds)))
+            ax.set_yticklabels([f"{S7D_CONDITIONS[c]}: {sum(bool(r['conditions'][c]['exact']) for r in sel)} of "
+                                f"{len(sel)} exact" for c in conds] if col == 0 else [], fontsize=8.5)
+            ax.set_ylim(len(conds) - 0.5, -0.6)
+        axes[i, 0].set_xlabel("springs' median angle error (degrees)")
+        axes[i, 0].set_title(f"{level_name(runs, q).capitalize()} level: what one run teaches", fontsize=10)
+        axes[i, 2].axvline(1.0, color=C["actual"], lw=0.8, ls=":")
+        axes[i, 2].set_xlabel("least-seen direction's variance (noise variances)")
+        axes[i, 2].set_title("Its least-seen direction (dotted: noise alone)", fontsize=10)
+        ax = axes[i, 1]
+        a = np.array([r["conditions"]["random"]["angle_deg"] for r in sel])
+        b = np.array([r["conditions"]["seek"]["angle_deg"] for r in sel])
+        lo, hi = min(a.min(), b.min()) / 1.5, max(a.max(), b.max()) * 1.5
+        ax.plot([lo, hi], [lo, hi], color=C["muted"], lw=0.8, ls=":")
+        for s_, r in enumerate(sel):
+            ax.scatter(a[s_], b[s_], s=20, marker=SEED_MARKERS[r["layout"] % len(SEED_MARKERS)],
+                       color=S7D_COLOR["seek"], alpha=0.8)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ax.set_xlabel("random pushes: angle error (degrees)")
+        ax.set_ylabel("chosen pushes: angle error (degrees)")
+        ax.set_title(f"Run by run: chosen below random in {int((b < a).sum())} of {len(a)}", fontsize=10)
+    fig.suptitle("One run's pushes, chosen for what they reveal, against random pushes of the same power",
+                 x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s7d_table(runs):
+    """Per level and condition: runs read exactly, and medians of the AUROC, the angle error, the least-seen
+    direction's variance, the pushes' mean square and the swing."""
+    lines = [("| Level | Condition | Springs read exactly | AUROC | Angle error (°) | Least seen (noise variances) "
+              "| Push, mean square | Swing (mean squared tilt) |"), "|---" * 8 + "|"]
+    for q in row_levels(runs):
+        sel = rows(runs, q)
+        for c, name in S7D_CONDITIONS.items():
+            med = lambda k, c=c, sel=sel: float(np.median([r["conditions"][c][k] for r in sel]))
+            lines.append(f"| {level_name(runs, q)} | {name} | "
+                         f"{sum(bool(r['conditions'][c]['exact']) for r in sel)} of {len(sel)} | "
+                         f"{viz.fmt(med('auroc'), 3)} | {viz.fmt(med('angle_deg'), 3)} | {viz.fmt(med('seen_least'), 3)} | "
+                         f"{viz.fmt(med('push_power'), 3)} | {viz.fmt(med('swing'), 3)} |")
     return Markdown("\n".join(lines))

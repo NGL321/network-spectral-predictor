@@ -590,13 +590,134 @@ The sentinel acts. Its goals are priors on what it will sense, and it chooses pu
         code('F.s7_share(runs, "full");'),
         code('F.s7_share(runs, "hidden");'),
         code("F.s7_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7_REPORT),
         md("<!-- S7_SAYS -->"),
         code("F.log(runs)"),
     ]
 
 
+S7_REPORT = r"""import numpy as np
+qs, rhos = F.row_levels(runs), F.s7_rhos(runs)
+goals = ("still", "hold")
+med = lambda sel, key, arm: float(np.median([r[key][arm] for r in sel]))
+rep = []
+combos = lambda band: [F.s7_rows(runs, q, band, g, rho) for q in qs for g in goals for rho in rhos]
+w = max(med(sel, "over_lqg", "graph") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: the graph's plan ÷ LQG's cost (worst median)", "nominal": "≤ 1.01",
+            "actual": f"{w:.4f}", "tolerance": "—", "status": "in" if w <= 1.01 else "out"})
+w = min(med(sel, "share_of_gain", "graph") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: share of LQG's gain the plan keeps (worst median)", "nominal": "≥ 98%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.98 else "out"})
+for q in qs:
+    bound = 1.02 if F.level_name(runs, q) == "main" else 1.05
+    w = max(med(F.s7_rows(runs, q, "hidden", g, rho), "over_lqg", "graph") for g in goals for rho in rhos)
+    rep.append({"characteristic": f"One body hidden: the graph's plan ÷ LQG's cost ({F.level_name(runs, q)}, worst median)",
+                "nominal": f"≤ {bound}", "actual": f"{w:.4f}", "tolerance": "—", "status": "in" if w <= bound else "out"})
+sels = combos("full") + combos("hidden")
+w = min(med(sel, "share_of_gain", a) for sel in sels for a in ("lqg_64", "graph_64"))
+rep.append({"characteristic": "64 ticks ahead: share of LQG's gain kept (worst median, both bands)", "nominal": "≥ 85%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.85 else "out"})
+gentle = [F.s7_rows(runs, q, b, g, max(rhos)) for q in qs for b in ("full", "hidden") for g in goals]
+w = max(med(sel, "share_of_gain", a) for sel in gentle for a in ("lqg_16", "graph_16"))
+rep.append({"characteristic": "16 ticks ahead, gentle push cost: share kept (highest median)", "nominal": "< 90%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w < 0.90 else "out"})
+gap = max(abs(float(np.median([r["share_of_gain"][f"graph_{h}"] - r["share_of_gain"][f"lqg_{h}"] for r in sel])))
+          for sel in sels for h in (16, 64))
+rep.append({"characteristic": "Graph's horizon-limited plans against the true model's (worst median gap)",
+            "nominal": "≤ 2 points", "actual": f"{100 * gap:.2f} points", "tolerance": "—",
+            "status": "in" if gap <= 0.02 else "out"})
+w = min(med(sel, "share_of_gain", "habit") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: share of LQG's gain the habit keeps (worst median)", "nominal": "≥ 85%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.85 else "out"})
+viz.inspection_report(rep, title="S7 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7d
+
+S7D_QUESTION = r"""## The question
+
+**One quiet run cannot teach the springs.** S1's addendum reads them from the time-symmetric fit,
+
+$$\underbrace{x(t+L)+x(t-L)}_{\text{two-sided sum}}\;=\;\underbrace{2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)}_{M}\;x(t),\qquad K=\omega_0^2 I+\kappa\,\mathcal L,$$
+
+with $x(t)$ all twelve tilts, $L=8$ ticks of $\Delta t$, $\omega_0$ a lone pendulum's frequency, $\kappa$ the springs' stiffness and $\mathcal L$ the sheaf Laplacian; a pair's $2\times2$ block of $K$ is its spring's pull, zero for a pair that is not one. From twenty runs it finds every spring. From one quiet run it cannot: four of the world's twelve motions stretch no spring (the two shifts of every body alike, the turn, and one mechanism of the layout), all four swing at $\omega_0$, and a free swing at one frequency spans only two directions of that family, $x(t)=a\cos\omega_0t+b\sin\omega_0t$. What is never seen, the fit cannot pin down.
+
+**Pushes add what the free swing lacks.** With the pushes $u$ known, the window's pushes join the regressors and the relation is exact again: $x(t+L)+x(t-L)=M\,x(t)+\sum_{j=-L}^{L-1}H_j\,u(t+j)$.
+
+**Which pushes reveal most?** The fit's precision rests on the readings' scatter $S=\sum_t x(t)\,x(t)^\top$. A push that drives mode $k$ of the fitted stiffness (eigenvector $v_k$, frequency $\omega_k$) at its own frequency builds that mode's amplitude at rate $F/(2\omega_k)$, so it adds to $S$ a term along $v_k$ of size proportional to $g_k=\lVert v_{k,\text{pushed}}\rVert^2/\omega_k^2$ ($v_{k,\text{pushed}}$: the mode's part on the pushed bodies). By the matrix determinant lemma,
+
+$$\log\det\big(S+g_k\,v_kv_k^{\top}\big)\;=\;\log\det S\;+\;\log\big(1+g_k\,\underbrace{v_k^{\top}S^{-1}v_k}_{\text{how little of }v_k\text{ has been seen}}\big),$$
+
+so the push that adds most information drives the mode with the largest $g_k\,v_k^{\top}S^{-1}v_k$: **Wynn's rule** for a sequential D-optimal design (Wynn 1970; Fedorov 1972). Like pushing a child's swing in time with it, a push at a mode's own frequency adds up; a random push mostly cancels itself.
+
+| Condition | Pushes |
+| --- | --- |
+| quiet | none |
+| random | S3's: $u\sim\mathcal N(0,\,0.05^2)$ in each direction of each pushed body, every tick |
+| chosen | the same power: random for the first 128 ticks, then every 64 ticks the fit on the run so far picks a mode by Wynn's rule, and the pushes drive it at its frequency along its pushed part |
+
+Every condition starts from the same state with the same jolts and sense noise, and random and chosen share their first 128 ticks; three runs per layout and level, over the nine layouts. The graph knows which bodies its pushes move, as S3's graph does.
+
+**Scores**, each from a single run: the springs' AUROC from the fit's blocks; whether its top eight pairs are exactly the springs; the springs' median angle error; and the least-seen direction's variance, $\lambda_{\min}(S)/T$ over the sense noise's variance (1: a direction seen only through the noise).
+
+**Expectations, registered before the run** (`PLAN.md`): (1) one quiet run leaves a direction seen only through the noise (under 2 noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level; (2) at the same push power (within 10%, run by run) the chosen pushes read the springs exactly in more runs than random pushes, and in at least 18 of 27, at each level; (3) run by run, their median angle error is below random pushes' in at least 18 of 27 at each level; (4) they leave the least-seen direction at least twice the variance random pushes leave (median), at each level.
+
+**Modest by design.** The rule is written for this fit. The sentinel's own way would be inference over its energy with an information term (the epistemic part of expected free energy; Friston et al. 2015); that is not written."""
+
+
+def s7d():
+    return [
+        md(f"""# S7d · Pushes chosen for what they reveal
+{TAG}
+
+A learner that acts can choose what it sees. One quiet run leaves part of this world unseen; random pushes show some of it. Here the graph's pushes are chosen, as the run goes, for what they will reveal of the springs."""),
+        headers("Part 3, rung 7d: S3's pushed world, one run at a time, every body sensed.",
+                PART2 + " S1's addendum: the time-symmetric fit reads every spring from twenty runs.", SENTINEL,
+                "Quiet, random and chosen pushes of the same power, from the same start and noise, scored by what "
+                "one run's fit reads of the springs."),
+        setup_cell("s7d", IMPORTS),
+        code('F.ledger("s7d")'),
+        md(S7D_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7d")'),
+        md("## What one run teaches", slide=True),
+        code("F.s7d_reveal(runs);"),
+        code("F.s7d_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7D_REPORT),
+        md("<!-- S7D_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7D_REPORT = r"""import numpy as np
+rep = []
+for q in F.row_levels(runs):
+    sel = F.rows(runs, q)
+    n, lvl = len(sel), F.level_name(runs, q)
+    c = lambda cond, key, sel=sel: np.array([float(r["conditions"][cond][key]) for r in sel])
+    seen, ex = float(np.median(c("quiet", "seen_least"))), int(c("quiet", "exact").sum())
+    rep.append({"characteristic": f"Quiet run ({lvl}): least-seen variance, median; springs read exactly",
+                "nominal": f"< 2; ≤ {4 * n / 27:.0f} of {n}", "actual": f"{seen:.2f}; {ex} of {n}", "tolerance": "—",
+                "status": "in" if seen < 2 and ex <= 4 * n / 27 else "out"})
+    power = float(np.abs(c("seek", "push_power") / c("random", "push_power") - 1).max())
+    es, er = int(c("seek", "exact").sum()), int(c("random", "exact").sum())
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): springs read exactly, against random; power gap (worst run)",
+                "nominal": f"> random, ≥ {18 * n / 27:.0f} of {n}; ≤ 10%",
+                "actual": f"{es} against {er}; {100 * power:.1f}%", "tolerance": "—",
+                "status": "in" if es > er and es >= 18 * n / 27 and power <= 0.10 else "out"})
+    below = int((c("seek", "angle_deg") < c("random", "angle_deg")).sum())
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): angle error below random's, run by run",
+                "nominal": f"≥ {18 * n / 27:.0f} of {n}", "actual": f"{below} of {n}", "tolerance": "—",
+                "status": "in" if below >= 18 * n / 27 else "out"})
+    ratio = float(np.median(c("seek", "seen_least")) / np.median(c("random", "seen_least")))
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): least-seen variance ÷ random pushes' (medians)",
+                "nominal": "≥ 2", "actual": f"{ratio:.2f}", "tolerance": "—", "status": "in" if ratio >= 2 else "out"})
+viz.inspection_report(rep, title="S7d against its registered expectations")"""
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
-             "s4_transfer": s4, "s4b_kinds": s4b, "s7_goals": s7}
+             "s4_transfer": s4, "s4b_kinds": s4b, "s7_goals": s7, "s7d_seek": s7d}
 
 
 if __name__ == "__main__":
