@@ -189,3 +189,57 @@ def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2, prior: fl
         est[:, :, t] = mean[:, S:]
         pred[:, :, t] = mean[:, :S] @ lg.R.T + lg.r0
     return pred, est
+
+
+def smooth(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2, prior: float, U: np.ndarray | None = None):
+    """The graph's own smoother (Rauch, Tung and Striebel): every copy's state given all the sensed readings of a run,
+    before and after it, for learning from runs already recorded (`kalman` is the estimate online). The same model
+    and arguments as `kalman`. The smoother's gains, like the filter's, do not depend on the data: they are kept tick
+    by tick while the covariances still change and are one matrix after. Returns the estimates (runs, Q, T)."""
+    Phi, kappa, Gamma = model(lg)
+    S, Q = lg.S, lg.Q
+    D = S + Q
+    obs = np.flatnonzero(sensed)
+    runs, _, T = X.shape
+    Cx = np.zeros((len(obs), D))
+    Cx[np.arange(len(obs)), S + obs] = 1.0
+    prof = np.atleast_1d(np.asarray(sigma2, float))
+    GG = Gamma @ Gamma.T
+    Qn = prof[-1] * GG
+    mean = np.zeros((runs, D))
+    mean[:, S:] = lg.r0
+    mean[:, :S] = mean[:, S:] @ lg.B1.T + (0.0 if U is None else U[:, :, 0] @ lg.Bu.T)
+    Ginit = np.vstack([lg.B1, np.eye(Q)])
+    P = prior * Ginit @ Ginit.T
+    mf, mp = np.empty((T, runs, D)), np.empty((T, runs, D))
+    back = []                                   # back[t]: the smoother's gain from tick t + 1 to tick t
+    gain, converged = None, False
+    for t in range(T):
+        if t > 0:
+            mean = mean @ Phi.T + kappa
+            if U is not None:
+                mean[:, :S] += U[:, :, t] @ lg.Bu.T
+            if not converged:
+                Pp = Phi @ P @ Phi.T + (prof[t] * GG if t < len(prof) - 1 else Qn)
+                back.append(np.linalg.lstsq(Pp, Phi @ P, rcond=1e-12)[0].T)     # P_f(t-1) Phi^T P_p(t)^-1
+                P = Pp
+        mp[t] = mean
+        if not converged:
+            new_gain = np.linalg.solve(Cx @ P @ Cx.T, Cx @ P).T
+            Pn = P - new_gain @ Cx @ P
+            P = 0.5 * (Pn + Pn.T)
+            if gain is not None and t >= len(prof) - 1 and \
+                    np.abs(new_gain - gain).max() < 1e-10 * max(1.0, np.abs(gain).max()):
+                converged = True
+            gain = new_gain
+        mean = mean + (X[:, obs, t] - mean[:, S + obs]) @ gain.T
+        mf[t] = mean
+    steady = np.linalg.lstsq(Phi @ P @ Phi.T + Qn, Phi @ P, rcond=1e-12)[0].T
+    out = np.empty((runs, Q, T))
+    ms = mf[T - 1]
+    out[:, :, T - 1] = ms[:, S:]
+    for t in range(T - 2, -1, -1):
+        J = back[t] if t < len(back) else steady
+        ms = mf[t] + (ms - mp[t + 1]) @ J.T
+        out[:, :, t] = ms[:, S:]
+    return out

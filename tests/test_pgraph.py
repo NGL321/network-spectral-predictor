@@ -431,6 +431,32 @@ def test_on_the_worlds_runs_the_filter_needs_the_innovations_measured_tick_by_ti
     assert err(pred) < 1.5 * err(tf)
 
 
+def test_the_graphs_own_smoother_knows_the_hidden_body_better_than_its_filter():
+    """On runs drawn from the graph's own model with one body hidden, the smoother's estimates of the hidden copies
+    (every sensed reading, before and after) beat the filter's (only before), and with every copy sensed both are the
+    readings."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(22)
+    g, _, out = _linear_g4(rng, T=300, runs=6)
+    lg = ss.linear_graph(g, out["Rv"])
+    Phi, kappa, Gamma = ss.model(lg)
+    sigma2, runs, T = 1e-6, 20, 300
+    xi = np.zeros((runs, Phi.shape[0]))
+    X = np.empty((runs, lg.Q, T))
+    for t in range(T):
+        xi = xi @ Phi.T + kappa + rng.normal(0.0, np.sqrt(sigma2), (runs, lg.Q)) @ Gamma.T
+        X[:, :, t] = xi[:, lg.S:]
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False
+    _, est = ss.kalman(lg, X, sensed, sigma2, 1e-2)
+    sm = ss.smooth(lg, X, sensed, sigma2, 1e-2)
+    b = 50
+    filt = ((est[:, ~sensed, b:-b] - X[:, ~sensed, b:-b]) ** 2).mean()
+    back = ((sm[:, ~sensed, b:-b] - X[:, ~sensed, b:-b]) ** 2).mean()
+    assert back < 0.8 * filt
+    assert np.allclose(ss.smooth(lg, X, np.ones(lg.Q, bool), sigma2, 1e-2), X, atol=1e-12)
+
+
 def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
     """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
     matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,

@@ -44,8 +44,13 @@ DESCRIBE = {
     "refine": "after Adam, L-BFGS over the angles", "gate_lr": "Adam's step on the gates' logits",
     "l1": "penalty on the sum of the gates (energy divided by its start)",
     "position_steps": "steps fitting positions to the closed-form angles, before learning",
+    "rankings": "how the pairs are ranked (see *The question*)",
+    "hidden_counts": "bodies left unsensed, drawn per layout (the two include the one)",
+    "pushed": "bodies pushed, drawn per layout",
+    "push": "each push a torque per inertia (rad/s²), drawn afresh every tick and held over it",
+    "curve_runs": "training runs the closed-form fits see, in (b)",
 }
-S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs"}, DESCRIBE)
+S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s2": "s2_hidden", "s3": "s3_pushes"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 
@@ -250,12 +255,17 @@ S1_ARMS = {"closed": "closed-form fit over all pairs", "gated": "gated edges, fr
 S1_COLOR = {"closed": C["spring"], "gated": C["nominal"], "gated_pos": C["out"]}
 
 
+def s1_rankings(runs):
+    """The rankings these runs made (`rankings` in the config), in S1_ARMS' order."""
+    return [m for m in S1_ARMS if m in rows(runs)[0]["arms"]]
+
+
 def s1_auroc(runs):
     """Each ranking's AUROC (springs against the other pairs), every layout, both levels."""
-    qs = levels(runs)
+    qs, names = levels(runs), s1_rankings(runs)
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.8), gridspec_kw={"width_ratios": [1, 1, 1.25]})
     for ax, q in zip(axes[:2], qs):
-        for y, m in enumerate(S1_ARMS):
+        for y, m in enumerate(names):
             v = np.array([row["arms"][m]["auroc"] for row in rows(runs, q)])
             ax.scatter(v, np.full(len(v), y) + np.linspace(-0.22, 0.22, len(v)), s=22, color=S1_COLOR[m], alpha=0.8)
             ax.plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=S1_COLOR[m], lw=2.4)
@@ -263,9 +273,9 @@ def s1_auroc(runs):
         ax.axvline(0.5, color=C["muted"], lw=0.8, ls=":")
         ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
         ax.set_xlabel("AUROC: springs against the other pairs")
-        ax.set_yticks(range(len(S1_ARMS)))
-        ax.set_yticklabels(list(S1_ARMS.values()) if ax is axes[0] else [""] * len(S1_ARMS), fontsize=9)
-        ax.set_ylim(len(S1_ARMS) - 0.5, -0.6)
+        ax.set_yticks(range(len(names)))
+        ax.set_yticklabels([S1_ARMS[m] for m in names] if ax is axes[0] else [""] * len(names), fontsize=9)
+        ax.set_ylim(len(names) - 0.5, -0.6)
     ax = axes[2]                                    # one layout's closed-form strengths, springs marked
     row = rows(runs, qs[0])[0]
     st = np.asarray(row["arms"]["closed"]["score"])
@@ -276,7 +286,7 @@ def s1_auroc(runs):
     ax.set_xticklabels([f"{a}{b}" for a, b in np.asarray(row["pairs"])[order]], fontsize=7.5)
     ax.set_ylabel("block strength (÷ largest)")
     ax.set_title(f"One layout (seed {seed_of(runs[0])}, layout 0, main): springs in blue")
-    fig.suptitle("Which pairs are springs: three rankings", x=0.01, ha="left", fontweight="bold")
+    fig.suptitle("Which pairs are springs", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
 
@@ -287,7 +297,7 @@ def s1_table(runs):
     qs = levels(runs)
     lines = [("| Ranking | Level | median AUROC | exact graph found | wrong pairs kept (total) | springs missed (total) "
               "| kept graph ÷ known springs (excess, median) |"), "|---|---|---|---|---|---|---|"]
-    for m in S1_ARMS:
+    for m in s1_rankings(runs):
         for q in qs:
             sel = rows(runs, q)
             lines.append(f"| {S1_ARMS[m]} | {level_name(runs, q)} | "
@@ -343,5 +353,74 @@ def s2_arms(runs):
             if i == len(hs) - 1:
                 ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
     fig.suptitle("Bodies the graph cannot sense", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------- S3
+
+S3_ARMS = {"exact_unknown": "exact filter, pushes unknown", "graph_blind": "the graph, blind to its pushes",
+           "true_known": "true axes, reading its commands", "graph_known": "learned graph, reading its commands"}
+S3_COLOR = {"exact_unknown": C["out"], "graph_blind": C["off"], "true_known": C["near"], "graph_known": C["nominal"]}
+S3_CONDITIONS = {"quiet": "quiet: no pushes", "jolted": "jolted: the pushes unknown",
+                 "pushed": "pushed: the pushes read"}
+S3_CCOLOR = {"quiet": C["muted"], "jolted": C["out"], "pushed": C["nominal"]}
+
+
+def s3_arms(runs):
+    """Every predictor's error over the exact filter given the pushes, each layout and the median."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 3.6), sharey=True)
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(S3_ARMS):
+            v = 100 * (np.array([row["arms"][m]["over_exact"] for row in rows(runs, q)]) - 1)
+            ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S3_COLOR[m], alpha=0.8)
+            med = float(np.median(v))
+            ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S3_COLOR[m], lw=2.4)
+            ax.text(1.01, y, viz.fmt(med, 2) + "%", transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
+        ax.set_xscale("symlog", linthresh=1.0)
+        ax.axvline(0, color=C["actual"], lw=0.8)
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.set_xlabel("error over the exact filter given the pushes (%)")
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(S3_ARMS)))
+    ax0.set_yticklabels(list(S3_ARMS.values()), fontsize=9.5)
+    ax0.set_ylim(len(S3_ARMS) - 0.5, -0.6)
+    fig.suptitle("What its pushes do: predicting a pushed world", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s3_curve_values(runs, q, cond, key):
+    """Per run count: every layout's value of `key` in condition `cond` at level q. -> (run counts, list of arrays)"""
+    counts = sorted({c["runs"] for row in rows(runs, q) for c in row["curve"]})
+    return counts, [np.array([c[key] for row in rows(runs, q) for c in row["curve"]
+                              if c["condition"] == cond and c["runs"] == m]) for m in counts]
+
+
+def s3_curve(runs):
+    """Do pushes help it learn: the springs' angle error and the ranking's AUROC from the first few runs."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(2, len(qs), figsize=(13, 7.2), sharex=True, squeeze=False)
+    for j, q in enumerate(qs):
+        for cond, label in S3_CONDITIONS.items():
+            counts, vals = s3_curve_values(runs, q, cond, "angle_springs_deg")
+            med = [float(np.median(v)) for v in vals]
+            axes[0, j].plot(counts, med, "-o", color=S3_CCOLOR[cond], label=label, ms=4)
+            for m, v in zip(counts, vals):
+                axes[0, j].scatter(np.full(len(v), m) * (1 + 0.04 * (list(S3_CONDITIONS).index(cond) - 1)), v,
+                                   s=8, color=S3_CCOLOR[cond], alpha=0.35)
+            counts, vals = s3_curve_values(runs, q, cond, "auroc")
+            axes[1, j].plot(counts, [float(np.median(v)) for v in vals], "-o", color=S3_CCOLOR[cond], ms=4)
+        axes[0, j].set_yscale("log")
+        axes[0, j].set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        axes[0, j].set_ylabel("springs' median angle error (°, log)")
+        axes[1, j].set_ylabel("ranking's AUROC (median)")
+        axes[1, j].set_xscale("log", base=2)
+        axes[1, j].set_xticks(counts)
+        axes[1, j].set_xticklabels([str(m) for m in counts])
+        axes[1, j].set_xlabel("training runs the closed-form fit sees")
+    axes[0, 0].legend(fontsize=8.5, frameon=False)
+    fig.suptitle("Do pushes help it learn? The closed-form fit from a few runs", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig

@@ -84,6 +84,34 @@ On a new world with unknown bodies and springs, k of n bodies sensed and m pushe
 5. The cost of `adam`'s errors predicted spring by spring (each spring's slope and curvature at the true axes) tracks
    its actual cost across the 18 settings: correlation 0.8 or more.
 
+**S1** (5 Dec, before the run). Rankings of all 15 pairs: the closed-form joint fit's block strengths (`closed`) and
+gated learning (`gated`); each keeps its best top k by the learner's own energy. Over the nine layouts:
+
+1. The closed-form ranking separates springs from the rest: median AUROC 0.99 or more at both levels.
+2. Choosing k by the learner's energy keeps exactly the springs in at least 8 of 9 layouts at the main level.
+3. Gated learning ranks at least as well as the closed-form fit (AUROC at least as high) in at least 7 of 9 layouts at
+   each level.
+4. At the main level the kept graph's excess is within 1.1 times the known springs' graph's (median).
+
+**S2a** (5 Dec, before the run). One or two bodies hidden; the graph learned with every body sensed, then run through
+its own Kalman filter. Over the nine layouts, at the main level:
+
+1. With one body hidden, the graph's own filter predicts the sensed bodies within 1.25 times the exact partial
+   filter's error (median); with two hidden, within 1.5 times.
+2. It beats the graph of the sensed bodies alone (the hidden bodies left to the tanks' memory) in every setting.
+3. Learned and true axes give filters within 10% of each other (median): inference does not magnify the angles'
+   errors.
+
+**S3** (5 Dec, before the run). Two bodies pushed. Over the nine layouts, at the main level:
+
+1. Not knowing the pushes costs the exact filter at least 50% more error (median).
+2. The graph reading its commands predicts within 1.1 times the exact filter given them (median).
+3. Reading the commands helps the graph in every setting: graph_blind's error exceeds graph_known's.
+4. Pushes help the closed-form fit find the springs' axes: from 2 runs up, the pushed world's median spring-angle
+   error is below the quiet world's at every run count.
+5. Reading the pushes helps beyond the motion they add: the pushed fit's median spring-angle error is at most the
+   jolted fit's at every run count.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
