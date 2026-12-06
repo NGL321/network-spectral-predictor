@@ -1256,3 +1256,102 @@ def s8_table(runs):
         lines.append(f"| {sd} · {r['layout']} | {r['count']['bodies']} | {read} | {ex('scratch')} | {ex('told')} | "
                      f"{ratio} | {gl('still')} | {gl('hold')} | {need} |")
     return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S9a
+
+S9A_FITS = {"time_symmetric": "time-symmetric (assumes no friction)", "damped": "damped time-symmetric (one more number)",
+            "two_time": "two-time (any linear world of second order)"}
+S9A_COLOR = {"time_symmetric": C["out"], "damped": C["near"], "two_time": C["nominal"]}
+S9A_FRICTIONS = {"none": "no friction", "0.1": "0.1/s, every body", "0.3": "0.3/s, every body",
+                 "per_body": "each body its own, 0–0.2/s"}
+
+
+def s9a_rows(runs, q, friction):
+    return [row for row in rows(runs, q) if row["friction"] == friction]
+
+
+def s9a_angles(runs):
+    """At all twenty runs, each fit's median spring-angle error per layout, under each friction, at each level."""
+    qs = row_levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13.5, 4.6), sharey=True, squeeze=False)
+    for ax, q in zip(axes[0], qs):
+        for y, fr in enumerate(S9A_FRICTIONS):
+            last = [row["curve"][-1] for row in s9a_rows(runs, q, fr)]
+            for j, f in enumerate(S9A_FITS):
+                v = np.array([c[f]["angle_deg"] for c in last])
+                yy = y + (j - 1) * 0.26
+                ax.scatter(v, np.full(len(v), yy), s=14, color=S9A_COLOR[f], alpha=0.7)
+                med = float(np.median(v))
+                ax.plot([med] * 2, [yy - 0.11, yy + 0.11], color=S9A_COLOR[f], lw=2.4)
+                ax.text(1.01, yy, viz.fmt(med, 2) + "°", transform=ax.get_yaxis_transform(), fontsize=7.5,
+                        va="center", color=S9A_COLOR[f])
+        ax.set_xscale("log")
+        _plain_log(ax)
+        ax.set_yticks(range(len(S9A_FRICTIONS)))
+        ax.set_yticklabels(list(S9A_FRICTIONS.values()), fontsize=9)
+        ax.set_ylim(len(S9A_FRICTIONS) - 0.45, -0.55)
+        ax.set_title(f"{level_name(runs, q)} level · q = {q:.0e}", fontsize=10)
+        ax.set_xlabel("springs' median angle error at 20 runs (°, log; one dot per layout)")
+    handles = [plt.Line2D([], [], marker="o", ls="", color=S9A_COLOR[f]) for f in S9A_FITS]
+    fig.legend(handles, list(S9A_FITS.values()), loc="lower center", ncol=3, fontsize=8.5, frameon=False)
+    fig.suptitle("Friction bends the time-symmetric fit; the fits that allow for it do not", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    return fig
+
+
+def s9a_curves(runs):
+    """Each fit's median spring-angle error over the nine layouts against the runs it reads, under each friction
+    (solid: main level; dashed: quietest); a hollow marker where it does not keep exactly the springs in 8 of 9."""
+    qs = row_levels(runs)
+    fig, axes = plt.subplots(1, len(S9A_FRICTIONS), figsize=(14, 3.9), sharey=True, squeeze=False)
+    for ax, (fr, title) in zip(axes[0], S9A_FRICTIONS.items()):
+        for q, ls in zip(qs, ("-", "--")):
+            sel = s9a_rows(runs, q, fr)
+            counts = [c["runs"] for c in sel[0]["curve"]]
+            for f in S9A_FITS:
+                med = [float(np.median([r["curve"][j][f]["angle_deg"] for r in sel])) for j in range(len(counts))]
+                exact = [sum(bool(r["curve"][j][f]["exact"]) for r in sel) for j in range(len(counts))]
+                ax.plot(counts, med, ls=ls, color=S9A_COLOR[f], lw=1.5)
+                for m, a, e in zip(counts, med, exact):
+                    ax.scatter([m], [a], s=22, color=S9A_COLOR[f] if e >= 8 else "none", edgecolor=S9A_COLOR[f],
+                               zorder=3)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        _plain_log(ax)
+        _plain_log(ax, "y")
+        ax.set_xticks(counts)
+        ax.set_title(title, fontsize=10)
+        ax.set_xlabel("runs read")
+    axes[0, 0].set_ylabel("springs' median angle error (°, log)")
+    handles = [plt.Line2D([], [], color=S9A_COLOR[f], lw=1.5) for f in S9A_FITS]
+    handles += [plt.Line2D([], [], color=C["actual"], ls="-"), plt.Line2D([], [], color=C["actual"], ls="--"),
+                plt.Line2D([], [], marker="o", ls="", markerfacecolor="none", markeredgecolor=C["actual"])]
+    labels = [n.split(" (")[0] for n in S9A_FITS.values()] + ["main level", "quietest", "springs not exact in 8 of 9"]
+    fig.legend(handles, labels, loc="lower center", ncol=6, fontsize=8.5, frameon=False)
+    fig.suptitle("What each fit needs: runs read against the springs' angle error", x=0.01, ha="left",
+                 fontweight="bold")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    return fig
+
+
+def s9a_table(runs):
+    """At twenty runs: per level, friction and fit, the springs read exactly, the median AUROC and angle error, and
+    the friction read (median)."""
+    lines = ["| Level | Friction | Swing kept over a run | Fit | Springs exactly | AUROC | Angle error (°) | "
+             "Friction read (1/s) |", "|---" * 8 + "|"]
+    for q in row_levels(runs):
+        for fr, title in S9A_FRICTIONS.items():
+            sel = s9a_rows(runs, q, fr)
+            last = [r["curve"][-1] for r in sel]
+            kept = viz.fmt(float(np.median([r["swing_kept"] for r in sel])), 2)
+            truth = float(np.mean([np.mean(r["gammas"]) for r in sel]))
+            for f, name in S9A_FITS.items():
+                g = ("—" if "gamma" not in last[0][f] else
+                     f"{viz.fmt(float(np.median([c[f]['gamma'] for c in last])), 3)} (true {viz.fmt(truth, 3)})")
+                lines.append(f"| {level_name(runs, q)} | {title} | {kept} | {name.split(' (')[0]} | "
+                             f"{sum(bool(c[f]['exact']) for c in last)} of {len(last)} | "
+                             f"{viz.fmt(float(np.median([c[f]['auroc'] for c in last])), 4)} | "
+                             f"{viz.fmt(float(np.median([c[f]['angle_deg'] for c in last])), 3)} | {g} |")
+    return Markdown("\n".join(lines))

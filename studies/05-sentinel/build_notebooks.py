@@ -1159,9 +1159,120 @@ if lo:
 viz.inspection_report(rep, title="The sentinel's test (prediction and transfer thresholds: Noah's placeholders)")"""
 
 
+# --------------------------------------------------------------------------------------------------- S9a
+
+S9A_QUESTION = r"""## The question
+
+**The time-symmetric fit, how the graph now reads structure (S1's addendum), is exact only in a world that loses no energy.** Run backward, a frictionless swing is as lawful as forward; a swing with friction grows. Here friction slows each body in proportion to its rate,
+
+$$\ddot x=-\underbrace{K\,x}_{\text{pendulums and springs}}-\underbrace{\Gamma\,\dot x}_{\text{friction}}+\text{jolts},$$
+
+with $x$ every body's two tilts, $K$ the stiffness (each pendulum's $\omega_0^2$ on the diagonal, each spring's pull $-\kappa\,nn^\top$ in its pair's block) and $\Gamma=\gamma I$ when friction is the same for every body. Three fits of the same runs, $L=8$ ticks of $dt=0.05$ s:
+
+| Fit | Regresses | Exact when |
+| --- | --- | --- |
+| time-symmetric (S1L's) | $x(t+L)+x(t-L)$ on $x(t)$ | no friction: $M=2\cos(\sqrt K\,L\,dt)$ |
+| damped time-symmetric | $x(t+L)+\beta\,x(t-L)$ on $x(t)$, $\beta$ fitted | friction the same for every body |
+| two-time | $x(t+L)$ on $x(t)$ and $x(t-L)$ | any linear world of second order |
+
+**Why the damped one is exact.** Each mode swings as $e^{-\gamma t/2}\cos(\omega_d t+\varphi)$, with $\omega_d=\sqrt{\omega^2-\gamma^2/4}$, so
+
+$$\underbrace{x(t+L)}_{\text{a lag later}}+\underbrace{e^{-\gamma L\,dt}}_{\beta}\,\underbrace{x(t-L)}_{\text{a lag earlier}}=\underbrace{2\,e^{-\gamma L\,dt/2}\cos(\omega_d L\,dt)}_{\text{the mode's multiplier}}\;x(t):$$
+
+the earlier reading, louder by the decay over the two lags, is turned down by $\beta$ to match. Then $K=\big(\arccos(M/2\sqrt\beta)/L\,dt\big)^2+\gamma^2/4$ through $M$'s eigenvectors, and $\gamma=-\ln\beta/(L\,dt)$ (`tests/test_friction.py` checks the relation exactly). **The two-time fit** steps $(x(t),x(t-L))$ forward by $L$ ticks with the companion matrix $\left[\begin{smallmatrix}A&B\\I&0\end{smallmatrix}\right]$, whose eigenvalues are $e^{\lambda L\,dt}$ for the world's own $\lambda$ and whose eigenvectors' top halves are the modes $\phi$; each satisfies $(\lambda^2I+\lambda\Gamma+K)\,\phi=0$, which fixes $K$ and $\Gamma$ whatever the friction.
+
+**The worlds.** S1's layouts and training runs, every body sensed, under four frictions sharing initial states, jolts and sense noise: none; 0.1/s and 0.3/s the same for every body (a run keeps about a fifth, then 1 to 2%, of its swing: the motion is soon what the jolts sustain); each body its own, drawn from 0 to 0.2/s. Each fit reads the first 1 to 20 runs.
+
+**Expectations, registered before the run** (`PLAN.md`), over the nine layouts at 20 runs, at each level: (1) without friction every fit finds the springs as S1L's did; (2) the time-symmetric fit's angle error is at least 3 times its frictionless error at 0.1/s and 10 times at 0.3/s; (3) with friction the same for every body, the damped fit's is at most half the time-symmetric fit's at 0.1/s and a third at 0.3/s, and it reads the friction within 10% in at least 8 of 9 layouts; (4) with each body its own friction the two-time fit's is below both others'; (5) friction does not hide the springs: every fit keeps median AUROC 1.000 and exactly the springs in at least 8 of 9 layouts. Seen before registering: a check on seed 0's three layouts at 20 runs, both levels."""
+
+
+def s9a():
+    return [
+        md(f"""# S9a · Reading the springs in a damped world
+{TAG}
+
+Noah's decision of 6 Dec: test both worlds, the undamped one as the baseline. Before any learning, the first question is whether the graph can still read the world's structure when the world loses energy."""),
+        headers("Part 3, S9 (the damped world), part a: S1's world, layouts and runs, every body sensed, with friction.",
+                PART2 + " S1's addendum: the time-symmetric fit reads every spring, exactly, in an undamped world.",
+                SENTINEL, "Three closed-form fits of the springs under four frictions, from one to twenty runs."),
+        setup_cell("s9a", IMPORTS),
+        code('F.ledger("s9a")'),
+        md(S9A_QUESTION, slide=True),
+        code('runs = F.ensure_results("s9a")'),
+        md("## The headline", slide=True),
+        code("F.s9a_angles(runs);"),
+        md("## What each fit needs", slide=True),
+        code("F.s9a_curves(runs);"),
+        code("F.s9a_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S9A_REPORT),
+        md(S9A_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+S9A_REPORT = r"""import numpy as np
+rep = []
+med = lambda q, fr, f, k="angle_deg": float(np.median([r["curve"][-1][f][k] for r in F.s9a_rows(runs, q, fr)]))
+for q in F.row_levels(runs):
+    lv = F.level_name(runs, q)
+    last = lambda fr: [r["curve"][-1] for r in F.s9a_rows(runs, q, fr)]
+    ok1 = all(sum(bool(c[f]["exact"]) for c in last("none")) >= 8 and med(q, "none", f, "auroc") == 1.0
+              for f in F.S9A_FITS)
+    rep.append({"characteristic": f"(1) No friction: every fit AUROC 1.000, the springs exactly ({lv})",
+                "nominal": "≥ 8 of 9 each", "actual": ", ".join(f"{sum(bool(c[f]['exact']) for c in last('none'))} of 9"
+                                                              for f in F.S9A_FITS),
+                "tolerance": "—", "status": "in" if ok1 else "out"})
+    r1, r3 = (med(q, g, "time_symmetric") / med(q, "none", "time_symmetric") for g in ("0.1", "0.3"))
+    rep.append({"characteristic": f"(2) Time-symmetric fit's angle error over its frictionless one, 0.1/s and 0.3/s ({lv})",
+                "nominal": "≥ 3; ≥ 10", "actual": f"{r1:.1f}; {r3:.1f}", "tolerance": "—",
+                "status": "in" if r1 >= 3 and r3 >= 10 else "out"})
+    d1, d3 = (med(q, g, "damped") / med(q, g, "time_symmetric") for g in ("0.1", "0.3"))
+    within = [sum(abs(c["damped"]["gamma"] - float(g)) <= 0.1 * float(g) for c in last(g)) for g in ("0.1", "0.3")]
+    rep.append({"characteristic": f"(3) Damped fit's angle error over the time-symmetric fit's, 0.1/s and 0.3/s; friction read within 10% ({lv})",
+                "nominal": "≤ 0.5; ≤ 0.333; ≥ 8 of 9", "actual": f"{d1:.2f}; {d3:.2f}; {within[0]} and {within[1]} of 9",
+                "tolerance": "—", "status": "in" if d1 <= 0.5 and d3 <= 1 / 3 and min(within) >= 8 else "out"})
+    tt, ts, dm = (med(q, "per_body", f) for f in ("two_time", "time_symmetric", "damped"))
+    rep.append({"characteristic": f"(4) Each body its own friction: two-time fit's angle error below both others' ({lv})",
+                "nominal": "below both", "actual": f"{tt:.3f}° against {ts:.3f}° and {dm:.3f}°", "tolerance": "—",
+                "status": "in" if tt < min(ts, dm) else "out"})
+    worst = min(sum(bool(c[f]["exact"]) for c in last(fr)) for fr in F.S9A_FRICTIONS for f in F.S9A_FITS)
+    au = min(med(q, fr, f, "auroc") for fr in F.S9A_FRICTIONS for f in F.S9A_FITS)
+    rep.append({"characteristic": f"(5) Under every friction every fit: median AUROC, the springs exactly (worst; {lv})",
+                "nominal": "1.000; ≥ 8 of 9", "actual": f"{au:.3f}; {worst} of 9", "tolerance": "—",
+                "status": "in" if au == 1.0 and worst >= 8 else "out"})
+viz.inspection_report(rep, title="S9a against its registered expectations")"""
+
+
+S9A_SAYS = r"""## What this says
+
+**Friction does not hide the springs.** Under every friction, at both levels, every fit ranks all eight springs above every other pair (AUROC 1.000) and keeps exactly the springs in 9 of 9 layouts at twenty runs.
+
+**It bends the time-symmetric fit's angles.** Its median spring-angle error grows from 0.015° without friction to 0.13° at 0.1/s and 0.57° at 0.3/s at the main level (quietest: 0.006°, 0.14° and 0.53°), and to 1.0° in the worst layout. The error hardly depends on the noise level, so it is the fit misreading the world rather than noise. It does shrink as runs are added (at 0.3/s: 4° at 4 runs, 2° at 8, 1.1° at 16, 0.57° at 20), so the plan's word after the check, a bias, needs a qualifier: more runs dilute the misreading, and at twenty it is still 3.5 to 9 times what the fits that allow for friction leave. One reading, not tested here: over many runs started at random phases the misfit (the earlier reading's extra loudness) averages toward a part that leaves the springs' axes nearly where they are.
+
+**Allowing for friction removes most of it.** The damped fit reads the friction within 3.5% in every layout and brings the angles to 0.038° at 0.1/s and 0.064° at 0.3/s (main), 0.29 and 0.11 times the time-symmetric fit's; the two-time fit to 0.032° and 0.075°. What is left at 0.3/s, 4 to 12 times the frictionless error, is the signal friction takes away: a run keeps 1 to 2% of its swing.
+
+**Each body its own friction separates the two.** The damped fit's single number is then the wrong form, and it is no better than the time-symmetric fit (0.15° against 0.16° at the main level); the two-time fit, whose form is right, sits at 0.029° (quietest: 0.14°, 0.20° and 0.017°).
+
+**What the general fit costs.** The two-time fit has twice the coefficients. Without friction it needs 8 runs to keep exactly the springs in 9 of 9 layouts, where the time-symmetric and damped fits need 4 (with 4 runs it keeps them in 7 and 6 of 9); with one or two runs it reads nothing (angles 55° to 63° off).
+
+**As registered,** all five expectations hold at both levels (the report above).
+
+**The limit, up front.** Every body sensed and no pushes. The stages that infer hidden bodies (S6, S8) read structure through the time-symmetric fit's residual, which under friction also carries the misfit; S9c tests the sentinel as it stands. And the angles matter there: S2b's design test saw hidden-body estimates degrade steeply with spring-angle error, so 0.5° to 1° at heavy friction is not negligible.
+
+## Next
+
+- **S9b** (S0's learner in the damped world, every body sensed, against that world's exact Kalman filter) and **S9c** (the sentinel's test, S8 as it stands, at 0.1/s; 0.3/s if compute allows), queued after S8.
+
+## Log
+
+- **6 Dec, S9a**: all three seeds from `624120f`, about two seconds each (closed form)."""
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
-             "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8}
+             "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8,
+             "s9a_fits": s9a}
 
 
 if __name__ == "__main__":
