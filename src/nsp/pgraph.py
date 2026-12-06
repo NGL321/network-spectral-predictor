@@ -713,6 +713,150 @@ def train(g: Graph, Y: torch.Tensor, fit, val, burn: int, steps: int = 150, lr: 
     return {"curve": curve, "best": best[0], "ridge": select_ridge(g, Y, fit, val, burn, grid, mus)}
 
 
+# --------------------------------------------------------------------------------------------------- cross-fitting
+
+def parts(runs: int, count: int) -> list[np.ndarray]:
+    """The training runs 0 .. runs-1 cut into `count` equal parts of consecutive runs, for cross-fitting. With 20 runs
+    in 5 parts, the last part is the usual four held-out runs."""
+    if runs % count:
+        raise ValueError(f"{runs} runs do not split into {count} equal parts")
+    return [np.arange(i * runs // count, (i + 1) * runs // count) for i in range(count)]
+
+
+def _crossfit_grams(g: Graph, Y: torch.Tensor, folds, burn: int, params: Params | None, stride: int):
+    """The vertices' features on every run, and the normal equations on all runs and on each part (`gram`)."""
+    if g.spec is not None and g.send != "now":
+        raise ValueError("cross-fitting needs the vertices' inputs free of every readout: send 'now'")
+    fv, targets, rows, _ = g.vertices(Y, slice(None), burn, params, stride=stride)
+    F, Z = fv[..., rows], targets[..., rows + 1]
+    whole = gram(F, Z, g.share)
+    each = [gram(F[torch.as_tensor(idx)], Z[torch.as_tensor(idx)], g.share) for idx in folds]
+    return fv, targets, whole, each
+
+
+def _crossfit_from(g: Graph, fv, targets, whole, each, folds, burn: int, lam: float, mu) -> torch.Tensor:
+    lin = None if mu is None else (fv.shape[2] - 1) // 4 + 1
+    total, count = 0.0, 0
+    for idx, (Gk, Ck) in zip(folds, each):
+        R = solve(whole[0] - Gk, whole[1] - Ck, lam, mu, lin)
+        R = R.expand(fv.shape[1], -1, -1) if g.share else R
+        idx = torch.as_tensor(idx)
+        err = (targets[idx][..., burn + 1:] - torch.einsum("vfd,bvft->bvdt", R, fv[idx][..., burn:-1])) ** 2
+        total = total + err.sum()
+        count += err.numel()
+    return total / count
+
+
+def crossfit_energy(g: Graph, Y: torch.Tensor, folds, burn: int, params: Params | None = None,
+                    stride: int = 1) -> torch.Tensor:
+    """The vertices' energy, cross-fitted over the training runs Y: for each part in `folds`, every readout is solved on
+    the other parts (rows burn .. T-2, every `stride`-th) and the energy is measured on that part's runs; the mean over
+    every held-out row. Every run teaches the edges once, where `energy` on a fixed held-out set uses one part. With
+    `send` "now" no input of the vertices depends on a readout, so one pass of features serves every part; the parts'
+    normal equations are the whole set's minus their own."""
+    fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, params, stride)
+    return _crossfit_from(g, fv, targets, whole, each, folds, burn, g.lam, g.mu)
+
+
+def select_ridge_crossfit(g: Graph, Y: torch.Tensor, folds, burn: int, grid=RIDGES, mus=None,
+                          stride: int = 1) -> float:
+    """`select_ridge`, scored by the cross-fitted energy instead of one held-out part."""
+    pairs = [(lam, g.mu) for lam in grid] if mus is None or g.mu is None else [(lam, mu) for mu in mus for lam in grid]
+    with torch.no_grad():
+        fv, targets, whole, each = _crossfit_grams(g, Y, folds, burn, None, stride)
+        scores = [float(_crossfit_from(g, fv, targets, whole, each, folds, burn, lam, mu)) for lam, mu in pairs]
+    g.lam, g.mu = pairs[int(np.nanargmin(scores))]
+    return g.lam
+
+
+def train_crossfit(g: Graph, Y: torch.Tensor, folds, burn: int, steps: int = 150, lr: float = 0.03,
+                   stride: int = 1, grid=RIDGES, mus=None) -> dict:
+    """`train`, with the cross-fitted energy (`crossfit_energy`) in place of one held-out part's: the same start, the
+    same steps, the best maps kept, the ridges chosen by the same energy before and after."""
+    select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride)
+    leaves = [t.clone().requires_grad_(True) for t in g.params.tensors()]
+    opt = torch.optim.Adam(leaves, lr=lr)
+    best, curve = (float("inf"), None), []
+    for step in range(steps + 1):
+        opt.zero_grad()
+        p = Params(*leaves)
+        e = crossfit_energy(g, Y, folds, burn, p, stride)
+        curve.append(float(e.detach()))
+        if curve[-1] < best[0]:
+            best = (curve[-1], p.detached())
+        if step == steps:
+            break
+        e.backward()
+        opt.step()
+    g.params = best[1]
+    return {"curve": curve, "best": best[0], "ridge": select_ridge_crossfit(g, Y, folds, burn, grid, mus, stride)}
+
+
+# --------------------------------------------------------------------------------------------------- difference edges' angles
+
+def angles(p: Params) -> torch.Tensor:
+    """Each difference edge's one free number in the plane: the angle of P^a (radians). (m,)"""
+    return torch.atan2(p.Pa[:, 0, 1], p.Pa[:, 0, 0])
+
+
+def at_angles(p: Params, theta: torch.Tensor) -> Params:
+    """The same edges, each turned to read along `theta` (P^a a unit vector at that angle, P^b = -P^a)."""
+    Pa = torch.stack([torch.cos(theta), torch.sin(theta)], 1)[:, None, :]
+    return Params(Pa, -Pa, p.Qa, p.Qb, p.Ea, p.Eb)
+
+
+def wrap(delta: np.ndarray) -> np.ndarray:
+    """Angle differences folded into [-pi/2, pi/2): an edge and its negative send the same messages."""
+    return (np.asarray(delta) + np.pi / 2) % np.pi - np.pi / 2
+
+
+def refine(g: Graph, objective, iterations: int = 40) -> dict:
+    """Second-order refinement of difference edges in the plane: L-BFGS with a strong Wolfe line search on
+    `objective(params)` over one angle per edge, from the edges as they are; the best point evaluated is kept. The
+    objective is divided by its starting value, so tolerances mean the same at every noise level."""
+    if g.spec is None or g.spec.config != "diff" or g.spec.r != 1 or g.spec.d != 2:
+        raise ValueError("refine turns difference edges in the plane (one linear channel, d = 2)")
+    base = g.params
+    theta = angles(base).detach().clone().requires_grad_(True)
+    with torch.no_grad():
+        scale = float(objective(at_angles(base, theta)))
+    opt = torch.optim.LBFGS([theta], lr=1.0, max_iter=iterations, max_eval=iterations + iterations // 4,
+                            tolerance_grad=1e-12, tolerance_change=1e-15, history_size=20,
+                            line_search_fn="strong_wolfe")
+    curve, best = [], [float("inf"), None]
+
+    def closure():
+        opt.zero_grad()
+        e = objective(at_angles(base, theta)) / scale
+        e.backward()
+        curve.append(float(e.detach()) * scale)
+        if curve[-1] < best[0]:
+            best[0], best[1] = curve[-1], theta.detach().clone()
+        return e
+
+    opt.step(closure)
+    g.params = at_angles(base, best[1]).detached()
+    return {"curve": curve, "evaluations": len(curve), "best": best[0], "start": scale}
+
+
+def angle_hessian(cost, theta0: torch.Tensor, h: float = 2e-4):
+    """The gradient and Hessian of `cost(theta)` (a scalar tensor) over the edges' angles at theta0, the Hessian by
+    central differences of the gradient (step h radians), symmetrized. Returns (gradient (m,), Hessian (m, m))."""
+    def grad_at(th):
+        th = th.detach().clone().requires_grad_(True)
+        c = cost(th)
+        (gth,) = torch.autograd.grad(c, th)
+        return gth.detach().numpy()
+    m = theta0.shape[0]
+    g0 = grad_at(theta0)
+    H = np.empty((m, m))
+    for j in range(m):
+        e = torch.zeros(m, dtype=theta0.dtype)
+        e[j] = h
+        H[:, j] = (grad_at(theta0 + e) - grad_at(theta0 - e)) / (2 * h)
+    return g0, 0.5 * (H + H.T)
+
+
 # --------------------------------------------------------------------------------------------------- reading the maps
 
 def axis_alignment(spec: Spec, p: Params, axes: np.ndarray, pairs) -> dict:

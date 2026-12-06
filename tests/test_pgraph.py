@@ -273,3 +273,57 @@ def test_difference_edges_share_one_map_and_along_the_springs_send_half_the_shea
     assert np.allclose(M[0], 0.5 * (L @ y[0].reshape(10, 4)).reshape(5, 2, 4), atol=1e-12)
     g = pg.Graph.make(spec, 5, 2, 20, rng, tank_mus=rs.Tank.with_ringing(2, [10.0], 5.0).mus + (0j,))
     assert pg.count_parameters(g)["gradient"] == spec.m * 2
+
+
+def _spring_runs(rng, P, edges, runs, T):
+    """Small-swing runs of pendulums on springs with sense noise, as the G experiments draw them: (runs, n, 2, T)."""
+    from nsp import config, sphere
+    n = len(P)
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi = sheaf.exact_step(w, P, edges)
+    X = rs.simulate_noisy(Phi, sphere.initial_states(n, runs, 0.1, rng, w.omega0), T - 1, 1e-7, rng)
+    Y = X[..., rs.position_index(n)].reshape(runs, T, n, 2) + rng.normal(0.0, 1e-3, (runs, T, n, 2))
+    return torch.from_numpy(Y.transpose(0, 2, 3, 1).copy())
+
+
+def test_crossfitting_with_one_part_held_out_is_the_ordinary_held_out_energy():
+    """The parts' normal equations are the whole set's minus their own: holding out one part gives `energy` back, and
+    every part held out in turn averages the energies of the five fits."""
+    rng = np.random.default_rng(15)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    T, burn = 120, 20
+    Y = _spring_runs(rng, P, edges, 10, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(4, [tuple(sorted(e)) for e in edges], "diff")
+    g = pg.Graph.make(spec, 4, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=1.0)
+    folds = pg.parts(10, 5)
+    assert [list(f) for f in folds] == [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]
+    with torch.no_grad():
+        held = float(pg.energy(Y, g.forward(Y, slice(0, 8), burn)["yhat"], slice(8, 10), burn))
+        one = float(pg.crossfit_energy(g, Y, folds[-1:], burn))
+        assert one == pytest.approx(held, rel=1e-8)
+        each = [float(pg.energy(Y, g.forward(Y, np.setdiff1d(np.arange(10), f), burn)["yhat"], f, burn)) for f in folds]
+        assert float(pg.crossfit_energy(g, Y, folds, burn)) == pytest.approx(np.mean(each), rel=1e-8)
+
+
+def test_refining_difference_edges_lowers_their_energy_and_finds_the_axes():
+    """Difference edges turned 3 degrees off their springs: L-BFGS over one angle per edge lowers the cross-fitted
+    energy and brings every edge back near its spring's axis."""
+    rng = np.random.default_rng(16)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    T, burn = 200, 30
+    Y = _spring_runs(rng, P, edges, 10, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(4, edges, "diff")
+    g = pg.Graph.make(spec, 4, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    true = torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0]))
+    g.params = pg.at_angles(g.params, true + math.radians(3.0) * torch.tensor([1.0, -1.0, 1.0, -1.0, 1.0])[:spec.m])
+    folds = pg.parts(10, 5)
+    out = pg.refine(g, lambda p: pg.crossfit_energy(g, Y, folds, burn, p), iterations=25)
+    assert out["best"] < out["start"]
+    off = np.degrees(np.abs(pg.wrap(pg.angles(g.params).numpy() - true.numpy())))
+    assert off.max() < 1.0
+    assert np.allclose(pg.wrap(np.array([np.pi - 0.1, -np.pi / 2 - 0.2, 0.3])), [-0.1, np.pi / 2 - 0.2, 0.3])

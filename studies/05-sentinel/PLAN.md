@@ -1,0 +1,85 @@
+# Part 3: the road to the sentinel
+
+*Agreed 5 December 2026. Registered before any of its experiments ran; changes are added below with their date, never
+written over.*
+
+## The sentinel
+
+An active predictive coding model built from this architecture: a narrow sensory band and a narrow actuator band, one
+cost and one predictive function across the whole graph, able to learn new environments and action policies at a flat
+level. The hierarchy and the rest come after it.
+
+One energy, one predictor; vertices differ only in what sets their state:
+
+$$
+E \;=\; \underbrace{\sum_{t}\sum_{v\in V}\big\lVert x_v(t{+}1)-\hat x_v(t{+}1)\big\rVert^{2}_{\Pi_v}}_{\text{every vertex's one-step error}}
+\;+\;
+\underbrace{\sum_{t>\text{now}}\;\sum_{g\in\mathcal G}\big\lVert x_g(t)-x_g^{\star}\big\rVert^{2}_{\Pi^{\star}}}_{\text{goals: priors on future senses (S7 on)}}
+$$
+
+$$
+\hat x_v(t{+}1) = R_{c(v)}^{\top}\,\phi\big(h_v(t)\big),\qquad
+h_v(t) = \operatorname{tank}\Big(\underbrace{x_v(\le t)}_{\text{own history}},\;\underbrace{\textstyle\sum_{e\ni v} E_e\,s_e(\le t)}_{\text{edges' messages}}\Big)
+$$
+
+$x_v(t)$ is vertex $v$'s state (a body's two tilts, or an actuator's command) and $\hat x_v$ the graph's prediction of it;
+$\Pi_v$ its precision; $h_v$ its tank's state and $\phi$ the features (linear by default); $R_{c(v)}$ the readout shared
+by its family $c(v)$; $s_e$ and $E_e$ an edge's state and embedding; $\mathcal G$, $x^\star_g$ and $\Pi^\star$ the goal
+vertices, their preferred values and how much goals weigh.
+
+| Vertex | Its state $x_v$ | Set by |
+|---|---|---|
+| sensed | a reading | the world (clamped) |
+| hidden | an estimate | inference: whatever makes $E$ smallest |
+| motor | a command | inference under the goal term; the world then carries it out |
+
+Learning stays as it is: after inference settles, readouts, projections and embeddings move to lower $E$. An action is
+a predicted command that the body makes true (Adams, Shipp and Friston 2013); the "action network" of active predictive
+coding (Rao 2024) is the motor vertices' ordinary predictor, trained on commands that inference found.
+
+## The stages
+
+| Stage | Question | New piece | Measured against |
+|---|---|---|---|
+| S0 · close the gap | Can learned axes match the true ones at the main level? | cross-fitted energy (all 20 training runs); L-BFGS over the angles; what each spring's error costs | the true axes |
+| S1 · find the springs | Which pairs are springs? | edges on all pairs; a penalty that zeroes whole edges; axes from learned positions | AUROC; prediction against the known-spring learner |
+| S2 · hidden bodies | Can the graph track bodies it doesn't sense? | latent vertices, inferred tick by tick | the Kalman filter given the same partial readings |
+| S3 · actuators | Can it learn what its pushes do, and do pushes help it learn? | torques in the world; commands as clamped senses | the Kalman filter with known inputs; spring finding with and without random pushes |
+| S4 · transfer, gating | Does it reuse what it knows, and choose among stored kinds? | new layouts first; then mixed bodies and springs, a gate among stored readouts | data to reach the target, against learning from scratch |
+| S5 · from scratch | How many bodies, and which channels belong to which? | a fixed pool of vertex slots | slots used against bodies; grouping; prediction |
+| S6 · scratch, narrow band | How many hidden bodies? | idle slots recruited as hidden vertices | the Kalman filter (true model); subspace identification |
+| S7 · action selection | Can it reach goals with its own model? | goals as priors; planning by minimizing $E$ over future commands; habits; pushes chosen for information | LQG; information-seeking against random pushes |
+| S8 · the sentinel | All of it, in a new world | | the test below |
+
+The stages run in order. Sampling with the new graph and predicting many steps ahead at large swings (queued at the end
+of Part 2) move to just before S7, which needs the model rolled forward.
+
+## Defaults for the open choices
+
+- A narrow sensory band is a subset of the bodies, sensed; a sensor that mixes several bodies belongs with S5-S6.
+- Actuators push bodies; a band that moves comes in S7.
+- Goals are priors on the senses; information-seeking comes in S7.
+
+## The sentinel's test (registered; the numbers are placeholders for Noah to set)
+
+On a new world with unknown bodies and springs, k of n bodies sensed and m pushed:
+
+1. the sensed channels' one-step prediction is within 1.25 times the excess (over the exact filter given the same band)
+   of the same graph told the structure;
+2. its goal costs are within 1.25 times LQG's (the Kalman filter plus the linear-quadratic regulator, with the true
+   model: optimal for quadratic goals in a linear world, by the separation principle);
+3. a new layout takes at most a third of the data that learning from scratch takes.
+
+## Registered expectations
+
+**S0** (5 Dec, before the run). Arms: G4's learning reproduced (`adam`), then refined by L-BFGS over the angles
+(`adam_refine`); the same 60 Adam steps on the energy cross-fitted over all 20 training runs (`crossfit`), then refined
+(`crossfit_refine`); the true axes. Over G4's nine layouts (three seeds):
+
+1. `adam` reproduces G4's learned graph (the same excess, to 10⁻⁹ relative).
+2. At the main level the learned edges fit their own held-out runs better than the true axes do, in at least 6 of the 9
+   settings: the gap is sampling error, not the optimizer stopping short.
+3. Refining on the same 4 runs changes the main level's learned/true ratio by less than 10% (median over layouts).
+4. Cross-fitting brings that ratio from about 1.5 to 1.2 or less, and refining it adds little.
+5. The cost of `adam`'s errors predicted spring by spring (each spring's slope and curvature at the true axes) tracks
+   its actual cost across the 18 settings: correlation 0.8 or more.
