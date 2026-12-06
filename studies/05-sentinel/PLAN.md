@@ -378,3 +378,10 @@ pushes chosen as it goes, all three from the same start, jolts, noise and first 
   was looked at or changed on S8's seeds. (2) The transfer curve gains a fourth point, 16 runs. With 2, 4 and 8 alone, a
   carried readout that reaches the mark at 4 runs, against scratch reaching it somewhere above 8, could not be judged
   against the criterion (a third of scratch's runs); with 16 it can.
+- **6 Dec, Noah's decisions.** Information-seeking: S7d's modest version, as registered. The structure-reading fit:
+  its assumption becomes a choice to keep for later worlds rather than a change now. The time-symmetric fit assumes a
+  world that loses no energy between jolts (run backward, its motion is as lawful as forward); a world with friction
+  would take the two-time fit, $x(t+L)$ from $x(t)$ and $x(t-L)$, exact for any linear world of second order. This is
+  a choice about the world being modelled, separate from the reservoir's own leak, which is already one (the tanks'
+  profile). Neither runs in Part 3. Compute: the queue runs in two-hour chunks for now. The goal criterion (S8's
+  criterion 2) waits on a fuller breakdown of why the cost ratio to LQG is loose.
