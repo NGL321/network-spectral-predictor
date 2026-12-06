@@ -139,6 +139,17 @@ layouts, at the main level:
 2. With 4 runs, the gated graph is within 1.25 times the stored readouts told every kind (median).
 3. With 4 runs, the gated graph beats learning from scratch (median).
 
+**S7, goals** (5 Dec, before the run). On S3's pushed world, the graph learned as S3 learns it with a linear readout;
+two goals (`still`, `hold`), two bands (every body sensed; one hidden), two push costs, episodes of the 399 ticks
+after the burn (see Changes). Over the nine layouts:
+
+1. Every body sensed: the graph's own plan to the episode's end costs within 1.01 times LQG's (median) at each level,
+   goal and push cost, and keeps at least 98% of LQG's gain over doing nothing.
+2. One body hidden: within 1.02 times LQG's at the main level and 1.05 times at the quietest (median).
+3. Planning 64 ticks ahead keeps at least 85% of LQG's gain (median); 16 ticks keeps less than 90% at the gentle
+   push cost; the graph's plans of either horizon keep within 2 points of the true model's plans of the same horizon.
+4. With every body sensed the habit keeps at least 85% of LQG's gain (median), at each push cost.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -186,4 +197,23 @@ layouts, at the main level:
   on a home layout where the kinds already mix and are known. Blended gates fit the training runs but not the test,
   so each vertex then holds to its gate's choice; unbounded edge scales could shut an edge, so they stay between a
   quarter and four times the stored springs', and the selection fit starts twice. S4b runs at the main level only.
+- **5 Dec, S7, before it runs.** Goals are scored over an episode (the ticks after the burn) against LQG over that
+  episode, not against the regulator of an unbounded horizon. Two pushed bodies cannot always reach every mode of the
+  world: the springs' axes leave four motions that stretch no spring (they swing at the lone pendulum's frequency),
+  and in four of six layouts checked one of them leaves both pushed bodies still, so it swings at whatever amplitude it
+  starts with, whatever the controller does; reachable modes decay over hundreds of ticks, some over a thousand. A
+  regulator built for an unbounded horizon spends on decays an episode never sees, and in a smoke test it cost more
+  than doing nothing. Over a fixed episode the plan to its end is exactly optimal (finite-horizon LQG, by the
+  separation principle), and one backward pass of the Riccati recursion gives it and every shorter horizon
+  (`nsp.control`; through the tanks' structure, so the graph's own model of some 600 states plans in seconds). The
+  share of LQG's gain over doing nothing is reported beside the ratio: the part of the cost no controller can change
+  dilutes the ratio, not the share. Pushes cost rho per unit squared, at two costs: 1 (the optimal controller pushes
+  about as hard as S3's random pushes and costs 0.55 to 0.7 of doing nothing) and 0.01 (three to four times harder,
+  0.35 to 0.5 of doing nothing: high gain, where a model's errors tell more). A smoke test (seed 5, tiny runs, a
+  graph learned from 8 runs) put the graph's own plan at 1.0000 to 1.0002 times LQG's cost in all eight cases, the
+  habit at 88% to 94% of LQG's gain, and 16 ticks of planning at 50% (gentle) and 82% (hard). In a linear world a
+  controller's cost is second order in its model's errors, so this stage should pass easily, and the sentinel test's
+  1.25 times LQG's cost is loose here (doing nothing costs 1.2 to 2.7 times LQG over such episodes); the share of the
+  gain is the sharper measure. The information-seeking half of S7 (pushes chosen for what they reveal, against random
+  pushes) is designed once S1 and S3 report what limits learning in the quiet world.
 

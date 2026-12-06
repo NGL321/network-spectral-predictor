@@ -102,6 +102,26 @@ def linear_graph(g: pg.Graph, Rv: torch.Tensor, params: pg.Params | None = None,
     return LinearGraph(A, B1, B2, R, r0, K, Bu, Q, N, C)
 
 
+def commanded(lg: LinearGraph, actuated) -> np.ndarray:
+    """Which tank states can ever be other than zero when only the copies `actuated` are commanded: all but the
+    command channels of the others (nothing else drives them). (S,) bool."""
+    keep = np.ones(lg.S, bool)
+    if not np.any(lg.Bu):
+        return keep
+    for q in range(lg.Q):
+        if q not in set(actuated):
+            base = q * lg.C * lg.N + (lg.C - 1) * lg.N
+            keep[base:base + lg.N] = False
+    return keep
+
+
+def restrict(lg: LinearGraph, keep: np.ndarray) -> LinearGraph:
+    """The same graph on the tank states marked in `keep` alone: exact while the others stay zero (`commanded`).
+    Its N and C still describe the full layout, a copy's channels C N states."""
+    k = np.asarray(keep, bool)
+    return LinearGraph(lg.A[np.ix_(k, k)], lg.B1[k], lg.B2[k], lg.R[:, k], lg.r0, lg.K, lg.Bu[k], lg.Q, lg.N, lg.C)
+
+
 def teacher_forced(lg: LinearGraph, X: np.ndarray, U: np.ndarray | None = None) -> np.ndarray:
     """Every copy's prediction when every state is known (the teacher-forced pass, one tick at a time).
     X, U (runs, Q, T) -> predictions (runs, Q, T): index t predicts t + 1."""
