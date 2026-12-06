@@ -85,7 +85,7 @@ DESCRIBE = {
 S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged", "s2": "s2_hidden",
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
                           "s5": "s5_scratch", "s6": "s6_narrow", "s7": "s7_goals", "s7a": "s7a_sampling",
-                          "s7b": "s7b_horizons", "s7d": "s7d_seek"},
+                          "s7b": "s7b_horizons", "s7d": "s7d_seek", "s8": "s8_sentinel"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
@@ -1111,4 +1111,121 @@ def s5_table(runs):
                      f"{sum(r['springs_found']['exact_graph'] for r in sel)} of {n} | {viz.fmt(tk, 2)} + {viz.fmt(fk, 2)} | "
                      f"{viz.fmt(float(np.median([r['ratio_to_known'] for r in sel])), 3)} | "
                      f"{viz.fmt(100 * (float(np.median([r['known_over_exact'] for r in sel])) - 1), 3)}% |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S8
+
+def s8_rows(runs):
+    """Every layout's row with its seed."""
+    return [(seed_of(r), row) for r in runs for row in r["metrics"]["rows"]]
+
+
+def s8_transfers(runs):
+    return [(seed_of(r), t) for r in runs for t in r["metrics"]["transfers"]]
+
+
+def s8_criteria(runs):
+    return runs[0]["meta"]["config"]["s8"]["criteria"]
+
+
+def s8_need(t, arm, total):
+    """The runs an arm needs to come within reach, and whether that is a bound: (runs, exact?). Scratch on all of
+    the layout's runs is within reach by definition, so a scratch curve that never reaches needs more than its last
+    point and at most `total`."""
+    need = t["runs_needed"][arm]
+    if need is not None:
+        return need, True
+    last = max(c["runs"] for c in t["curve"])
+    return (last, False) if arm == "scratch" else (None, False)
+
+
+def s8_test(runs):
+    """The sentinel's test, layout by layout. Left: (1) the scratch graph's excess over the exact filter given the
+    same band, against the graph told the structure. Middle: (2) each goal's cost over LQG's, and the share of LQG's
+    gain kept. Right: (3) the excess as the layout's runs grow, from scratch and with a readout carried over."""
+    crit = s8_criteria(runs)
+    reach = float(runs[0]["meta"]["config"]["s8"]["reach"])
+    rs_ = [(sd, r) for sd, r in s8_rows(runs) if "scratch" in r]
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+    ax = axes[0]
+    for sd, r in rs_:
+        if "told" not in r:
+            continue
+        x, y = 100 * (r["told"]["over_exact_partial"] - 1), 100 * (r["scratch"]["over_exact_partial"] - 1)
+        ax.scatter(x, y, s=30, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["nominal"])
+        ax.annotate(f"{sd}·{r['layout']}", (x, y), fontsize=7.5, xytext=(3, 3), textcoords="offset points")
+    lo, hi = ax.get_xlim()[0], max(ax.get_xlim()[1], ax.get_ylim()[1])
+    xs = np.linspace(max(lo, 0), hi, 50)
+    ax.plot(xs, xs, color=C["muted"], lw=0.8, ls=":")
+    ax.plot(xs, crit["prediction"] * xs, color=C["out"], lw=0.9, ls="--", label=f"{crit['prediction']} × told")
+    ax.set_xlabel("told the structure: excess over the exact filter (%)")
+    ax.set_ylabel("from scratch: excess (%)")
+    ax.set_title("(1) Prediction through the narrow band", fontsize=10)
+    ax.legend(fontsize=8.5, frameon=False)
+    ax = axes[1]
+    for y, goal in enumerate(("still", "hold")):
+        v = [r["goals"][goal]["over_lqg"] for _, r in rs_ if "goals" in r]
+        sh = [r["goals"][goal]["share_of_gain"] for _, r in rs_ if "goals" in r]
+        op = [r["goals"][goal]["open_over_lqg"] for _, r in rs_ if "goals" in r]
+        if not v:
+            continue
+        _strip(ax, v, y, C["nominal"], 4)
+        ax.scatter(op, np.full(len(op), y + 0.3), s=10, color=C["off"])
+        ax.text(0.0, y - 0.42, f"keeps {viz.fmt(100 * float(np.median(sh)), 3)}% of LQG's gain (median); grey: no pushes",
+                transform=ax.get_yaxis_transform(), fontsize=8)
+    ax.axvline(crit["goals"], color=C["out"], lw=0.9, ls="--")
+    ax.axvline(1.0, color=C["actual"], lw=0.8, ls=":")
+    ax.set_yticks([0, 1])
+    ax.set_yticklabels(["still", "hold"])
+    ax.set_ylim(1.6, -0.7)
+    ax.set_xlabel("episode cost ÷ LQG's (dashed: the criterion)")
+    ax.set_title("(2) Goals, its own model and filter", fontsize=10)
+    ax = axes[2]
+    for sd, t in s8_transfers(runs):
+        full = 100 * (t["full_scratch"] - 1)
+        for arm, col in (("scratch", C["off"]), ("carried", C["nominal"])):
+            pts = [(c["runs"], 100 * (c[arm]["over_exact_partial"] - 1)) for c in t["curve"] if arm in c]
+            if pts:
+                ax.plot(*zip(*pts), color=col, lw=1.0, marker="o", ms=3, alpha=0.8)
+        ax.scatter([20], [full], color=C["off"], marker="s", s=14)
+        ax.plot([1, 20], [reach * full] * 2, color=C["muted"], lw=0.6, ls=":", alpha=0.6)
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    _plain_log(ax, "y")
+    ax.set_xlabel("the layout's training runs")
+    ax.set_ylabel("excess over the exact filter (%)")
+    ax.plot([], [], color=C["off"], marker="o", label="from scratch (square: all 20)")
+    ax.plot([], [], color=C["nominal"], marker="o", label="readout carried over")
+    ax.legend(fontsize=8.5, frameon=False)
+    ax.set_title(f"(3) A new layout (dotted: within {reach} × scratch on all its runs)", fontsize=10)
+    fig.suptitle("The sentinel's test, in a world no stage has seen", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s8_table(runs):
+    """Layout by layout: what was read, and the three criteria."""
+    total = int(runs[0]["meta"]["config"]["s8"]["train_runs"])
+    tr = {(sd, t["layout"]): t for sd, t in s8_transfers(runs)}
+    lines = [("| Seed · layout | Count | Bodies, springs, actuators read | Scratch excess | Told excess | (1) ratio | "
+              "(2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) runs needed: scratch · carried |"), "|---" * 9 + "|"]
+    for sd, r in s8_rows(runs):
+        st = r.get("structure", {})
+        read = (f"{'✓' if st.get('bodies_right') else '✗'} {'✓' if st.get('exact_graph') else '✗'} "
+                f"{'✓' if st.get('actuators_right') else '✗'}") if st else "—"
+        ex = lambda arm, r=r: f"{viz.fmt(100 * (r[arm]['over_exact_partial'] - 1), 3)}%" if arm in r else "—"
+        gl = lambda g, r=r: (f"{viz.fmt(r['goals'][g]['over_lqg'], 4)} ({viz.fmt(100 * r['goals'][g]['share_of_gain'], 3)}%)"
+                             if "goals" in r else "—")
+        t = tr.get((sd, r["layout"]))
+        need = "—"
+        if t:
+            parts = []
+            for arm in ("scratch", "carried"):
+                m, exact = s8_need(t, arm, total)
+                parts.append("never" if m is None else (f"{m}" if exact else f"> {m}"))
+            need = " · ".join(parts)
+        ratio = f"{viz.fmt(r['criterion_prediction'], 3)}" if "criterion_prediction" in r else "—"
+        lines.append(f"| {sd} · {r['layout']} | {r['count']['bodies']} | {read} | {ex('scratch')} | {ex('told')} | "
+                     f"{ratio} | {gl('still')} | {gl('hold')} | {need} |")
     return Markdown("\n".join(lines))

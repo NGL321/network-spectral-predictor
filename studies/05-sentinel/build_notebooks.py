@@ -1000,9 +1000,99 @@ for q in F.row_levels(runs):
 viz.inspection_report(rep, title="S7d against its registered expectations")"""
 
 
+# --------------------------------------------------------------------------------------------------- S8
+
+S8_QUESTION = r"""## The question
+
+**The sentinel, all of it, in a new world.** This world's physics (six pendulums on eight springs, two of them pushed) on layouts no stage has used (seeds 6, 7 and 8). The band is narrow: one body is never sensed; the others' tilts arrive as channels in an order drawn per layout; and the graph reads its own four push channels, an efference copy (it knows what it commanded, not which body or direction each command moves). Nothing else is told.
+
+**One energy, one predictor** (`PLAN.md`):
+
+$$E\;=\;\underbrace{\sum_{t}\sum_{v}\big\lVert x_v(t{+}1)-\hat x_v(t{+}1)\big\rVert^{2}_{\Pi_v}}_{\text{every vertex's one-step error}}\;+\;\underbrace{\sum_{t>\text{now}}\sum_{g}\big\lVert x_g(t)-x_g^{\star}\big\rVert^{2}_{\Pi^{\star}}}_{\text{goals: priors on future senses}}$$
+
+with $x_v$ a vertex's state and $\hat x_v$ the graph's prediction of it, $\Pi_v$ its precision, and $x_g^\star$ the goals' preferred values weighted by $\Pi^\star$. Learning lowers the first term over the past; inference fills in the vertex it never senses (S2); acting lowers both over the ticks ahead (S7).
+
+**From scratch** (S5 and S6, with the pushes). The time-symmetric fit over the sensed channels, with the window's pushes as regressors (exact again in a pushed world), counts the hidden body from what it cannot explain; the completion makes the stiffness symmetric; the directions, the bodies and the springs are read from the completed stiffness; and each actuator's body and direction from the completed fit's push coefficients, since a push moves its own body, along its own direction, first. The graph is then learned through its own filter as S2b learns, reading its commands.
+
+**The test, registered before Part 3 ran.** The thresholds are Noah's placeholders.
+
+| | Criterion | As run |
+| --- | --- | --- |
+| 1 | prediction | the sensed channels' excess over the exact filter given the same band and pushes, within 1.25 times that of the same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators) |
+| 2 | goals | S7's two goals at the gentle push cost, the graph planning with its own model and filter, within 1.25 times LQG's cost given the same band; the share of LQG's gain beside it, since doing nothing already costs only 1.2 to 2.7 times LQG over an episode |
+| 3 | transfer | each layout learned from its first few runs, from scratch and with the seed's next layout's readout and tanks carried over: the carried readout needs at most a third of the runs scratch needs to come within 1.25 times the scratch graph's excess on all twenty |
+
+Each criterion is judged on the median over the nine layouts. Scratch on all twenty runs is within reach of itself by definition, so a scratch curve that has not reached by its last point needs more runs than that, and at most twenty; the transfer ratio is then reported as a bound."""
+
+
+def s8():
+    return [
+        md(f"""# S8 · The sentinel
+{TAG}
+
+Everything Part 3 built, at once, in a world no stage has seen: a narrow band of senses in no particular order, pushes it knows it made but not where they land, a body it never senses, and nothing told. It has to find the world's shape, learn it, act in it, and carry what it learned to the next layout."""),
+        headers("Part 3, the last rung: seeds 6 to 8, one body hidden, two pushed, the channels unlabelled.",
+                PART2 + " S1 to S7: springs found, hidden bodies tracked and learned, pushes read, layouts and kinds "
+                "transferred, the world read from scratch, goals reached by planning.", SENTINEL,
+                "The registered test: prediction against the graph told the structure, goals against LQG, transfer "
+                "against learning from scratch."),
+        setup_cell("s8", IMPORTS),
+        code('F.ledger("s8")'),
+        md(S8_QUESTION, slide=True),
+        code('runs = F.ensure_results("s8")'),
+        md("## The test, layout by layout", slide=True),
+        code("F.s8_test(runs);"),
+        code("F.s8_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S8_REPORT),
+        md("<!-- S8_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S8_REPORT = r"""import numpy as np
+crit = F.s8_criteria(runs)
+total = int(runs[0]["meta"]["config"]["s8"]["train_runs"])
+rows = [r for _, r in F.s8_rows(runs)]
+n = len(rows)
+rep = []
+c1 = sum(r["count"]["bodies"] == 1 for r in rows)
+rep.append({"characteristic": "One hidden body counted", "nominal": "(reported)", "actual": f"{c1} of {n}",
+            "tolerance": "—", "status": "in" if c1 == n else "out"})
+st = sum(bool(r.get("structure", {}).get("bodies_right") and r["structure"].get("exact_graph")
+              and r["structure"].get("actuators_right")) for r in rows)
+rep.append({"characteristic": "Bodies, springs and actuators all read exactly", "nominal": "(reported)",
+            "actual": f"{st} of {n}", "tolerance": "—", "status": "in" if st == n else "out"})
+pr = [r["criterion_prediction"] for r in rows if "criterion_prediction" in r]
+m1 = float(np.median(pr)) if pr else float("nan")
+rep.append({"characteristic": "(1) Prediction: scratch's excess ÷ told the structure's (median)",
+            "nominal": f"≤ {crit['prediction']}", "actual": f"{m1:.3f} ({len(pr)} of {n} layouts)", "tolerance": "—",
+            "status": "in" if pr and len(pr) == n and m1 <= crit["prediction"] else "out"})
+for goal in ("still", "hold"):
+    v = [r["goals"][goal]["over_lqg"] for r in rows if "goals" in r]
+    sh = [r["goals"][goal]["share_of_gain"] for r in rows if "goals" in r]
+    m2 = float(np.median(v)) if v else float("nan")
+    rep.append({"characteristic": f"(2) Goal '{goal}': cost ÷ LQG's (median); share of LQG's gain kept",
+                "nominal": f"≤ {crit['goals']}", "actual": f"{m2:.4f}; {100 * float(np.median(sh)):.1f}%" if v else "—",
+                "tolerance": "—", "status": "in" if v and len(v) == n and m2 <= crit["goals"] else "out"})
+ratios, bounds = [], 0
+for _, t in F.s8_transfers(runs):
+    mc, _ = F.s8_need(t, "carried", total)
+    ms, exact = F.s8_need(t, "scratch", total)
+    ratios.append(float("inf") if mc is None else mc / ms)
+    bounds += (mc is not None and not exact)
+m3 = float(np.median(ratios)) if ratios else float("nan")
+rep.append({"characteristic": "(3) Transfer: runs the carried readout needs ÷ scratch's (median)",
+            "nominal": f"≤ {crit['transfer']:.3f}",
+            "actual": (f"{'≤ ' if bounds else ''}{m3:.3f} ({len(ratios)} layouts" + (f"; {bounds} bounded above" if bounds else "")
+                       + ")") if ratios else "—",
+            "tolerance": "—", "status": "in" if ratios and len(ratios) == n and m3 <= crit["transfer"] else "out"})
+viz.inspection_report(rep, title="The sentinel's test (thresholds: Noah's placeholders)")"""
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
-             "s7_goals": s7, "s7d_seek": s7d}
+             "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8}
 
 
 if __name__ == "__main__":
