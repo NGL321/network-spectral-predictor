@@ -307,15 +307,19 @@ def kalman_exact(Phi: np.ndarray, q: float, s2: float, P0: np.ndarray, Y: np.nda
 
 
 def kalman_partial(Phi: np.ndarray, q: float, s2: float, P0: np.ndarray, Y: np.ndarray, observed: np.ndarray,
-                   Gamma: np.ndarray | None = None, U: np.ndarray | None = None):
+                   Gamma: np.ndarray | None = None, U: np.ndarray | None = None, Q_extra: np.ndarray | None = None):
     """`kalman_exact` when only some tilts are sensed (Part 3's hidden bodies): the same filter with the observation
     restricted to the tilts marked in `observed` (2n,), the others' columns of Y ignored. With known pushes (Gamma,
-    U (R, T, inputs): u(t) acts over the tick after t) each prediction adds Gamma u(t). Returns the filtered states,
-    the predictions of every tilt's next value (R, T, 2n: sensed and hidden alike) and the expected squared error of
-    each sensed prediction against its clean next tilt, per tilt (T,). With every tilt sensed it is `kalman_exact`."""
+    U (R, T, inputs): u(t) acts over the tick after t) each prediction adds Gamma u(t); pushes it does not know are
+    more noise, `Q_extra` (D, D) each tick (s_u^2 Gamma Gamma^T for torques of variance s_u^2). Returns the filtered
+    states, the predictions of every tilt's next value (R, T, 2n: sensed and hidden alike) and the expected squared
+    error of each sensed prediction against its clean next tilt, per tilt (T,). With every tilt sensed it is
+    `kalman_exact`."""
     R_, T, m = Y.shape
     D = Phi.shape[0]
     C_all, Q = _observe_and_jolt(D, q)
+    if Q_extra is not None:
+        Q = Q + Q_extra
     obs = np.flatnonzero(observed)
     C = C_all[obs]
     x, P = np.zeros((R_, D)), P0.copy()

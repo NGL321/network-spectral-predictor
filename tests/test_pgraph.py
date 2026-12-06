@@ -396,6 +396,41 @@ def test_on_its_own_model_the_filter_tracks_a_hidden_body_and_predicts_as_well_a
     assert hidden_err < 0.75 * X[:, ~sensed, b:].var()
 
 
+def test_on_the_worlds_runs_the_filter_needs_the_innovations_measured_tick_by_tick():
+    """While the tanks fill, the graph predicts far worse than once they are full. A filter that took those early
+    errors at the later precision credits them to the hidden body and then trusts what it concluded: its estimate is
+    far off for the rest of the run. Given the innovations' variance tick by tick (`innovations`), it tracks the
+    hidden body, and the sensed copies are predicted nearly as well as with every body read."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(21)
+    n, T, runs, b = 4, 240, 8, 40
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    Y = _spring_runs(rng, P, edges, runs, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(n, edges, "diff")
+    g = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    g.params = pg.at_angles(g.params, torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0])))
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs - 2), b)
+    lg = ss.linear_graph(g, out["Rv"])
+    fit = slice(0, runs - 2)
+    prof = ss.innovations(Y[fit], out["yhat"][fit], b)
+    assert prof[1] > 50 * prof[-1]                         # the tanks' first ticks
+    X = Y[runs - 2:].numpy().reshape(2, 2 * n, T)
+    hidden = np.flatnonzero(np.bincount(np.ravel(edges)) == np.bincount(np.ravel(edges)).max())[0]
+    sensed = np.ones(2 * n, bool)
+    sensed[2 * hidden:2 * hidden + 2] = False
+    tf = out["yhat"][runs - 2:].numpy().reshape(2, 2 * n, T)
+    err = lambda pr: float(((X[:, sensed, b + 1:] - pr[:, sensed, b:-1]) ** 2).mean())
+    hid = lambda est: float(((X[:, ~sensed, b:] - est[:, ~sensed, b:]) ** 2).mean())
+    _, est_flat = ss.kalman(lg, X, sensed, prof[-1], 1e-2)
+    pred, est = ss.kalman(lg, X, sensed, prof, 1e-2)
+    assert hid(est) < 0.1 * hid(est_flat)
+    assert err(pred) < 1.5 * err(tf)
+
+
 def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
     """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
     matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,

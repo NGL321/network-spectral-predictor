@@ -130,14 +130,26 @@ def model(lg: LinearGraph):
     return Phi, kappa, Gamma
 
 
-def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2: float, prior: float,
+def innovations(Y, yhat, burn: int) -> np.ndarray:
+    """The innovations' variance tick by tick, measured on runs the graph predicted teacher-forced: entry t is the mean
+    squared error of x(t) given everything before it, for t = 1 .. burn, and the last entry the mean over every later
+    tick. While the tanks fill, the predictions are far worse than once they are full (the reason for the burn), and a
+    filter that took them at the later precision would credit those early errors to whatever it cannot see.
+    Y, yhat (runs, ..., T) as `forward` returns them, index t of yhat predicting t + 1."""
+    err = ((Y[..., 1:] - yhat[..., :-1]) ** 2).mean(dim=tuple(range(Y.dim() - 1))).detach().numpy()   # t: x(t + 1)
+    return np.concatenate([[np.nan], err[:burn], [err[burn:].mean()]])
+
+
+def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2, prior: float,
            steady_after: int | None = None, U: np.ndarray | None = None):
     """The graph's own inference: the Kalman filter on its model, every sensed copy observed exactly, the rest hidden.
     X (runs, Q, T): the copies' readings (hidden copies' entries are ignored). sensed (Q,) bool. sigma2: the
-    innovations' variance; prior: the variance of every copy's first state. The covariance recursion does not depend
-    on the data, so it runs once for every run, and stops changing once it has converged (or after `steady_after`
-    ticks). Known commands U (runs, Q, T) enter the tanks at their own tick, as in `teacher_forced`. Returns (predictions (runs, Q, T): every copy's predicted next state given the sensed past, index t
-    predicting t + 1; estimates (runs, Q, T): every copy's filtered state, the sensed ones their readings)."""
+    innovations' variance, one number, or a profile (`innovations`) whose entry t serves tick t and whose last entry
+    serves every later tick; prior: the variance of every copy's first state. The covariance recursion does not depend
+    on the data, so it runs once for every run, and stops changing once it has converged on the last variance (or
+    after `steady_after` ticks). Known commands U (runs, Q, T) enter the tanks at their own tick, as in
+    `teacher_forced`. Returns (predictions (runs, Q, T): every copy's predicted next state given the sensed past,
+    index t predicting t + 1; estimates (runs, Q, T): every copy's filtered state, the sensed ones their readings)."""
     Phi, kappa, Gamma = model(lg)
     S, Q = lg.S, lg.Q
     D = S + Q
@@ -145,7 +157,9 @@ def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2: float, pr
     runs, _, T = X.shape
     Cx = np.zeros((len(obs), D))
     Cx[np.arange(len(obs)), S + obs] = 1.0
-    Qn = sigma2 * Gamma @ Gamma.T
+    prof = np.atleast_1d(np.asarray(sigma2, float))
+    GG = Gamma @ Gamma.T
+    Qn = prof[-1] * GG
     # t = 0: the tanks hold the first states only; x(0) ~ N(r0 1, prior I) before the first readings
     mean = np.zeros((runs, D))
     mean[:, S:] = lg.r0
@@ -160,14 +174,15 @@ def kalman(lg: LinearGraph, X: np.ndarray, sensed: np.ndarray, sigma2: float, pr
             if U is not None:
                 mean[:, :S] += U[:, :, t] @ lg.Bu.T
             if not converged:
-                P = Phi @ P @ Phi.T + Qn
+                P = Phi @ P @ Phi.T + (prof[t] * GG if t < len(prof) - 1 else Qn)
         if not converged:
             Sinn = Cx @ P @ Cx.T
             new_gain = np.linalg.solve(Sinn, Cx @ P).T                 # (D, observed)
             Pn = P - new_gain @ Cx @ P
             P = 0.5 * (Pn + Pn.T)
-            if gain is not None and (np.abs(new_gain - gain).max() < 1e-10 * max(1.0, np.abs(gain).max())
-                                     or (steady_after is not None and t >= steady_after)):
+            if gain is not None and t >= len(prof) - 1 and (
+                    np.abs(new_gain - gain).max() < 1e-10 * max(1.0, np.abs(gain).max())
+                    or (steady_after is not None and t >= steady_after)):
                 converged = True
             gain = new_gain
         mean = mean + (X[:, obs, t] - mean[:, S + obs]) @ gain.T

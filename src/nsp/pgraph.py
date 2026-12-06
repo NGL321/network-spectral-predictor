@@ -645,7 +645,7 @@ def block_strengths(spec: Spec, M: dict) -> np.ndarray:
     return out
 
 
-def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng, U=None) -> Params:
+def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng, U=None, blocks: dict | None = None) -> Params:
     """Start each edge from the data, as "learned by causality on the covariance". One joint least-squares fit predicts
     every vertex's next reading from its own reservoir (one readout shared by all vertices, as in the graph) and from
     the differences to all its candidate sources at once, each through its own 2 x 2 block:
@@ -661,7 +661,7 @@ def granger_init(g: Graph, Y: torch.Tensor, fit, burn: int, rng, U=None) -> Para
     vertices cannot apply each body's own spring axes to its own reading, so the edge has to carry them. A split graph
     is fitted the same way, with its own readout: one set of weights for every direction of every vertex."""
     s = g.spec
-    M = granger_blocks(g, Y, fit, burn, U)
+    M = granger_blocks(g, Y, fit, burn, U) if blocks is None else blocks      # `blocks`: that fit, already made
     p = Params.init(s, rng)
     Pa, Pb = p.Pa.clone(), p.Pb.clone()
     Ea, Eb = torch.zeros_like(p.Ea), torch.zeros_like(p.Eb)     # product channels start silent
