@@ -1,0 +1,347 @@
+"""Figures for the S series (Part 3: the road to the sentinel). Notebooks call these; the machinery stays in `nsp`.
+
+Vocabulary as elsewhere: *actual* = the generated world, *nominal* = a model's prediction.
+"""
+
+from __future__ import annotations
+
+import json
+import warnings
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from IPython.display import Markdown
+
+from nsp import study, viz
+
+STUDY = Path(__file__).resolve().parent
+C = viz.COLORS
+DESCRIBE = {
+    "world.omega0": "a lone pendulum's frequency (rad/s)", "world.kappa": "spring stiffness ÷ inertia (1/s²)",
+    "world.dt": "sampling step (s)", "world.d": "position coordinates per body (2 = spherical: two tilts)",
+    "run.seeds": "seeds run (each names three layouts)", "n": "bodies per layout",
+    "chords": "extra springs across the ring", "box": "pivots are drawn in a box of this side (rod lengths)",
+    "min_sep": "closest two pivots may be (rod lengths)", "layouts": "random layouts per seed (R1's first ones)",
+    "amplitude": "tilt scale (rod lengths)", "noise": "sense noise on the tilts, fraction of the swing",
+    "r1_levels": "R1's rate-jolt levels: their positions name the random streams",
+    "levels": "rate-jolt levels run here: the quietest and the main one", "main_q": "the main rate-jolt level",
+    "burn": "steps discarded while the reservoirs fill", "steps": "steps per run", "train_runs": "training runs per layout",
+    "val_runs": "the last training runs, held out: G4's edges learned from these alone",
+    "test_runs": "test runs per layout",
+    "g1_variants": "G1's variants, in order (their positions name G1's random streams)",
+    "split": "each vertex as two copies of one column, one per tilt direction, one readout for all of them",
+    "reservoir": "every reservoir a copy of R1w's designed tank", "share": "one readout per family (copies of one column)",
+    "r": "linear channels per edge", "adam_steps": "Adam steps on the edges after their closed-form start",
+    "learning_rate": "Adam's step size", "stride": "while training, readouts solved on every n-th row (all at the end)",
+    "traces": "the tank's decays, at 1, 2, 4, … ticks", "ring_decay": "the tank's ringing modes: decay time (ticks)",
+    "ring_scale": "ringing periods: the training data's band times this",
+    "folds": "cross-fitting: the training runs in this many parts, each held out once",
+    "refine_iterations": "L-BFGS iterations over one angle per edge (strong Wolfe line search)",
+    "hessian_step": "central differences in each spring's angle (radians)",
+    "arms": "how the edges learn (see *The question*)",
+    "objective": "the energy edges learn from: crossfit (all training runs) or holdout (the last few)",
+    "refine": "after Adam, L-BFGS over the angles", "gate_lr": "Adam's step on the gates' logits",
+    "l1": "penalty on the sum of the gates (energy divided by its start)",
+    "position_steps": "steps fitting positions to the closed-form angles, before learning",
+}
+S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs"}, DESCRIBE)
+cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
+log, spread, say = study.log, study.spread, study.say
+
+
+def setup():
+    viz.style()
+    plt.rcParams["figure.dpi"] = 100
+    warnings.filterwarnings("ignore", message="The figure layout has changed to tight")
+
+
+def rows(runs, q=None):
+    out = [row for r in runs for row in r["metrics"]["rows"]]
+    return [row for row in out if q is None or float(row["q"]) == float(q)]
+
+
+def levels(runs):
+    """The noise levels run, the main (louder) one first."""
+    keys = runs[0]["metrics"]["summary"]
+    return sorted((float(q) for q in keys if q.replace(".", "", 1).replace("e-", "", 1).isdigit()), reverse=True)
+
+
+def level_name(runs, q):
+    return "main" if float(q) == float(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["main_q"]) else "quietest"
+
+
+def seed_of(run) -> int:
+    return int(run["dir"].name.split("-")[1])
+
+
+SEED_MARKERS = ("o", "s", "^", "D", "v")
+
+
+def _room(axes, values):
+    """Room on the right for the median labels of a log axis."""
+    lo, hi = max(min(values), 1e-4), max(values)
+    for ax in np.atleast_1d(axes):
+        ax.set_xlim(lo / 1.6, hi * 3.2)
+
+
+# --------------------------------------------------------------------------------------------------- S0
+
+S0_ARMS = {"part1": "Part 1 (given the sheaf)", "true": "true axes", "adam": "G4's learning (Adam, 4 runs)",
+           "adam_refine": "… then L-BFGS, same 4 runs", "crossfit": "Adam, cross-fitted over all 20 runs",
+           "crossfit_refine": "… then L-BFGS, cross-fitted"}
+S0_COLOR = {"part1": C["spring"], "true": C["in"], "adam": C["out"], "adam_refine": C["out"],
+            "crossfit": C["nominal"], "crossfit_refine": C["nominal"]}
+
+
+G4 = STUDY.parent / "04-predictive-graph" / "results" / "g4"
+
+
+def g4_learned(runs):
+    """G4's own result for each setting S0 ran: (seed, layout, q) -> the excess ratio of its learned difference edges
+    (default readout), read from Part 2's committed results."""
+    out = {}
+    for sd in sorted({seed_of(r) for r in runs}):
+        for row in json.loads((G4 / f"seed-{sd}" / "metrics.json").read_text())["rows"]:
+            out[(sd, row["layout"], float(row["q"]))] = row["over_exact"]["diff_now_2_default"]
+    return out
+
+
+def s0_reproduces(runs):
+    """S0's `adam` arm against G4's learned edges, setting by setting: the largest relative difference in the excess
+    ratio, and how many settings were compared."""
+    ref = g4_learned(runs)
+    pairs = [(row["arms"]["adam"]["over_exact"], ref[(seed_of(r), row["layout"], float(row["q"]))])
+             for r in runs for row in r["metrics"]["rows"]]
+    return max(abs(a / g - 1) for a, g in pairs), len(pairs)
+
+
+def s0_value(row, arm):
+    """An arm's extra error variance over the exact filter (fraction)."""
+    return (row["part1"] if arm == "part1" else row["arms"][arm]["over_exact"]) - 1
+
+
+def s0_excess(runs, q, arm):
+    return np.array([s0_value(row, arm) for row in rows(runs, q)])
+
+
+def s0_ratio(runs, q, arm):
+    """Learned ÷ true axes, per layout: the cost of learning."""
+    return np.array([s0_value(row, arm) / s0_value(row, "true") for row in rows(runs, q)])
+
+
+def s0_arms(runs):
+    """Every arm's excess over the exact filter: each layout (markers by seed) and the median over all (bar)."""
+    qs, seeds, names = levels(runs), sorted({seed_of(r) for r in runs}), list(S0_ARMS)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 0.55 * len(names) + 2.2), sharey=True)
+    seen = []
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(names):
+            col = S0_COLOR[m]
+            for i, sd in enumerate(seeds):
+                v = 100 * s0_excess([r for r in runs if seed_of(r) == sd], q, m)
+                seen += list(v)
+                ax.scatter(v, np.full(len(v), y + (i - (len(seeds) - 1) / 2) * 0.18),
+                           marker=SEED_MARKERS[i % len(SEED_MARKERS)], s=22, color=col, alpha=0.75, zorder=3,
+                           label=f"seed {sd}" if (y == 0 and ax is np.atleast_1d(axes)[0]) else None)
+            med = 100 * float(np.median(s0_excess(runs, q, m)))
+            ax.plot([med, med], [y - 0.38, y + 0.38], color=col, lw=2.6, zorder=4)
+            ax.text(max(100 * s0_excess(runs, q, m).max(), med) * 1.15, y, viz.fmt(med, 2) + "%", fontsize=8.5,
+                    color=C["actual"], va="center")
+        ax.set_xscale("log")
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.set_xlabel("extra error variance over the exact filter (%, log)")
+    _room(axes, [v for v in seen if v > 0])
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(names)))
+    ax0.set_yticklabels([S0_ARMS[m] for m in names], fontsize=9.5)
+    ax0.set_ylim(len(names) - 0.5, -0.6)
+    ax0.legend(loc="lower right", fontsize=8.5, frameon=False, title="each layout; bar: median of all",
+               title_fontsize=8.5)
+    fig.suptitle("Where learned edges land, against the true axes and Part 1", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s0_objective(runs):
+    """Each training objective at the learned angles, relative to the same objective at the true axes: below zero,
+    the edges fit the runs they learned from better than the truth does."""
+    qs = levels(runs)
+    arms = ["adam", "adam_refine", "crossfit", "crossfit_refine"]
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 3.6), sharey=True)
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        for y, m in enumerate(arms):
+            v = np.array([100 * (row["arms"][m]["objective"]["learned"] / row["arms"][m]["objective"]["true"] - 1)
+                          for row in rows(runs, q)])
+            ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S0_COLOR[m], alpha=0.8)
+            ax.text(1.02, y, f"{int((v < 0).sum())} of {len(v)} below", transform=ax.get_yaxis_transform(),
+                    fontsize=8.5, va="center", color=C["actual"])
+        ax.axvline(0, color=C["actual"], lw=0.8)
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.set_xlabel("training objective at the learned angles vs the true axes (%)")
+    ax0 = np.atleast_1d(axes)[0]
+    ax0.set_yticks(range(len(arms)))
+    ax0.set_yticklabels([S0_ARMS[m] for m in arms], fontsize=9.5)
+    ax0.set_ylim(len(arms) - 0.5, -0.6)
+    fig.suptitle("Do the edges stop short, or fit their own runs too well?", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s0_cost(runs):
+    """Each learned arm's cost (its test error over the exact filter's minus the true axes', at the true axes'
+    ridges) against the cost predicted spring by spring from each spring's slope and curvature at the true axes."""
+    arms = ["adam", "crossfit"]
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6))
+    ax = axes[0]
+    allv = []
+    for m in arms:
+        for q, mk in zip(levels(runs), ("o", "^")):
+            pr = [100 * row["arms"][m]["cost"]["predicted"] for row in rows(runs, q)]
+            ac = [100 * row["arms"][m]["cost"]["actual"] for row in rows(runs, q)]
+            allv += pr + ac
+            ax.scatter(pr, ac, marker=mk, s=26, color=S0_COLOR[m], alpha=0.8,
+                       label=f"{S0_ARMS[m]}, {level_name(runs, q)}")
+    lo, hi = min(allv), max(allv)
+    ax.plot([lo, hi], [lo, hi], color=C["muted"], lw=0.8, ls="--")
+    ax.set_xlabel("predicted from each spring's slope and curvature (points of excess, %)")
+    ax.set_ylabel("actual (points of excess, %)")
+    ax.legend(fontsize=7.5, frameon=False, loc="upper left")
+    ax.set_title("What the angle errors cost: predicted against actual")
+    ax = axes[1]
+    for q, col in zip(levels(runs), (C["nominal"], C["spring"])):
+        curv = np.concatenate([np.asarray(row["sensitivity"]["curvature"]) for row in rows(runs, q)])
+        ax.hist(curv / 1e3, bins=24, color=col, alpha=0.6, label=level_name(runs, q))
+    ax.set_xlabel("curvature of the excess in one spring's angle (thousands per radian²)")
+    ax.set_ylabel("springs")
+    ax.legend(fontsize=8.5, frameon=False)
+    ax.set_title("How sharply each spring's angle matters")
+    fig.suptitle("The cost of an angle error, spring by spring", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s0_table(runs):
+    """Medians over every layout: excess, learned ÷ true axes, median angle error, time."""
+    qs = levels(runs)
+    lines = ["| Arm | " + " | ".join(f"excess, {level_name(runs, q)}" for q in qs) + " | "
+             + " | ".join(f"learned ÷ true, {level_name(runs, q)}" for q in qs) + " | "
+             + " | ".join(f"median angle off, {level_name(runs, q)}" for q in qs) + " | time per setting |",
+             "|---" * (2 + 3 * len(qs)) + "|"]
+    for m in S0_ARMS:
+        ex = " | ".join(viz.fmt(100 * float(np.median(s0_excess(runs, q, m))), 2) + "%" for q in qs)
+        if m in ("part1", "true"):
+            rat = " | ".join("—" for _ in qs)
+            ang = " | ".join("—" if m == "part1" else "0" for _ in qs)
+            sec = "—" if m == "part1" else ""
+        else:
+            rat = " | ".join(viz.fmt(float(np.median(s0_ratio(runs, q, m))), 2) for q in qs)
+            ang = " | ".join(viz.fmt(float(np.median([row["arms"][m]["median_angle_deg"] for row in rows(runs, q)])),
+                                     3) + "°" for q in qs)
+            sec = viz.fmt(float(np.median([row["arms"][m]["seconds"] for row in rows(runs)])) / 60, 2) + " min"
+        lines.append(f"| {S0_ARMS[m]} | {ex} | {rat} | {ang} | {sec} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S1
+
+S1_ARMS = {"closed": "closed-form fit over all pairs", "gated": "gated edges, free angles",
+           "gated_pos": "gated edges, axes from positions"}
+S1_COLOR = {"closed": C["spring"], "gated": C["nominal"], "gated_pos": C["out"]}
+
+
+def s1_auroc(runs):
+    """Each ranking's AUROC (springs against the other pairs), every layout, both levels."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.8), gridspec_kw={"width_ratios": [1, 1, 1.25]})
+    for ax, q in zip(axes[:2], qs):
+        for y, m in enumerate(S1_ARMS):
+            v = np.array([row["arms"][m]["auroc"] for row in rows(runs, q)])
+            ax.scatter(v, np.full(len(v), y) + np.linspace(-0.22, 0.22, len(v)), s=22, color=S1_COLOR[m], alpha=0.8)
+            ax.plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=S1_COLOR[m], lw=2.4)
+        ax.set_xlim(min(0.45, ax.get_xlim()[0]), 1.02)
+        ax.axvline(0.5, color=C["muted"], lw=0.8, ls=":")
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.set_xlabel("AUROC: springs against the other pairs")
+        ax.set_yticks(range(len(S1_ARMS)))
+        ax.set_yticklabels(list(S1_ARMS.values()) if ax is axes[0] else [""] * len(S1_ARMS), fontsize=9)
+        ax.set_ylim(len(S1_ARMS) - 0.5, -0.6)
+    ax = axes[2]                                    # one layout's closed-form strengths, springs marked
+    row = rows(runs, qs[0])[0]
+    st = np.asarray(row["arms"]["closed"]["score"])
+    lab = np.array([tuple(pr) in {tuple(s) for s in row["springs"]} for pr in row["pairs"]])
+    order = np.argsort(-st)
+    ax.bar(range(len(st)), st[order] / st.max(), color=[C["nominal"] if lab[j] else C["off"] for j in order])
+    ax.set_xticks(range(len(st)))
+    ax.set_xticklabels([f"{a}{b}" for a, b in np.asarray(row["pairs"])[order]], fontsize=7.5)
+    ax.set_ylabel("block strength (÷ largest)")
+    ax.set_title(f"One layout (seed {seed_of(runs[0])}, layout 0, main): springs in blue")
+    fig.suptitle("Which pairs are springs: three rankings", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s1_table(runs):
+    """Per ranking and level: median AUROC, graphs found exactly, pairs kept wrongly or missed, and the kept graph's
+    excess against the known springs' graph."""
+    qs = levels(runs)
+    lines = [("| Ranking | Level | median AUROC | exact graph found | wrong pairs kept (total) | springs missed (total) "
+              "| kept graph ÷ known springs (excess, median) |"), "|---|---|---|---|---|---|---|"]
+    for m in S1_ARMS:
+        for q in qs:
+            sel = rows(runs, q)
+            lines.append(f"| {S1_ARMS[m]} | {level_name(runs, q)} | "
+                         f"{viz.fmt(float(np.median([r['arms'][m]['auroc'] for r in sel])), 3)} | "
+                         f"{sum(r['arms'][m]['exact_graph'] for r in sel)} of {len(sel)} | "
+                         f"{sum(r['arms'][m]['false_kept'] for r in sel)} | {sum(r['arms'][m]['springs_missed'] for r in sel)} | "
+                         f"{viz.fmt(float(np.median([r['arms'][m]['ratio_to_known'] for r in sel])), 3)} |")
+    return Markdown("\n".join(lines))
+
+
+# --------------------------------------------------------------------------------------------------- S2
+
+S2_ARMS = {"exact_full": "exact filter, every body sensed", "graph_full": "the graph, every body sensed",
+           "perfect_kalman": "true axes, the graph's own inference", "graph_kalman": "learned graph, its own inference",
+           "sensed_only": "a graph of the sensed bodies alone"}
+S2_COLOR = {"exact_full": C["in"], "graph_full": C["spring"], "perfect_kalman": C["near"],
+            "graph_kalman": C["nominal"], "sensed_only": C["out"]}
+
+
+def s2_levels(runs):
+    return sorted({float(row["q"]) for row in rows(runs)}, reverse=True)
+
+
+def s2_hidden_counts(runs):
+    return sorted({len(row["hidden"]) for row in rows(runs)})
+
+
+def s2_rows(runs, q, h):
+    return [row for row in rows(runs, q) if len(row["hidden"]) == h]
+
+
+def s2_arms(runs):
+    """Every predictor's error on the sensed bodies, over the exact filter given the same partial readings."""
+    qs, hs = s2_levels(runs), s2_hidden_counts(runs)
+    fig, axes = plt.subplots(len(hs), len(qs), figsize=(13, 2.2 * len(hs) + 2.4), sharey=True, squeeze=False)
+    for i, h in enumerate(hs):
+        for j, q in enumerate(qs):
+            ax = axes[i, j]
+            for y, m in enumerate(S2_ARMS):
+                v = 100 * (np.array([row["arms"][m]["over_exact_partial"] for row in s2_rows(runs, q, h)]) - 1)
+                ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=20, color=S2_COLOR[m],
+                           alpha=0.8)
+                med = float(np.median(v))
+                ax.plot([med] * 2, [y - 0.35, y + 0.35], color=S2_COLOR[m], lw=2.4)
+                ax.text(1.01, y, viz.fmt(med, 2) + "%", transform=ax.get_yaxis_transform(), fontsize=8.5,
+                        va="center")
+            ax.axvline(0, color=C["actual"], lw=0.8)
+            ax.set_xscale("symlog", linthresh=1.0)
+            ax.set_title(f"{h} hidden · q = {q:.0e} ({'main' if q == max(qs) else 'quietest'})", fontsize=10)
+            ax.set_yticks(range(len(S2_ARMS)))
+            ax.set_yticklabels(list(S2_ARMS.values()), fontsize=9)
+            ax.set_ylim(len(S2_ARMS) - 0.5, -0.6)
+            if i == len(hs) - 1:
+                ax.set_xlabel("error on the sensed bodies over the exact filter with the same readings (%)")
+    fig.suptitle("Bodies the graph cannot sense", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig

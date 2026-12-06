@@ -83,3 +83,13 @@ On a new world with unknown bodies and springs, k of n bodies sensed and m pushe
 4. Cross-fitting brings that ratio from about 1.5 to 1.2 or less, and refining it adds little.
 5. The cost of `adam`'s errors predicted spring by spring (each spring's slope and curvature at the true axes) tracks
    its actual cost across the 18 settings: correlation 0.8 or more.
+
+## Changes
+
+- **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
+  says why: 6 bodies' positions are 9 numbers (2n - 3) and fix every pair's axis, but 8 springs are fewer than the
+  2n - 2 = 10 directions it takes for the positions to constrain the springs' own axes; they would constrain only
+  pairs that are not springs, which the gates shut anyway. A smoke test (seed 5, which no stage uses) showed the
+  closed-form and gated rankings both separating the springs perfectly at the main level, and the positional arm
+  dropping three springs at selection when its positions were fitted briefly. The arm stays in the code
+  (`rankings`), for a world dense enough for positions to bind.
