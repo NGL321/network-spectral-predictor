@@ -1339,8 +1339,8 @@ def s9a_curves(runs):
 def s9a_table(runs):
     """At twenty runs: per level, friction and fit, the springs read exactly, the median AUROC and angle error, and
     the friction read (median)."""
-    lines = ["| Level | Friction | Swing kept over a run | Fit | Springs exactly | AUROC | Angle error (°) | "
-             "Friction read (1/s) |", "|---" * 8 + "|"]
+    lines = [("| Level | Friction | Swing kept over a run | Fit | Springs exactly | AUROC | Angle error (°) | "
+              "Friction read (1/s) |"), "|---" * 8 + "|"]
     for q in row_levels(runs):
         for fr, title in S9A_FRICTIONS.items():
             sel = s9a_rows(runs, q, fr)
