@@ -154,6 +154,18 @@ per layout, nothing else told. Over the nine layouts:
 4. The learned graph's excess is within 1.1 times that of the graph told the bodies and springs, at each level
    (median).
 
+**S6, from scratch through a narrow band** (6 Dec, before the run; see Changes). S2a's hidden bodies (one or two),
+the sensed channels in an order drawn per layout, nothing else told. Over the nine layouts:
+
+1. The number of hidden bodies is read right in at least 8 of 9 layouts at the main level, for one and for two.
+2. With one hidden body at the main level, the directions, the sensed bodies and the springs (the hidden body's
+   included) are all read exactly in at least 8 of 9 layouts.
+3. With one hidden body at the main level, the graph learned from scratch predicts the sensed bodies through its own
+   filter within 1.5 times the exact partial filter's error (median), and within 1.25 times what S2b's graph, told
+   the structure, leaves (median of the per-layout ratios of their excesses): the sentinel test's first criterion,
+   with the band one body narrower.
+4. It beats the sensed bodies' own graph (no hidden vertices) in every layout at the main level.
+
 **S7a, sampling** (5 Dec, before the run). G2's test, with the graph learned as S0 learns it. Over the nine layouts:
 
 1. One step ahead, the graph's excess negative log-likelihood per tilt over the exact filter's is at most G2's
@@ -274,4 +286,39 @@ after the burn (see Changes). Over the nine layouts:
   the bodies right in all eight. With two bodies hidden the same fit, missing what the hidden bodies pull, read the
   directions right in four of six settings checked (seeds 0 and 5) and the bodies in two: S6 cannot simply reuse
   it.
+- **6 Dec, S6, before it runs.** What the sensed channels' time-symmetric fit cannot explain is what the hidden bodies
+  pull: M_sh (x_h(t) - B x_s(t)), with B the hidden tilts' regression on the sensed ones, a signal of rank two per
+  hidden body (its two directions) above the readings' noise. In checks on seeds 0 and 5 (six layouts, both levels)
+  its covariance's eigenvalues were all at the noise's level with every body sensed, two stood out (25 to 80 times
+  that level) with one body hidden, and three or four with two hidden (three when the two hidden bodies'
+  pulls overlap; half the directions, rounded up, still counts two). So the count is read there. Completing the
+  readings with x_h = A c(t) + B x_s(t), c(t) the residual's two leading directions, the fit over the completed
+  channels must give a symmetric stiffness (a spring pulls both its ends alike); choosing A and B for that (least
+  squares from several starts) recovered the hidden body's two tilts to 1.4% to 2.5% in four of six layouts (up to a
+  turn of its frame, which the motions that stretch no spring then fix), and to 7% to 9% in two, where one of its
+  directions came out at half scale. Read on the completed stiffness, S5's procedure found the directions, the
+  bodies and every spring, the hidden body's included, in 13 of 16 checks (seeds 0, 1 and 5; all eight at the main
+  level). With two hidden bodies the completion leaves the two bodies' channels mixed by an unknown rotation of four
+  dimensions; separating them is not written, so S6 counts two hidden bodies and compares the black box, but builds
+  the graph from scratch only with one. The black box is canonical variate analysis of the sensed channels
+  (`nsp.subspace`), its order the canonical correlations above 0.6 (in the checks a clear gap between about 0.9 and
+  0.3); S2b's graph, learned through its filter told the structure, is the graph told everything. The
+  sentinel test's narrow band (S8) is one body hidden.
+- **6 Dec, S8, before it runs.** The new world is this world's physics (six pendulums on eight springs, two pushed)
+  on layouts no stage has used (seeds 6, 7 and 8), at the main level. The band: one body never sensed (drawn among
+  those not pushed), the others' tilts in an order drawn per layout, and the graph's own four push channels (it knows
+  its commands, not which body or direction each moves). Read from scratch as S6 reads, with the window's pushes as
+  regressors of the time-symmetric fit (with them the relation is exact again in a pushed world; a check on S3's runs
+  found every spring and every actuator's body in six of six layouts at both levels); each actuator's body and
+  direction from the completed fit's push coefficients; then learned through the graph's own filter as S2b learns,
+  reading its commands (`nsp.pgraph_ss.sensed_error` now takes them). The registered test, as run: (1) the sensed
+  channels' excess through the graph's own filter over the exact filter given the same band and pushes, against the
+  same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators);
+  (2) S7's two goals at the gentle push cost over the episode, the graph planning with its own model and filter,
+  against LQG given the same band; (3) each layout learned from its first 2, 4 and 8 runs from scratch, and with
+  the seed's next layout's readout and tanks carried over (its own structure read from the same runs, its angles
+  learned through the filter with the readout held), the runs each needs to come within 1.25 times the scratch
+  graph's excess on all twenty. The thresholds stay Noah's placeholders (1.25, 1.25, a third); S8 reports the
+  share of LQG's gain beside criterion 2, since doing nothing already costs only 1.2 to 2.7 times LQG over an
+  episode (S7).
 
