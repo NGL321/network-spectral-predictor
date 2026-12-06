@@ -1,0 +1,1135 @@
+"""Build the S series' presentation notebooks (Part 3: the road to the sentinel), then execute and export.
+
+    python build_notebooks.py                     # write the .ipynb files
+    python build_notebooks.py --execute --html    # ... run them and export code-free HTML to notebooks/html/
+    python build_notebooks.py s0 --execute --html # one notebook
+
+Notebooks only display and trigger: the machinery is in `nsp`, the experiment scripts and `figures.py`.
+Every number in a finding is computed from the results when the notebook runs.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from nsp.study import build, code, headers, md, setup_cell
+
+STUDY = Path(__file__).resolve().parent
+TAG = ("*S series of network-spectral-predictor · Part 3, the road to the sentinel: an active predictive coding "
+       "model with a narrow sensory band, a narrow actuator band and one energy · actual = generated world, nominal "
+       "= prediction*")
+IMPORTS = "from nsp import config, viz"
+PART2 = ("Part 2 rebuilt the flat model as a predictive graph: every vertex and edge a tank reservoir predicting its "
+         "own next state. Its best design (difference edges along the springs, split vertices, the state alone, two "
+         "hops, a readout linear by default) matches Part 1 given the springs' axes, and was reproduced from committed "
+         "code. Learned, those axes still cost 1.5 times the true axes' excess at the main noise level (G4, nine "
+         "layouts), though each sits within 0.015–0.05° of its spring.")
+SENTINEL = ("The sentinel: an active predictive coding model built from this graph, with a narrow sensory band, a "
+            "narrow actuator band, and one cost and one predictive function across the graph, able to learn new "
+            "environments and action policies at a flat level (`PLAN.md`).")
+
+
+# --------------------------------------------------------------------------------------------------- S0
+
+S0_QUESTION = r"""## The question
+
+**The graph** is G4's best, unchanged: every body a vertex split into two copies (one per tilt direction) clamped to its reading, every spring a *difference edge* reading the difference across it along one axis, $s_e=\tfrac{1}{\sqrt2}\,n_e^{\top}(y_a-y_b)$, and writing it back along the same axis, two hops (the second a tick late), one tank reservoir per input and one readout per family, linear unless the data pay for more. A difference edge in the plane has **one free number, its angle** $\theta_e$, the direction of $n_e=(\cos\theta_e,\sin\theta_e)$.
+
+**How it learns.** The readouts are solved in closed form; the angles start from a closed-form joint fit and move by gradient of the vertices' prediction energy. In G4 that energy was measured on the last 4 of the 20 training runs, with the readouts solved on the other 16, for 60 Adam steps of size 0.003:
+
+$$\underbrace{\mathcal E_{\text{holdout}}(\theta)=\frac{1}{|\text{rows}|}\sum_{r\in\text{last 4}}\ \sum_{v,t}\big(y_v^{(r)}(t+1)-\hat y_v^{(r)}(t)\big)^2}_{\text{G4: readouts solved on the other 16 runs}}\qquad \underbrace{\mathcal E_{\text{cross}}(\theta)=\frac{1}{|\text{rows}|}\sum_{k=1}^{5}\ \sum_{r\in\text{part }k}\ \sum_{v,t}\big(y_v^{(r)}(t+1)-\hat y_v^{(r,-k)}(t)\big)^2}_{\text{every run held out once, readouts solved on the other 16 each time}}$$
+
+with $y_v(t)$ a body's reading, $\hat y_v(t)$ the graph's prediction of $y_v(t+1)$ made at $t$, and $\hat y^{(r,-k)}$ that prediction with the readouts solved without part $k$. The cross-fitted energy lets all 20 runs teach the angles, five times G4's data, for one pass of features: the parts' normal equations are the whole set's minus their own.
+
+**Two suspects.** *Data*: four runs fix eight angles only so well, so the held-out optimum sits off the true axes by sampling error. *Resolution*: an Adam step of 0.003 moves an angle by about 0.2° a step, more than the errors that matter, so the optimizer may stop short of the optimum it is given.
+
+| Arm | How the angles learn |
+| --- | --- |
+| adam | G4's learning, reproduced: 60 Adam steps on $\mathcal E_{\text{holdout}}$ |
+| adam_refine | then L-BFGS over the 8 angles on the same energy (strong Wolfe line search, up to 40 iterations): resolution, same data |
+| crossfit | 60 Adam steps on $\mathcal E_{\text{cross}}$: five times the data |
+| crossfit_refine | then L-BFGS on $\mathcal E_{\text{cross}}$ |
+| true | the true axes |
+
+Every arm's final readouts are chosen and solved as G4's were, so the arms differ only in their angles.
+
+**Two diagnostics.** Each training objective is measured at the learned angles and at the true axes: below the truth means the edges fit the runs they learned from better than the truth does (sampling error); above means the optimizer stopped short. And **what each spring's error costs**: the test excess as a function of the angles, readouts re-solved at every point (their ridges held at the true axes' choice), expanded spring by spring around the true axes,
+
+$$\Delta(\delta)\;\approx\;\sum_{e}\Big(\underbrace{g_e\,\delta_e}_{\text{slope}}+\underbrace{\tfrac12\,h_e\,\delta_e^{2}}_{\text{curvature}}\Big),\qquad \delta_e=\theta_e^{\text{learned}}-\theta_e^{\text{true}}\ (\text{folded into }[-\tfrac{\pi}{2},\tfrac{\pi}{2})),$$
+
+with $g_e$ and $h_e$ found by central differences of 0.011° in one angle at a time. The slope is not zero at the truth: the readouts are fitted to noisy runs, so the test error's minimum need not sit exactly on the true axes.
+
+**Expectations, registered before the run** (`PLAN.md`), over G4's nine layouts: (1) `adam` reproduces G4's learned graph; (2) at the main level the learned edges fit their own held-out runs better than the true axes do in at least 6 of 9 settings, so the gap is sampling error; (3) refining on the same 4 runs changes the main level's learned/true ratio by less than 10%; (4) cross-fitting brings that ratio from about 1.5 to 1.2 or less, and refining it adds little; (5) the cost predicted spring by spring tracks `adam`'s actual cost across the 18 settings with correlation 0.8 or more."""
+
+
+def s0():
+    return [
+        md(f"""# S0 · Closing the gap G4 left
+{TAG}
+
+Part 3 opens. Before the graph learns anything new, the one gap Part 2 left open: its learned edges sit within hundredths of a degree of their springs, yet at the main noise level that still costs half again the true axes' excess. Is that the data the edges learn from, or the optimizer's resolution? And which springs' errors cost the most?"""),
+        headers("Part 3, rung 0: the flat predictive graph of Part 2, its springs given, on G4's world, layouts and "
+                "runs.", PART2, SENTINEL + " Every later rung learns edges this way, so this one has to be right "
+                "first.",
+                "Five ways to learn the same edges from the same start (G4's, reproduced; refined by L-BFGS; "
+                "cross-fitted over all 20 training runs; both; the true axes), each training objective checked at "
+                "the learned and the true angles, and each spring's slope and curvature in the test error."),
+        setup_cell("s0", IMPORTS),
+        code('F.ledger("s0")'),
+        md(S0_QUESTION, slide=True),
+        code('runs = F.ensure_results("s0")'),
+        md("## The headline", slide=True),
+        code("F.s0_arms(runs);"),
+        code("F.s0_table(runs)"),
+        code(S0_HEADLINE),
+        md("## Data or resolution", slide=True),
+        code("F.s0_objective(runs);"),
+        code(S0_OBJECTIVE),
+        md("## What an angle error costs", slide=True),
+        code("F.s0_cost(runs);"),
+        code(S0_COST),
+        md("## Inspection report", slide=True),
+        code(S0_REPORT),
+        md(S0_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+S0_SAYS = r"""## What this says
+
+**The gap G4 left was data, not the optimizer.** In every one of the nine layouts at the main level, and in every one at the quietest, the edges learned as G4 learns fit the four held-out runs they learned from better than the true axes fit them. The optimizer is not stopping short of its target; its target sits off the truth by sampling error. Sharpening the optimizer on the same four runs (L-BFGS) moves the main level's learned ÷ true from 1.53 to 1.50.
+
+**Cross-fitting closes most of it.** Learned from the energy cross-fitted over all twenty training runs (each run held out once, readouts solved on the other sixteen: five times the data for one pass of features), the edges cost 1.09 times the true axes' excess at the main level instead of 1.53 (median over nine layouts; the worst layout 1.52 instead of 3.66), and 1.12 instead of 1.17 at the quietest. Their angles sit 0.0099° off instead of 0.025° (main) and 0.0063° instead of 0.012° (quietest). Against Part 1 with the sheaf given, the learned graph now leaves 0.71% against 0.60% at the main level and 4.4% against 4.3% at the quietest: 1.18 and 1.03 times (G4: 1.72 and 1.09). Refining the cross-fitted edges adds a little more (1.06 and 1.09) for a third more time.
+
+**Seeds matter.** Seed 0 alone said cross-fitting did not help at the main level (1.04 → 1.11 times the true axes); seeds 1 and 2, whose G4 edges had cost the most, carry the gain. One seed would have told the wrong story.
+
+**What an angle error costs.** Predicted spring by spring from each spring's slope and curvature in the test error at the true axes, the cost of the learned angles tracks their actual cost with correlation 0.95 across the 18 settings (0.99 for the cross-fitted edges). A spring's curvature runs from 1,200 to 3,000 per radian² at the main level and from 18,000 to 60,000 at the quietest, so 0.03° off in one median spring costs 0.03 points of excess at the main level and 0.4 at the quietest. The costs are lopsided: in the median layout one spring carries 70% of G4's predicted cost at the main level. The slope at the true axes is not zero (the readouts are fitted to noisy runs), which is why learned angles can beat the true axes on test, as the cross-fitted edges do in two layouts at the main level.
+
+**As registered,** all five expectations hold: G4 reproduced to machine precision (2.2 × 10⁻¹⁶ relative, all 18 settings); the learned edges beat the truth on their own held-out runs in 9 of 9 layouts; refining on the same runs moves the ratio 2%; cross-fitting brings it to 1.09 and refining adds 3%; the predicted cost tracks the actual at r = 0.95.
+
+**For the rest of Part 3,** every stage learns edges from the cross-fitted energy, without refinement.
+
+## Next
+
+- **S1 · finding the springs**, with this learner, among all fifteen pairs.
+
+## Log
+
+- **5 Dec, seed 0** (39 minutes, while S1's smoke test also ran): launched a minute before the tree it ran on was committed as 3b1fc08, so its record reads `42c9910+dirty`. A rerun of its first setting from committed code (29a15d2) reproduced every number of that setting exactly (`results/s0/seed-0/spotcheck.json`).
+- **5 Dec, seeds 1 and 2** (33 and 51 minutes; the second shared the cores with S2b's tests): from committed code, 118c3ac and d90c399. Nothing S0 runs changed between them."""
+
+
+S0_HEADLINE = r"""import numpy as np
+qs = F.levels(runs)
+qm, qq = qs
+e = lambda m, q: 100 * float(np.median(F.s0_excess(runs, q, m)))
+rat = lambda m, q: float(np.median(F.s0_ratio(runs, q, m)))
+fmt = lambda x: viz.fmt(x, 3) + "%"
+F.say(f"Over nine layouts, the true axes leave {fmt(e('true', qm))} more error variance than the exact Kalman filter "
+      f"at the main level and {fmt(e('true', qq))} at the quietest (medians); Part 1, given the sheaf, "
+      f"{fmt(e('part1', qm))} and {fmt(e('part1', qq))}. Learned as in G4: {fmt(e('adam', qm))} and "
+      f"{fmt(e('adam', qq))}, {viz.fmt(rat('adam', qm), 3)} and {viz.fmt(rat('adam', qq), 3)} times the true axes "
+      f"(median of the per-layout ratios). Refined on the same runs: {viz.fmt(rat('adam_refine', qm), 3)} and "
+      f"{viz.fmt(rat('adam_refine', qq), 3)}. Cross-fitted over all 20 runs: {viz.fmt(rat('crossfit', qm), 3)} and "
+      f"{viz.fmt(rat('crossfit', qq), 3)}; refined too: {viz.fmt(rat('crossfit_refine', qm), 3)} and "
+      f"{viz.fmt(rat('crossfit_refine', qq), 3)}.")"""
+
+S0_OBJECTIVE = r"""below = lambda m, q: sum(row["arms"][m]["objective"]["learned"] < row["arms"][m]["objective"]["true"]
+                         for row in F.rows(runs, q))
+nset = len(F.rows(runs, qm))
+F.say("The training objective at the learned angles is below its value at the true axes in " + "; ".join(
+      f"{below(m, qm)} of {nset} settings at the main level and {below(m, qq)} at the quietest for {F.S0_ARMS[m]}"
+      for m in ("adam", "adam_refine", "crossfit", "crossfit_refine")) + ".")"""
+
+S0_COST = r"""from scipy.stats import pearsonr
+pa = [row["arms"]["adam"]["cost"] for row in F.rows(runs)]
+r_adam = pearsonr([c["predicted"] for c in pa], [c["actual"] for c in pa])[0]
+pc = [row["arms"]["crossfit"]["cost"] for row in F.rows(runs)]
+r_cross = pearsonr([c["predicted"] for c in pc], [c["actual"] for c in pc])[0]
+curv = lambda q: np.concatenate([np.asarray(row["sensitivity"]["curvature"]) for row in F.rows(runs, q)])
+F.say(f"Predicted spring by spring from each spring's slope and curvature at the true axes, the cost of G4's angle "
+      f"errors tracks their actual cost with correlation {viz.fmt(r_adam, 2)} across all 18 settings "
+      f"({viz.fmt(r_cross, 2)} for the cross-fitted edges). A spring's curvature runs from "
+      f"{viz.fmt(curv(qm).min() / 1e3, 2)} to {viz.fmt(curv(qm).max() / 1e3, 2)} thousand per radian² at the main level "
+      f"(median {viz.fmt(np.median(curv(qm)) / 1e3, 2)}): an error of 0.03° in one such spring alone costs "
+      f"{viz.fmt(100 * 0.5 * np.median(curv(qm)) * np.radians(0.03) ** 2, 2)} points of excess.")"""
+
+S0_REPORT = r"""rep = []
+nset = len(F.rows(runs, qm))
+worst, ncomp = F.s0_reproduces(runs)
+rep.append({"characteristic": "`adam` reproduces G4's learned edges (excess ratio, largest relative difference)",
+            "nominal": "≤ 1e-9", "actual": f"{worst:.1e} over {ncomp} settings", "tolerance": "—",
+            "status": "in" if worst <= 1e-9 else "out"})
+low = below("adam", qm)
+rep.append({"characteristic": "Learned edges fit their own held-out runs better than the true axes (main level)",
+            "nominal": "≥ 6 of 9", "actual": f"{low} of {nset}", "tolerance": "—", "status": "in" if low >= 6 else "out"})
+ch = abs(rat("adam_refine", qm) / rat("adam", qm) - 1)
+rep.append({"characteristic": "Refining on the same 4 runs changes learned ÷ true (main, median)", "nominal": "< 10%",
+            "actual": f"{100 * ch:.1f}% ({viz.fmt(rat('adam', qm), 3)} → {viz.fmt(rat('adam_refine', qm), 3)})",
+            "tolerance": "—", "status": "in" if ch < 0.10 else "out"})
+rep.append({"characteristic": "Cross-fitting: learned ÷ true at the main level (median)", "nominal": "≤ 1.2",
+            "actual": viz.fmt(rat("crossfit", qm), 3), "tolerance": "—",
+            "status": "in" if rat("crossfit", qm) <= 1.2 else "out"})
+chc = abs(rat("crossfit_refine", qm) / rat("crossfit", qm) - 1)
+rep.append({"characteristic": "Refining the cross-fitted edges changes learned ÷ true (main, median)",
+            "nominal": "little (< 10%, as for G4's)", "actual": f"{100 * chc:.1f}% ({viz.fmt(rat('crossfit', qm), 3)} → "
+            f"{viz.fmt(rat('crossfit_refine', qm), 3)})", "tolerance": "—", "status": "in" if chc < 0.10 else "out"})
+rep.append({"characteristic": "Cost predicted spring by spring against actual (adam, 18 settings)", "nominal": "r ≥ 0.8",
+            "actual": viz.fmt(r_adam, 2), "tolerance": "—", "status": "in" if r_adam >= 0.8 else "out"})
+viz.inspection_report(rep, title="S0 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S1
+
+S1_QUESTION = r"""## The question
+
+**Until now every graph was given its springs.** Here it is given every pair of bodies: 15 candidate difference edges for 6 bodies, 8 of them springs. Which are the springs? Two ways to rank the pairs:
+
+| Ranking | How it ranks the pairs |
+| --- | --- |
+| closed-form fit | the joint least squares behind the closed-form start, over all 15 pairs at once: each pair's block strength $\sigma_1(M_{ab})$, how strongly one body's next reading depends on its difference to the other, given everything else (Granger's question, asked of all pairs together) |
+| gated edges | difference edges on every pair, each with a gate $w_e\in(0,1]$ on its messages, learned with the edges' angles by gradient of the vertices' energy plus a penalty on the gates |
+
+The gated edges learn by
+
+$$\min_{\theta,\,u}\ \underbrace{\frac{\mathcal E_{\text{cross}}(\theta,w)}{\mathcal E_{\text{cross}}(\theta_0,w_0)}}_{\text{the energy, relative to its start}}\;+\;\underbrace{\lambda\sum_e w_e}_{\text{what the gates cost}},\qquad w_e=\frac{\sigma(u_e)}{\max_f\sigma(u_f)},$$
+
+with $\theta$ the edges' angles, $u_e$ each gate's logit, $\sigma$ the logistic function and $\lambda=10^{-3}$: an edge whose messages do not pay for its gate is pushed shut. Dividing by the largest gate keeps the penalty from shrinking every gate while the shared readout grows to match (only the gates' ratios mean anything to a shared readout).
+
+**How many pairs to keep.** For $k=0,\dots,15$, the ranking's top $k$ pairs as difference edges at the ranking's angles, readouts re-solved, scored by the energy the learner trains on; the best $k$ is kept, and the graph on those pairs is learned as S0 learns the true springs (`known`). The energy is S0's choice, cross-fitted over all 20 training runs.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) the closed-form ranking's median AUROC is 0.99 or more at both levels; (2) it keeps exactly the springs in at least 8 of 9 layouts at the main level; (3) gated learning ranks at least as well (AUROC at least as high) in at least 7 of 9 layouts at each level; (4) at the main level the kept graph's excess is within 1.1 times the known springs' graph's (median).
+
+**An addendum, registered after the first seed** (`PLAN.md`, Changes). The first seed found the springs perfectly at the main level and failed at the quietest. The closed-form ranking asks, a tick at a time, how one body's next reading depends on another's; in the quiet world almost nothing new arrives from tick to tick and each body's own past already predicts it, so that question has little to work with. The springs are still in the data. In a world of undamped linear oscillators every tilt obeys
+
+$$\underbrace{x(t+L)+x(t-L)}_{\text{two-sided sum}}\;=\;\underbrace{2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)}_{M}\;x(t)\qquad\text{exactly,}\qquad K=\omega_0^2 I+\kappa\,\mathcal L,$$
+
+with $x(t)$ all twelve tilts, $L$ a lag in ticks, $\Delta t$ the tick, $\omega_0$ a lone pendulum's frequency, $\kappa$ the springs' stiffness and $\mathcal L$ the sheaf Laplacian. A pair's $2\times2$ block of $K$ is $-\kappa\,n_en_e^\top$ for a spring along $n_e$ and zero for a pair that is not one. So the **time-symmetric fit** regresses the two-sided sum on $x(t)$ (least squares over the training runs), takes $K=\big(\arccos(M/2)/(L\Delta t)\big)^2$ through $M$'s eigenvectors, and ranks each pair by its block's top singular value, at its block's axis. At $L=8$ the springs move the two-sided sum about $64$ times more than they move one tick's step, so the fit is far better conditioned. It runs S1's procedure with this ranking (`s1l_lagged.py`). Expectations: (5) median AUROC 0.99 or more at both levels; (6) exactly the springs kept in at least 8 of 9 layouts at each level; (7) the kept graph within 1.1 times the known springs' graph's excess at each level (median)."""
+
+
+def s1():
+    return [
+        md(f"""# S1 · Finding the springs
+{TAG}
+
+Every graph so far was handed its springs. The sentinel will not be: a new world comes with bodies and no wiring diagram. Here the graph gets every pair of bodies and has to find which are springs, by asking which pairs' messages pay for themselves."""),
+        headers("Part 3, rung 1: S0's learner on S0's world, layouts and runs, now with every pair a candidate edge.",
+                PART2 + " S0 closed most of the gap learning left: with the energy cross-fitted over all 20 "
+                "training runs, learned edges cost about 1.1 times the true axes' excess.", SENTINEL,
+                "Two rankings of all 15 pairs (the closed-form joint fit's block strengths, and gated edges learned "
+                "with a penalty on the gates), each keeping its best top k by the learner's own energy, against "
+                "the graph given the springs."),
+        setup_cell("s1", IMPORTS),
+        code('F.ledger("s1")'),
+        md(S1_QUESTION, slide=True),
+        code('runs = F.with_addendum(F.ensure_results("s1"), F.ensure_results("s1l"))'),
+        md("## Which pairs are springs", slide=True),
+        code("F.s1_auroc(runs);"),
+        code("F.s1_table(runs)"),
+        md("## How many to keep", slide=True),
+        code("F.s1_keep(runs);"),
+        md("## Inspection report", slide=True),
+        code(S1_REPORT),
+        md(S1_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+S1_REPORT = r"""import numpy as np
+qs = F.levels(runs)
+qm = qs[0]
+rep = []
+au = {q: [r["arms"]["closed"]["auroc"] for r in F.rows(runs, q)] for q in qs}
+rep.append({"characteristic": "Closed-form ranking, median AUROC (worse level)", "nominal": "≥ 0.99",
+            "actual": f"{min(np.median(au[q]) for q in qs):.3f}", "tolerance": "—",
+            "status": "in" if min(np.median(au[q]) for q in qs) >= 0.99 else "out"})
+ex = sum(r["arms"]["closed"]["exact_graph"] for r in F.rows(runs, qm))
+rep.append({"characteristic": "Closed-form ranking keeps exactly the springs (main level)", "nominal": "≥ 8 of 9",
+            "actual": f"{ex} of {len(F.rows(runs, qm))}", "tolerance": "—", "status": "in" if ex >= 8 else "out"})
+if "gated" in F.s1_rankings(runs):
+    worst = min(sum(r["arms"]["gated"]["auroc"] >= r["arms"]["closed"]["auroc"] for r in F.rows(runs, q)) for q in qs)
+    rep.append({"characteristic": "Gated AUROC at least the closed-form's (layouts, worse level)", "nominal": "≥ 7 of 9",
+                "actual": f"{worst} of {len(F.rows(runs, qm))}", "tolerance": "—", "status": "in" if worst >= 7 else "out"})
+rk = float(np.median([r["arms"]["closed"]["ratio_to_known"] for r in F.rows(runs, qm)]))
+rep.append({"characteristic": "Kept graph's excess ÷ the known springs' graph's (main, median)", "nominal": "≤ 1.1",
+            "actual": f"{rk:.3f}", "tolerance": "—", "status": "in" if rk <= 1.1 else "out"})
+if "lagged" in F.s1_rankings(runs):
+    la = min(float(np.median([r["arms"]["lagged"]["auroc"] for r in F.rows(runs, q)])) for q in qs)
+    rep.append({"characteristic": "Addendum: time-symmetric ranking, median AUROC (worse level)", "nominal": "≥ 0.99",
+                "actual": f"{la:.3f}", "tolerance": "—", "status": "in" if la >= 0.99 else "out"})
+    le = min(sum(r["arms"]["lagged"]["exact_graph"] for r in F.rows(runs, q)) for q in qs)
+    rep.append({"characteristic": "Addendum: keeps exactly the springs (worse level)", "nominal": "≥ 8 of 9",
+                "actual": f"{le} of {len(F.rows(runs, qm))}", "tolerance": "—", "status": "in" if le >= 8 else "out"})
+    lk = max(float(np.median([r["arms"]["lagged"]["ratio_to_known"] for r in F.rows(runs, q)])) for q in qs)
+    rep.append({"characteristic": "Addendum: kept graph ÷ known springs' graph (excess, worse level, median)",
+                "nominal": "≤ 1.1", "actual": f"{lk:.3f}", "tolerance": "—", "status": "in" if lk <= 1.1 else "out"})
+viz.inspection_report(rep, title="S1 against its registered expectations")"""
+
+
+S1_SAYS = r"""## What this says
+
+**At the main level the springs are found, by both rankings.** The closed-form fit and the gated edges each put all eight springs above all seven other pairs in every one of the nine layouts (AUROC 1.000), and the learner's own energy kept exactly the eight springs in all nine: keeping one pair more or fewer raises it by 12.5% or more for the gated ranking (0.6% or more for the closed-form one). The graph kept is then the graph told the springs (the same pairs, learned the same way), so its excess is the known springs' exactly. At selection the gated edges' angles sit 0.02° to 0.07° from the springs' axes; the closed-form fit's 1.5° to 6°, which S0's learner then corrects.
+
+**At the quietest level both fail.** The closed-form fit's median AUROC is 0.70 (0.34 to 0.98 across layouts) and the gated edges' 0.79 (0.43 to 1.00). The energy kept exactly the springs in 0 and 2 of 9 layouts; over the nine, the closed-form ranking kept 25 pairs that are not springs and missed 20 springs (gated: 12 and 23). A missed spring is expensive here: the graph told the springs leaves 2.7% to 6.0% excess over the exact filter, and the kept graphs a median 152 times that (closed-form; 98 to 184 across layouts) and 128 times (gated). The energy offers no clear minimum either: one pair more or fewer moves it by about 0.2% (median).
+
+**Why, and the fix.** In the quiet world almost nothing new arrives from tick to tick, so each body's own past already predicts it, and asking tick by tick how one body's next reading depends on another's (Granger's question) has little to work with. The springs are still in the data. The time-symmetric fit, registered as an addendum after the first seed and before it ran, regresses $x(t+L)+x(t-L)$ on $x(t)$: exact in a world of undamped oscillators, and about $L^2=64$ times better conditioned than one tick's step. Run through the same selection it found the springs in all 18 settings: AUROC 1.000, exactly the springs kept in 9 of 9 layouts at each level, the kept graph the known one. Its separation is not marginal: the weakest spring's block is 530 to 840 times the strongest other pair's at the main level, and 1,090 to 1,490 times at the quietest (closed-form: 1.2 to 3.9 times, and 0.1 to 0.85, an overlap). Every spring's block comes out at the springs' common stiffness and every other pair's near zero (the right-hand panel), and its angles sit 0.007° to 0.026° from the springs' axes before any learning, as close as S0's learned edges (0.0099° at the main level). Like listening to a bell's ring over a second instead of a single click, the time-symmetric fit hears each spring's pull over many ticks.
+
+**As registered,** expectation 1 fails at the quietest level (median AUROC 0.70 against 0.99); 2, 3 and 4 hold (exactly the springs in 9 of 9 at the main level; the gated ranking at least as high in 9 and 8 of 9 layouts; the kept graph 1.000 times the known springs' excess). The addendum's three expectations hold (AUROC 1.000 at both levels; 9 of 9 at each level; 1.000 times).
+
+**The limit, up front.** The time-symmetric identity holds for undamped linear oscillators, which is this world. With damping or bending it is no longer exact, and a two-time fit ($x(t+L)$ from $x(t)$ and $x(t-L)$, exact for any linear world of second order) would replace it (`PLAN.md`). The gated edges assume nothing about the world's physics, and find the springs at the main level with angles nearly as good; they fail where the world is quiet.
+
+**For the rest of Part 3,** the time-symmetric fit is how the graph reads structure: S5 and S6 start from it, and S8 adds its pushes as regressors.
+
+## Next
+
+- **S2 · hidden bodies**: S2a (inference through the graph's own filter, running now), then S2b (learning bodies it never senses).
+
+## Log
+
+- **5 and 6 Dec, S1** (about 45 minutes a seed): seeds 0, 1 and 2 ran from three commits (`7d71e56`, `d265287`, `128a3b4`) as Part 3's code grew around them. None changed these arms; the addendum's ranking was added beside them. The graph told the springs, learned in every run, came out bit for bit the same in all 18 settings across those three commits and the addendum's (`86d1486`). Seed 2 was killed once for memory (too many jobs at once) and rerun from its start.
+- **6 Dec, S1L** (17 minutes a seed): all three seeds from `86d1486`."""
+
+
+# --------------------------------------------------------------------------------------------------- S2
+
+S2_QUESTION = r"""## The question
+
+**Until now every body was sensed** and every vertex clamped to its reading. Here one or two of the six bodies go unsensed (drawn per layout). The graph keeps a vertex for each; that vertex's state has to be inferred, tick by tick, from what the sensed vertices predict wrongly.
+
+**The graph is one linear model.** With a linear readout every piece of the graph is linear, so the whole graph is one linear Gaussian state-space model in its own states: the tanks $z$ and the copies' states $x$,
+
+$$\underbrace{\begin{bmatrix} z(t{+}1)\\ x(t{+}1)\end{bmatrix}}_{\xi(t+1)}=\underbrace{\begin{bmatrix} A+B_1R & B_2\\ R & 0\end{bmatrix}}_{\Phi}\begin{bmatrix} z(t)\\ x(t)\end{bmatrix}+\kappa+\underbrace{\begin{bmatrix} B_1\\ I\end{bmatrix}}_{\Gamma}\varepsilon(t{+}1),\qquad \varepsilon\sim\mathcal N\big(0,\sigma^2(t)\,I\big),$$
+
+with $A$ the tanks' recursion, $B_1x$ what the tanks read now (each copy's reading and the first hop's messages $Kx$), $B_2x(t{-}1)$ the second hop's $K^2x$ a tick late, $R$ the shared readout and $\kappa$ its constant. A sensed copy is observed exactly (clamped); a hidden one is not. **The Kalman filter on this model is the graph's own inference**: what it believes about the hidden copies, with the precisions carried from tick to tick.
+
+**One correction made before the run.** While the tanks fill, the graph predicts thousands of times worse than once they are full (that is why every experiment discards a burn). A filter that took those first errors at the later precision credited them to the hidden body and then trusted what it concluded. So the innovations' variance $\sigma^2(t)$ is measured tick by tick on the training runs (`nsp.pgraph_ss.innovations`).
+
+This notebook asks only about **inference**: the graph is learned with every body sensed (S0's learner, a linear readout) and then run with some bodies hidden.
+
+| Predictor of the sensed bodies' next tilts | |
+| --- | --- |
+| exact filter, the same partial readings | the yardstick |
+| exact filter, every body sensed | what hiding costs the best possible predictor |
+| the graph, every body sensed | teacher-forced, as in S0 |
+| true axes, the graph's own inference | inference alone: readout solved, axes true |
+| learned graph, its own inference | the graph S0's learner gives |
+| a graph of the sensed bodies alone | the hidden bodies left to the tanks' memory |
+
+**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) with one body hidden the graph's own filter is within 1.25 times the exact partial filter's error (median), with two within 1.5 times; (2) it beats the sensed bodies' own graph in every setting; (3) learned and true axes give filters within 10% of each other (median)."""
+
+
+def s2():
+    return [
+        md(f"""# S2a · Bodies the graph cannot sense
+{TAG}
+
+The sentinel senses through a narrow band: most of its world is out of view. The first step is inference. Given a graph that knows every body, can it keep track of the ones it no longer senses, through what they do to the ones it does?"""),
+        headers("Part 3, rung 2: S0's graph and learner on S0's world, layouts and runs, with one or two bodies unsensed.",
+                PART2 + " S0 closed most of learning's gap; S1 found the springs among all pairs.", SENTINEL,
+                "The graph written as one linear state-space model, its Kalman filter its own inference; against "
+                "the exact filter given the same partial readings, and the sensed bodies' own graph."),
+        setup_cell("s2", IMPORTS),
+        code('F.ledger("s2")'),
+        md(S2_QUESTION, slide=True),
+        code('runs = F.ensure_results("s2")'),
+        md("## The headline", slide=True),
+        code("F.s2_arms(runs);"),
+        md("## Inspection report", slide=True),
+        code(S2_REPORT),
+        md("<!-- S2_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S2_REPORT = r"""import numpy as np
+qm = max(F.s2_levels(runs))
+rep = []
+for h, mark in ((1, 1.25), (2, 1.5)):
+    v = float(np.median([r["arms"]["graph_kalman"]["over_exact_partial"] for r in F.s2_rows(runs, qm, h)]))
+    rep.append({"characteristic": f"Learned graph's own filter ÷ exact partial filter, {h} hidden (main, median)",
+                "nominal": f"≤ {mark}", "actual": f"{v:.3f}", "tolerance": "—", "status": "in" if v <= mark else "out"})
+allrows = [r for r in F.rows(runs, qm)]
+beat = sum(r["arms"]["graph_kalman"]["sensed"] < r["arms"]["sensed_only"]["sensed"] for r in allrows)
+rep.append({"characteristic": "Beats the sensed bodies' own graph (main level, settings)", "nominal": "every one",
+            "actual": f"{beat} of {len(allrows)}", "tolerance": "—", "status": "in" if beat == len(allrows) else "out"})
+lt = float(np.median([r["arms"]["graph_kalman"]["sensed"] / r["arms"]["perfect_kalman"]["sensed"] for r in allrows]))
+rep.append({"characteristic": "Learned ÷ true axes, the graph's own filter (main, median)", "nominal": "within 10%",
+            "actual": f"{lt:.3f}", "tolerance": "—", "status": "in" if abs(lt - 1) <= 0.10 else "out"})
+viz.inspection_report(rep, title="S2a against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S3
+
+S3_QUESTION = r"""## The question
+
+**The sentinel acts.** Before it chooses actions (S7) it has to know what its actions do. Here two of the six bodies are pushed: a random torque on each, in both tilt directions, drawn afresh every tick and held over it (zero-order hold, so the world stays exact),
+
+$$\underbrace{x(t{+}1)}_{\text{every body's tilts and rates}}=\underbrace{e^{A\,\Delta t}}_{\Phi}\,x(t)+\underbrace{\int_0^{\Delta t}e^{A s}\,ds\;B}_{\Gamma}\,u(t)+w(t),\qquad u(t)\sim\mathcal N(0,\,s_u^2 I),$$
+
+with $B$ placing a unit torque per inertia on each pushed rate and $s_u = 0.05$ rad/s²: about 4% more swing variance on a pushed body, but 60 times the main level's jolts per tick. **The graph knows its commands**: one more channel on the pushed vertices' tanks, clamped like a sense (an efference copy).
+
+**(a) What its pushes do.** Predictors of every body's next tilts in the pushed world, against the exact Kalman filter given the pushes: the exact filter with the pushes as unknown jolts of the same power, the graph reading its commands (S0's learner), the same graph blind to them, and the true axes reading the commands.
+
+**(b) Do pushes help it learn?** The closed-form fit over every pair (S1's ranking) and over the springs alone (S0's start), from the first 1, 2, 4, 8 and 16 training runs, in three conditions that share initial states, jolts and sense noise: *quiet* (no pushes: S0's runs), *jolted* (the pushed world, the pushes unknown: as much extra motion, nothing to read) and *pushed* (the same runs, the pushes read as commands).
+
+**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) not knowing the pushes costs the exact filter at least 50% more error; (2) the graph reading its commands is within 1.1 times the exact filter given them; (3) reading them helps the graph in every setting; (4) from 2 runs up the pushed world's spring-angle error is below the quiet world's; (5) the pushed fit's is at most the jolted fit's."""
+
+
+def s3():
+    return [
+        md(f"""# S3 · Pushes: what they do, and whether they teach
+{TAG}
+
+The sentinel has an actuator band. Before it can choose what to do, it has to learn what its actions do, and the hope (Noah's, at the start of Part 3) is that acting helps it learn the world as well."""),
+        headers("Part 3, rung 3: S0's graph and learner on S0's world and layouts, two bodies pushed at random.",
+                PART2 + " S0 closed most of learning's gap; S1 found the springs; S2 tracked bodies it does not sense.",
+                SENTINEL, "Commands as one more clamped channel; (a) prediction against the exact filter given the "
+                "pushes; (b) closed-form fits from a few runs in a quiet, a jolted and a pushed world."),
+        setup_cell("s3", IMPORTS),
+        code('F.ledger("s3")'),
+        md(S3_QUESTION, slide=True),
+        code('runs = F.ensure_results("s3")'),
+        md("## (a) What its pushes do", slide=True),
+        code("F.s3_arms(runs);"),
+        md("## (b) Do pushes help it learn?", slide=True),
+        code("F.s3_curve(runs);"),
+        md("## Inspection report", slide=True),
+        code(S3_REPORT),
+        md("<!-- S3_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S3_REPORT = r"""import numpy as np
+qm = F.levels(runs)[0]
+sel = F.rows(runs, qm)
+med = lambda a: float(np.median([r["arms"][a]["over_exact"] for r in sel]))
+rep = [{"characteristic": "Not knowing the pushes: exact filter's error ÷ knowing them (main, median)", "nominal": "≥ 1.5",
+        "actual": f"{med('exact_unknown'):.2f}", "tolerance": "—", "status": "in" if med("exact_unknown") >= 1.5 else "out"},
+       {"characteristic": "The graph reading its commands ÷ exact filter given them (main, median)", "nominal": "≤ 1.1",
+        "actual": f"{med('graph_known'):.3f}", "tolerance": "—", "status": "in" if med("graph_known") <= 1.1 else "out"}]
+helps = sum(r["arms"]["graph_blind"]["over_exact"] > r["arms"]["graph_known"]["over_exact"] for r in sel)
+rep.append({"characteristic": "Reading the commands helps the graph (settings, main)", "nominal": "every one",
+            "actual": f"{helps} of {len(sel)}", "tolerance": "—", "status": "in" if helps == len(sel) else "out"})
+counts, quiet = F.s3_curve_values(runs, qm, "quiet", "angle_springs_deg")
+_, jolted = F.s3_curve_values(runs, qm, "jolted", "angle_springs_deg")
+_, pushed = F.s3_curve_values(runs, qm, "pushed", "angle_springs_deg")
+below = [m for m, a, b in zip(counts, pushed, quiet) if m >= 2 and np.median(a) < np.median(b)]
+rep.append({"characteristic": "Pushed world's spring-angle error below the quiet world's (run counts ≥ 2)",
+            "nominal": "every count", "actual": f"{len(below)} of {sum(m >= 2 for m in counts)}", "tolerance": "—",
+            "status": "in" if len(below) == sum(m >= 2 for m in counts) else "out"})
+atmost = [m for m, a, b in zip(counts, pushed, jolted) if np.median(a) <= np.median(b)]
+rep.append({"characteristic": "Pushes read: spring-angle error at most the jolted fit's (run counts)",
+            "nominal": "every count", "actual": f"{len(atmost)} of {len(counts)}", "tolerance": "—",
+            "status": "in" if len(atmost) == len(counts) else "out"})
+viz.inspection_report(rep, title="S3 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S2b
+
+S2B_QUESTION = r"""## The question
+
+**S2a learned the graph with every body sensed and only then hid some.** Here the hidden bodies are never sensed, in training or in test. The graph keeps a vertex for each (the springs are known, as in S0 and S2a) and must learn its edges and its readout from the sensed bodies alone. Learning goes through inference:
+
+| Step | What it does |
+| --- | --- |
+| start | the sensed bodies' own graph, fitted in closed form, gives the sensed springs' starting angles; a spring from a hidden body pulls its sensed end along the spring's axis, so the largest direction of that end's unexplained motion is that spring's starting angle |
+| readout | one readout serves every body, so it is solved where the data are complete: on the bodies whose every spring leads to a sensed body, through one hop |
+| angles | every edge's angle moves to lower what the graph predicts wrongly of what it senses, with the hidden bodies inferred tick by tick by its own filter |
+| complete | the graph's own smoother fills in the hidden bodies on every training run; on the runs so completed the two-hop graph is fitted and learned as S0 learns |
+
+The angles' objective is the sensed copies' one-step error through the graph's own filter,
+
+$$\mathcal E_{\text{sensed}}(\theta)=\frac{1}{|\text{rows}|}\sum_{r}\sum_{t>\text{burn}}\big\lVert \underbrace{y_{S}^{(r)}(t)}_{\text{sensed readings}}-\underbrace{C_S\,\hat\xi^{(r)}(t\mid t-1;\theta)}_{\text{the filter's prediction of them}}\big\rVert^2,$$
+
+with $\hat\xi(t\mid t-1)$ the filter's prediction of every state (tanks and copies, sensed and hidden) from the sensed readings before $t$ and $C_S$ picking the sensed copies. L-BFGS lowers it with the filter's gains held fixed; the gains and the readout are recomputed between rounds.
+
+**Two designs that failed first** (a test on seed 5, which no stage uses; `PLAN.md`): imputation EM (the smoother fills in, a closed-form refit, in turn) drifted further off from a start 80° off; and the sensed bodies' own readout could not be lent to the whole graph (missing the hidden pull, it had inflated its message weights eightfold).
+
+**Expectations, registered before the run** (`PLAN.md`), at the main level: (1) with one body never sensed the learned graph's own filter is within 1.5 times the exact partial filter's error (median), with two within 2 times; (2) with one never sensed, the hidden body's springs end within 2° of their axes; (3) with one never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs."""
+
+
+def s2b():
+    return [
+        md(f"""# S2b · Learning bodies it never senses
+{TAG}
+
+S2a showed the graph can track bodies it no longer senses, given a graph learned while it could see them all. The sentinel never gets that: what lies beyond its band has to be learned from what lies within it."""),
+        headers("Part 3, rung 2b: S0's graph on S2a's world, layouts, runs and hidden bodies; the hidden bodies never sensed.",
+                PART2 + " S2a: the graph's own Kalman filter tracks hidden bodies.", SENTINEL,
+                "Learning through inference: the readout where the data are complete, the angles through the graph's "
+                "own filter, then the runs completed by its own smoother and learned as S0 learns."),
+        setup_cell("s2b", IMPORTS),
+        code('F.ledger("s2b")'),
+        md(S2B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s2b")'),
+        md("## The headline", slide=True),
+        code("F.s2b_arms(runs);"),
+        md("## How the hidden springs are found", slide=True),
+        code("F.s2b_angles(runs);"),
+        md("## Inspection report", slide=True),
+        code(S2B_REPORT),
+        md("<!-- S2B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S2B_REPORT = r"""import numpy as np
+qm = max(F.s2_levels(runs))
+rep = []
+for h, mark in ((1, 1.5), (2, 2.0)):
+    v = float(np.median([r["arms"]["through_filter"]["over_exact_partial"] for r in F.s2_rows(runs, qm, h)]))
+    rep.append({"characteristic": f"Learned never sensing them ÷ exact partial filter, {h} hidden (main, median)",
+                "nominal": f"≤ {mark}", "actual": f"{v:.3f}", "tolerance": "—", "status": "in" if v <= mark else "out"})
+ang = float(np.median([np.median(r["arms"]["through_filter"]["history"][-1]["hidden_springs_deg"])
+                       for r in F.s2_rows(runs, qm, 1)]))
+rep.append({"characteristic": "Hidden body's springs, median angle error (main, one hidden)", "nominal": "≤ 2°",
+            "actual": f"{ang:.3g}°", "tolerance": "—", "status": "in" if ang <= 2 else "out"})
+rat = float(np.median([r["arms"]["through_filter"]["sensed"] / r["arms"]["privileged"]["sensed"]
+                       for r in F.s2_rows(runs, qm, 1)]))
+rep.append({"characteristic": "Never sensed ÷ learned with every body sensed (main, one hidden, median)", "nominal": "≤ 1.3",
+            "actual": f"{rat:.3f}", "tolerance": "—", "status": "in" if rat <= 1.3 else "out"})
+viz.inspection_report(rep, title="S2b against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S4
+
+S4_QUESTION = r"""## The question
+
+**One readout serves every body,** and it holds what is the same everywhere in this world: how a pendulum swings and how a spring pulls. A new layout changes only where the bodies hang and which pairs are springs. So a graph that has learned one layout should need little data for the next.
+
+Each of the seed's three layouts is a target once; its source is the seed's next layout, learned from all 20 of its training runs as S0 learns. From the target's first $n$ training runs ($n$ = 1, 2, 4, 8, 16; the springs given):
+
+| Learner | What it learns from the $n$ runs |
+| --- | --- |
+| from scratch | everything: S0's learner on the $n$ runs alone (the closed-form start, Adam on the energy cross-fitted over as many parts as divide $n$; with one run, the closed-form start with a linear readout) |
+| transfer | only the angles: the source's readout and tanks held fixed, the angles from the closed-form start, then L-BFGS on the vertices' energy over all $n$ runs (nothing is solved on them, so none is held out) |
+
+The data each needs: the fewest runs at which its excess is within 1.25 times what learning from scratch reaches with all 20. The sentinel's test asks that a new layout take at most a third of the data learning from scratch takes."""
+
+
+def s4():
+    return [
+        md(f"""# S4a · A new layout: does the graph reuse what it knows?
+{TAG}
+
+The sentinel will meet worlds it has not seen. Most of what it knows should carry over: the bodies and springs are the same kinds, only their arrangement is new."""),
+        headers("Part 3, rung 4a: S0's graph and learner on S0's world and layouts, each layout learned from a few runs.",
+                PART2 + " S0 closed most of learning's gap; S1 found the springs; S2 handled hidden bodies; S3, pushes.",
+                SENTINEL, "The source layout's readout carried to a new layout, against learning the new layout from "
+                "scratch, as the target's runs grow from 1 to 16."),
+        setup_cell("s4", IMPORTS),
+        code('F.ledger("s4")'),
+        md(S4_QUESTION, slide=True),
+        code('runs = F.ensure_results("s4")'),
+        md("## Data against error", slide=True),
+        code('F.s4_curve(runs, ["scratch", "transfer"], "A new layout: transfer against learning from scratch");'),
+        md("<!-- S4_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S4B_QUESTION = r"""## The question
+
+**Until now every body was the same pendulum and every spring the same spring.** Here a layout mixes two kinds of body (lone frequencies 2.0 and 2.6 rad/s) and two stiffnesses of spring ($\kappa$ and $2\kappa$), drawn per body and per spring. The graph has met each kind of body before, alone: it stores a readout for each, learned on another layout of that kind from all 20 of its runs. In the mixed world each vertex chooses among the stored readouts with a gate and each edge scales its messages:
+
+$$\hat x_v(t{+}1)=\sum_{k}\underbrace{\pi_{vk}}_{\text{softmax}(a_v)_k}\,R_k^{\top} f_v(t),\qquad f_v\ \text{reading the edges' messages scaled by}\ s_e=e^{u_e},$$
+
+with $R_k$ the stored readouts, $\pi_v$ vertex $v$'s gate over them and $s_e$ edge $e$'s scale. Every graph shares one tank, tuned to the band of both kinds' runs.
+
+| Learner, from the mixed layout's first $n$ runs | |
+| --- | --- |
+| gated | the stored readouts held fixed; the angles, the gates and the scales by L-BFGS on the vertices' energy |
+| stored kinds, told which | each body's true kind and each spring's true scale; only the angles learned |
+| from scratch | S0's learner, one readout for every body |"""
+
+
+def s4b():
+    return [
+        md(f"""# S4b · Choosing among stored kinds
+{TAG}
+
+Transfer that copies everything fails as soon as the new world is not quite the old one. Selective transfer reuses each piece where it fits: here, which stored kind each body is, and how stiff each spring is."""),
+        headers("Part 3, rung 4b: S0's graph on S0's layouts, with bodies and springs of two kinds each.",
+                PART2 + " S4a: a readout carries to a new layout.", SENTINEL,
+                "A gate per vertex among stored readouts and a scale per edge, learned from a few runs, against the "
+                "same readouts told the kinds and against learning from scratch."),
+        setup_cell("s4b", IMPORTS),
+        code('F.ledger("s4b")'),
+        md(S4B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s4b")'),
+        md("## Data against error", slide=True),
+        code('F.s4_curve(runs, ["scratch", "gated", "oracle"], "Mixed kinds: gating stored readouts");'),
+        md("<!-- S4B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+# --------------------------------------------------------------------------------------------------- S5
+
+S5_QUESTION = r"""## The question
+
+**What the graph is given:** the twelve tilt channels, in an order drawn per layout. Not which two channels are one body, not which direction of the world each reads, not which bodies are joined. It has a pool of eight slots, each a vertex of the usual kind (two directions, the family's readout): more than it needs.
+
+**One fit says it all.** The start is S1's addendum's time-symmetric fit of every channel at once, which gives the stiffness $K$ between channels, $x(t+L)+x(t-L)=2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)\,x(t)$. Three readings of $K$'s shape, with $C=K-\lambda_{\min}(K)\,I$ (the lone pendulum's own pull taken off):
+
+$$\underbrace{\min_{v\,\in\,\{\pm1\}^{12},\ \sum v=0}\ \lVert C\,v\rVert}_{\text{directions: a shift of every body alike stretches no spring}}\qquad
+\underbrace{\min_{\text{pairings}}\ \sum_{\text{body pairs }(u,w)}\sigma_2\big(C_{uw}\big)^{2}}_{\text{bodies: a spring's pull is one }2\times2\text{ block of rank one}}\qquad
+\underbrace{\sigma_1\big(C_{uw}\big)}_{\text{springs: rank the pairs}}$$
+
+with $v$ a split of the channels into two halves of six (the two directions, $+1$ and $-1$), $C_{uw}$ the $2\times2$ block between bodies $u$ and $w$ once the channels are paired, and $\sigma_1\ge\sigma_2$ its singular values. Paired the wrong way, a slot's two channels mix two bodies' pulls and the blocks are no longer rank one: like matching the left and right gloves of six pairs by how they fit together.
+
+**Then as before.** Each body's channels fill one slot (two idle), S1's selection keeps the top $k$ pairs with $k$ chosen by the learner's energy, and among pairings scored within a factor 10 of the best (at most 3) the energy chooses too. The graph on the slots and pairs kept is learned as S0 learns, and compared with the same graph told the bodies and the springs.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) the two directions read right in all nine layouts at both levels; (2) the channels paired into the bodies right in at least 8 of 9 layouts at each level; (3) exactly the springs kept in at least 8 of 9 at each level; (4) the learned graph's excess within 1.1 times that of the graph told the bodies and springs, at each level (median)."""
+
+
+def s5():
+    return [
+        md(f"""# S5 · From scratch
+{TAG}
+
+Until now the graph was told which readings are which body. A new world will not say. Here it gets twelve unlabelled channels and a pool of vertices, and has to work out the world's two directions, which channels are one body, and which bodies are joined, before learning anything."""),
+        headers("Part 3, rung 5: S0's world, layouts and runs, the channels unlabelled.",
+                PART2 + " S1's addendum: the time-symmetric fit reads every spring from twenty runs.", SENTINEL,
+                "One time-symmetric fit over the unlabelled channels: the split that stretches no spring gives the "
+                "directions, rank-one blocks give the bodies, the blocks between slots the springs; then S1's "
+                "selection and S0's learner, against the graph told everything."),
+        setup_cell("s5", IMPORTS),
+        code('F.ledger("s5")'),
+        md(S5_QUESTION, slide=True),
+        code('runs = F.ensure_results("s5")'),
+        md("## How clearly the world was read", slide=True),
+        code("F.s5_margins(runs);"),
+        code("F.s5_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S5_REPORT),
+        md("<!-- S5_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S5_REPORT = r"""import numpy as np
+rep = []
+for q in F.levels(runs):
+    sel, lvl = F.rows(runs, q), F.level_name(runs, q)
+    n = len(sel)
+    d = sum(r["directions"]["right"] for r in sel)
+    rep.append({"characteristic": f"The two directions read right ({lvl})", "nominal": f"{n} of {n}",
+                "actual": f"{d} of {n}", "tolerance": "—", "status": "in" if d == n else "out"})
+    b = sum(r["pairing"]["right"] for r in sel)
+    rep.append({"characteristic": f"The channels paired into the bodies right ({lvl})", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{b} of {n}", "tolerance": "—", "status": "in" if b >= 8 * n / 9 else "out"})
+    e = sum(r["springs_found"]["exact_graph"] for r in sel)
+    rep.append({"characteristic": f"Exactly the springs kept ({lvl})", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{e} of {n}", "tolerance": "—", "status": "in" if e >= 8 * n / 9 else "out"})
+    rk = float(np.median([r["ratio_to_known"] for r in sel]))
+    rep.append({"characteristic": f"Learned graph's excess ÷ the graph told everything ({lvl}, median)", "nominal": "≤ 1.1",
+                "actual": f"{rk:.3f}", "tolerance": "—", "status": "in" if rk <= 1.1 else "out"})
+viz.inspection_report(rep, title="S5 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S6
+
+S6_QUESTION = r"""## The question
+
+**What the graph is given:** the sensed bodies' tilts as channels, in an order drawn per layout. Not which two channels are one body, not how many bodies it does not sense, not which are joined. One or two bodies are hidden (S2a's, the same draws), and the pool has idle slots it can recruit as hidden vertices.
+
+**Counting what it cannot see.** Over the whole world the time-symmetric fit is exact. Split into the sensed tilts $x_s$ and the hidden ones $x_h$, its sensed rows read
+
+$$x_s(t+L)+x_s(t-L)\;=\;M_{ss}\,x_s(t)\;+\;\underbrace{M_{sh}\,x_h(t)}_{\text{the hidden bodies' pull}}.$$
+
+Fitting the sensed channels alone absorbs the part of $x_h$ that the sensed tilts predict, $B\,x_s(t)$; what is left over is $M_{sh}\big(x_h(t)-B\,x_s(t)\big)$ plus noise, a signal with **two directions per hidden body** (its two tilts). The residual's singular values above twice the noise's (the median of the smaller half) count the hidden directions; half of them, rounded up, are the bodies to recruit. Like hearing a second voice in a room by what the first voice's echo cannot explain.
+
+**Completing the readings.** The residual's leading directions $c(t)$ are the hidden body's motion seen through an unknown linear map. Completing $x_h(t)=A\,c(t)+B\,x_s(t)$, the fit over the completed channels must give a **symmetric** stiffness, since a spring pulls both its ends alike (Newton's third law). Choosing $A$ and $B$ so that it does (least squares from 6 starts) fixes the hidden body's tilts up to a turn of its frame, and the motions that stretch no spring (every body shifted alike) fix the turn.
+
+**Reading the structure** as S5 reads it, on the completed stiffness: the world's two directions, the sensed channels paired into bodies, the pairs ranked by their blocks, and the learner's energy choosing how many to keep. **Learning** as S2b learns, from that structure and its angles: the readout where the data are complete, then the angles through the graph's own filter.
+
+| Predictor of the sensed bodies' next tilts | What it is told |
+| --- | --- |
+| exact partial filter | everything: the true model (the yardstick) |
+| black box: subspace identification | nothing: canonical variate analysis of the sensed channels (Larimore 1990), its order the canonical correlations above 0.6, its own steady Kalman filter |
+| the sensed bodies' own graph | nothing: its structure read the same way, no hidden vertices |
+| from scratch | nothing: counted, completed, read and learned through its filter |
+| told the structure (S2b) | the bodies, the hidden body's place and the springs |
+
+With two hidden bodies the completion leaves their four channels mixed by an unknown rotation of four dimensions. Separating them is not written, so the graph from scratch is built only when the count says one; with two, the count and the black box are reported.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) the number hidden is read right in at least 8 of 9 layouts at the main level, for one and for two; (2) with one hidden at the main level, the directions, the sensed bodies and the springs (the hidden body's included) are all read exactly in at least 8 of 9; (3) with one hidden at the main level, the graph from scratch predicts within 1.5 times the exact partial filter's error (median), and within 1.25 times the excess of the graph told the structure (median of the per-layout ratios); (4) it beats the sensed bodies' own graph in every layout at the main level."""
+
+
+def s6():
+    return [
+        md(f"""# S6 · From scratch, through a narrow band
+{TAG}
+
+The sentinel will not sense everything it has to model. Here it gets some bodies' readings, in no particular order, and nothing else: not which channels are one body, not how many bodies it cannot see, not which are joined. It has to count what it cannot see, place it, and learn it."""),
+        headers("Part 3, rung 6: S2a's hidden bodies, read from scratch.",
+                PART2 + " S5 asked the same with every body sensed; S2b learned a body it never senses, told the "
+                "structure.", SENTINEL,
+                "Count the hidden bodies from what the sensed channels' fit cannot explain; complete the readings so "
+                "that the stiffness is symmetric; read the structure as S5 does; learn through the filter as S2b "
+                "does. Against the exact filter, a black box and the graph told the structure."),
+        setup_cell("s6", IMPORTS),
+        code('F.ledger("s6")'),
+        md(S6_QUESTION, slide=True),
+        code('runs = F.ensure_results("s6")\nruns_s2b = F.ensure_results("s2b")'),
+        md("## Counting what it cannot see", slide=True),
+        code("F.s6_count(runs);"),
+        md("## Predicting through the band", slide=True),
+        code("F.s6_arms(runs, runs_s2b);"),
+        code("F.s6_table(runs, runs_s2b)"),
+        md("## Inspection report", slide=True),
+        code(S6_REPORT),
+        md("<!-- S6_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S6_REPORT = r"""import numpy as np
+qm = F.row_levels(runs)[0]
+rep = []
+for h in (1, 2):
+    pairs = F.s6_pairs(runs, runs_s2b, qm, h)
+    n, right = len(pairs), sum(bool(row["arms"]["count"]["right"]) for row, _ in pairs)
+    rep.append({"characteristic": f"Number hidden read right, {h} hidden (main)", "nominal": f"≥ {8 * n / 9:.0f} of {n}",
+                "actual": f"{right} of {n}", "tolerance": "—", "status": "in" if right >= 8 * n / 9 else "out"})
+pairs = F.s6_pairs(runs, runs_s2b, qm, 1)
+n = len(pairs)
+sc = [row["arms"].get("scratch") or row["arms"].get("scratch_structure") or {} for row, _ in pairs]
+exact = sum(bool(x.get("directions_right") and x.get("bodies_right") and x.get("exact_graph")) for x in sc)
+rep.append({"characteristic": "Directions, sensed bodies and springs all read exactly, one hidden (main)",
+            "nominal": f"≥ {8 * n / 9:.0f} of {n}", "actual": f"{exact} of {n}", "tolerance": "—",
+            "status": "in" if exact >= 8 * n / 9 else "out"})
+ran = [(row, told) for row, told in pairs if "scratch" in row["arms"]]
+ov = float(np.median([row["arms"]["scratch"]["over_exact_partial"] for row, _ in ran])) if ran else float("nan")
+rep.append({"characteristic": "From scratch ÷ the exact partial filter, one hidden (main, median)", "nominal": "≤ 1.5",
+            "actual": f"{ov:.3f} (built in {len(ran)} of {n})", "tolerance": "—",
+            "status": "in" if ran and len(ran) == n and ov <= 1.5 else "out"})
+ratio = [F.s6_excess(row, told, "scratch") / F.s6_excess(row, told, "told") for row, told in ran if told is not None]
+med = float(np.median(ratio)) if ratio else float("nan")
+rep.append({"characteristic": "From scratch ÷ told the structure (S2b), excess, one hidden (main, median)",
+            "nominal": "≤ 1.25", "actual": f"{med:.3f} ({len(ratio)} layouts)", "tolerance": "—",
+            "status": "in" if ratio and med <= 1.25 else "out"})
+beats = sum(row["arms"]["scratch"]["sensed"] < row["arms"]["sensed_only"]["sensed"] for row, _ in ran)
+rep.append({"characteristic": "From scratch beats the sensed bodies' own graph, one hidden (main)",
+            "nominal": f"{n} of {n}", "actual": f"{beats} of {n}", "tolerance": "—", "status": "in" if beats == n else "out"})
+viz.inspection_report(rep, title="S6 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7a
+
+S7A_QUESTION = r"""## The question
+
+**Does the model run like the world?** S7 plans by rolling the graph's model forward, so first the graph is tested as a sampler, as G2 tested G1's graph, now with G4's design learned as S0 learns.
+
+**One step.** The graph's prediction $\hat y$ is the mean of a Gaussian whose covariance $\Sigma$ is its own one-step error covariance on the training runs (all twelve tilts jointly). Its score is the negative log-likelihood of the next reading $y$, per tilt,
+
+$$\text{NLL}\;=\;\frac{1}{2\cdot 12}\Big(\underbrace{(y-\hat y)^{\top}\Sigma^{-1}(y-\hat y)}_{\text{surprise}}\;+\;\underbrace{\log\det\big(2\pi\,\Sigma\big)}_{\text{spread}}\Big),$$
+
+against the exact Kalman filter's predictive distribution (the excess, in nats per tilt), and how often the reading falls in the central 90% interval: a model can be accurate and still claim too much or too little certainty.
+
+**Free running.** From the end of the burn the graph runs on its own: its prediction plus noise becomes the next reading. The noise sits at the senses (a draw from $\Sigma$), or mostly in its vertices' reservoirs (Gaussian noise on every reservoir unit, scaled so that, teacher-forced, it adds the same variance). Its runs are compared with the real test runs: the variance ratio, the root-mean-square gap between their log spectra (decades, up to 0.1 cycles per tick), and how strongly each spring's two ends move together. The true model run from the exact filter's state sets the floor: its distance from the real runs is sampling noise. Like judging a forger by whether the copy's brushstrokes have the original's rhythm, not by any one stroke.
+
+| Sampler | Model | Noise |
+| --- | --- | --- |
+| the true model | the world's own | its jolts and sense noise |
+| Part 1 | Part 1's best readout, in closed loop | at the senses |
+| the graph | G4's design, learned as S0 learns | at the senses, or in its reservoirs |
+| its vertices alone | no edges | at the senses |
+
+**Expectations, registered before the run** (`PLAN.md`): (1) one step ahead, the graph's excess NLL over the exact filter's is at most G2's (+0.005 nats per tilt at the main level, +0.009 at the quietest; median); (2) running free with noise at the senses, its spectrum is at most 1.5 times as far from the real runs' as the true model's own runs are (median), at both levels; (3) with the noise in its reservoirs, the spectrum's distance is within 1.2 times that with noise at the senses (median)."""
+
+
+def s7a():
+    return [
+        md(f"""# S7a · The graph as a sampler
+{TAG}
+
+Before the sentinel plans by running its model forward, the model has to run like the world: right on average one step ahead, honest about its uncertainty, and with the world's rhythms when left to run on its own."""),
+        headers("Part 3, rung 7a: S0's world and learner, the graph run as a generator.",
+                PART2 + " G2 tested G1's graph this way: within 0.005 nats per tilt of the exact filter at the main "
+                "level.", SENTINEL,
+                "The graph's one-step predictive distribution against the exact filter's; its free runs, with noise "
+                "at the senses or in its reservoirs, against the real runs and the true model's own."),
+        setup_cell("s7a", IMPORTS),
+        code('F.ledger("s7a")'),
+        md(S7A_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7a")'),
+        md("## One step, and running free", slide=True),
+        code("F.s7a_samplers(runs);"),
+        code("F.s7a_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7A_REPORT),
+        md("<!-- S7A_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7A_REPORT = r"""import numpy as np
+rep = []
+for q in F.levels(runs):
+    sel, lvl = F.rows(runs, q), F.level_name(runs, q)
+    ex = float(np.median([r["one_step"]["graph"]["excess_nll"] for r in sel]))
+    rep.append({"characteristic": f"One step: the graph's excess NLL over the exact filter's ({lvl}, median)",
+                "nominal": f"≤ {F.G2_EXCESS[lvl]} (G2's)", "actual": f"{ex:.4f}", "tolerance": "—",
+                "status": "in" if ex <= F.G2_EXCESS[lvl] else "out"})
+    fr = lambda m, sel=sel: float(np.median([r["free_run"][m]["spectrum_distance"] for r in sel]))
+    ratio = fr("graph_sense") / fr("true_model")
+    rep.append({"characteristic": f"Running free, noise at the senses: spectrum gap ÷ the true model's ({lvl}, medians)",
+                "nominal": "≤ 1.5", "actual": f"{ratio:.3f}", "tolerance": "—", "status": "in" if ratio <= 1.5 else "out"})
+    ratio = fr("graph_reservoir") / fr("graph_sense")
+    rep.append({"characteristic": f"Noise in the reservoirs ÷ at the senses: spectrum gap ({lvl}, medians)",
+                "nominal": "≤ 1.2", "actual": f"{ratio:.3f}", "tolerance": "—", "status": "in" if ratio <= 1.2 else "out"})
+viz.inspection_report(rep, title="S7a against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7b
+
+S7B_QUESTION = r"""## The question
+
+**How far ahead does the model hold?** S7 plans to an episode's end, hundreds of ticks, by rolling the graph's model forward.
+
+**(a) Rolled forward.** On S0's world the graph, learned as S0 learns, is teacher-forced up to a tick of a test run (one every 32 ticks after the burn), then rolled forward: each prediction becomes the next reading, with no noise. Its error $h$ ticks ahead on the clean tilts,
+
+$$\underbrace{\mathbb E\,\big\lVert x(t+h)-\hat x(t+h\mid t)\big\rVert^{2}}_{\text{rolled forward from }t}\quad\Big/\quad\underbrace{\mathbb E\,\big\lVert x(t+h)-\hat x_{\text{exact}}(t+h\mid t)\big\rVert^{2}}_{\text{the true model from the exact filter's state}},$$
+
+and the same for the graph's **direct** readout for $h$ ticks ahead: a readout solved for $x(t+h)$ from the same features at $t$, as R2 did. Rolling forward reuses one model $h$ times, so its errors can compound; a direct readout learns each horizon separately, so it needs data for each.
+
+**(b) Where the world bends.** On N1's world of large swings (0.1, 0.3 and 0.5 rod lengths; at 0.5 the pendulums swing about 30°), perfect edges in G4's design (the true spring pull through two hops) are read $h$ ticks ahead by a readout that is linear, or linear by default (G4's: its nonlinear block's ridge chosen on held-out runs, shut when the data do not pay for it). N1's trained networks gained on a linear readout more the further ahead they looked (0.60 to 0.72 times its error 16 steps ahead). Does the default readout?
+
+**Expectations, registered before the run** (`PLAN.md`): (1) (a) at the main level, rolled forward 64 ticks the graph predicts within 1.1 times the exact filter's error (median), and better than its own direct readout for 64 ticks ahead in every layout; (2) (b) at the largest swing, the default readout's error ratio to the linear readout's 16 ticks ahead is below its ratio 1 tick ahead, and at most 0.9 (median)."""
+
+
+def s7b():
+    return [
+        md(f"""# S7b · The graph rolled forward
+{TAG}
+
+A plan is only as good as the model's view of the ticks ahead. Here the graph is rolled forward from the middle of test runs and compared with the best possible forecast, and, where the world bends, its readout is asked whether it keeps the bend further ahead."""),
+        headers("Part 3, rung 7b: S0's world and N1's large swings, the graph predicting many ticks ahead.",
+                PART2 + " R2 read many ticks ahead with direct readouts; N1's trained networks gained on a linear "
+                "readout further ahead.", SENTINEL,
+                "Rolled forward against the exact filter's forecast and the graph's own direct readouts; at large "
+                "swings, the default readout against a linear one."),
+        setup_cell("s7b", IMPORTS),
+        code('F.ledger("s7b")'),
+        md(S7B_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7b")'),
+        md("## (a) How far ahead the model holds", slide=True),
+        code("F.s7b_horizons(runs);"),
+        md("## (b) Where the world bends", slide=True),
+        code("F.s7b_swings(runs);"),
+        code("F.s7b_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7B_REPORT),
+        md("<!-- S7B_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7B_REPORT = r"""import numpy as np
+rep = []
+qm = F.levels(runs)[0]
+sel = F.rows(runs, qm)
+hmax = str(max(int(h) for h in sel[0]["horizons"]))
+rolled = float(np.median([r["horizons"][hmax]["rolled"] for r in sel]))
+rep.append({"characteristic": f"(a) Rolled forward {hmax} ticks ÷ the exact filter's error (main, median)",
+            "nominal": "≤ 1.1", "actual": f"{rolled:.3f}", "tolerance": "—", "status": "in" if rolled <= 1.1 else "out"})
+beats = sum(r["horizons"][hmax]["rolled"] < r["horizons"][hmax]["direct"] for r in sel)
+rep.append({"characteristic": f"(a) Rolled forward beats the direct readout {hmax} ticks ahead (main, layouts)",
+            "nominal": f"{len(sel)} of {len(sel)}", "actual": f"{beats} of {len(sel)}", "tolerance": "—",
+            "status": "in" if beats == len(sel) else "out"})
+sw = [row for r in runs for row in r["metrics"]["swings"] if row["swing"] == max(x["swing"] for x in r["metrics"]["swings"])]
+r1 = float(np.median([row["horizons"]["1"]["default_over_linear"] for row in sw]))
+r16 = float(np.median([row["horizons"]["16"]["default_over_linear"] for row in sw]))
+rep.append({"characteristic": "(b) Largest swing: default ÷ linear readout, 16 ticks ahead (median), against 1 tick",
+            "nominal": "< the 1-tick ratio, and ≤ 0.9", "actual": f"{r16:.3f} (1 tick: {r1:.3f})", "tolerance": "—",
+            "status": "in" if r16 < r1 and r16 <= 0.9 else "out"})
+viz.inspection_report(rep, title="S7b against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7
+
+S7_QUESTION = r"""## The question
+
+**Goals are priors on future senses.** The sentinel's one energy has a second term: for some sensed copies a preferred value $x^\star$, weighted by $W$, on the ticks ahead; and each command has a prior too, zero-mean with weight $\rho$ (what a push costs). Choosing commands means lowering that energy over the ticks ahead:
+
+$$\mathcal E_{\text{goal}}(u)\;=\;\sum_{k=1}^{H}\underbrace{\big\lVert G\,s(t{+}k)-x^\star\big\rVert_{W}^{2}}_{\text{goal: priors on future senses}}\;+\;\sum_{k=0}^{H-1}\underbrace{\rho\,\lVert u(t{+}k)\rVert^{2}}_{\text{what pushes cost}},\qquad s(t{+}1)=F\,s(t)+B\,u(t)+c,$$
+
+with $s$ the graph's own state (its tanks and its copies' states, `nsp.pgraph_ss`), $F$, $B$, $c$ its model with commands, $G$ the sensed copies and $H$ the ticks ahead. The prediction errors' own terms do not depend on the commands (under the model their expected value is the innovations' variance whatever $u$ is), so this is a quadratic in the commands, and its exact minimiser is **the backward Riccati recursion of linear-quadratic control** (`nsp.control`, tested against the least-squares minimiser written out whole). With the Kalman filter for the beliefs and the true model it is **LQG**, optimal for this cost in a linear Gaussian world by the separation principle. The graph does the same with its own model and its own filter.
+
+**Episodes, not an unbounded horizon.** In four of six layouts checked, the two pushed bodies cannot reach one of the world's modes (a motion at the lone pendulum's frequency that stretches no spring and leaves both pushed bodies still), and reachable modes decay over hundreds of ticks. A regulator built for an unbounded horizon spends on decays an episode never sees. So each controller runs an episode, the 399 ticks after the burn, and LQG is the plan to the episode's end: exactly optimal for the episode's expected cost.
+
+| Controller | Beliefs | Plan |
+| --- | --- | --- |
+| no pushes | | |
+| LQG | exact Kalman filter, true model | to the episode's end, true model |
+| LQG, h ticks ahead | the same | only h ticks ahead, replanned every tick |
+| the graph | its own filter (S2a's) | to the episode's end, its own model |
+| the graph, h ticks ahead | its own filter | h ticks ahead |
+| the graph at the true axes | its own filter | to the end |
+| habit | its own filter | none: one readout for the motor family maps each pushed copy's tank to its command, trained on the graph's plans in episodes of its own |
+
+**Two goals:** *still* (every sensed tilt at zero: calm the swinging) and *hold* (one body that is not pushed, a spring away from a pushed one, held at a tilt of the world's swing, the others at zero). **Two bands:** every body sensed, and one body hidden (its tilts out of the goal). **Two push costs:** $\rho=1$ (the optimal controller pushes about as hard as S3's random pushes) and $\rho=0.01$ (three to four times harder: high gain, where a model's errors tell more).
+
+**Scores.** The mean cost per tick of the episode over LQG's; and **the share of LQG's gain over doing nothing** that a controller keeps, $(\text{open}-\text{it})/(\text{open}-\text{LQG})$. The part of the cost no controller can change (the unreachable mode) dilutes the ratio, not the share.
+
+**Expectations, registered before the run** (`PLAN.md`): (1) every body sensed, the graph's plan within 1.01 times LQG's cost and at least 98% of its gain; (2) one body hidden, within 1.02 times at the main level and 1.05 at the quietest; (3) 64 ticks of planning keep at least 85% of the gain, 16 ticks less than 90% at the gentle push cost, and the graph's horizon-limited plans within 2 points of the true model's; (4) the habit keeps at least 85% of LQG's gain."""
+
+
+def s7():
+    return [
+        md(f"""# S7 · Reaching goals with its own model
+{TAG}
+
+The sentinel acts. Its goals are priors on what it will sense, and it chooses pushes by lowering the same energy it learns from, over the ticks ahead. In a linear world that is exactly linear-quadratic control, so the yardstick is the best possible controller: the true model with the exact filter."""),
+        headers("Part 3, rung 7: S3's pushed world and graph, now choosing its own pushes.",
+                PART2 + " S3: the graph reading its commands predicts as the exact filter given them.", SENTINEL,
+                "Two goals, two bands, two push costs, over episodes of 399 ticks, against finite-horizon LQG."),
+        setup_cell("s7", IMPORTS),
+        code('F.ledger("s7")'),
+        md(S7_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7")'),
+        md("## One episode", slide=True),
+        code("F.s7_example(runs);"),
+        md("## What each controller keeps of LQG's gain", slide=True),
+        code('F.s7_share(runs, "full");'),
+        code('F.s7_share(runs, "hidden");'),
+        code("F.s7_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7_REPORT),
+        md("<!-- S7_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7_REPORT = r"""import numpy as np
+qs, rhos = F.row_levels(runs), F.s7_rhos(runs)
+goals = ("still", "hold")
+med = lambda sel, key, arm: float(np.median([r[key][arm] for r in sel]))
+rep = []
+combos = lambda band: [F.s7_rows(runs, q, band, g, rho) for q in qs for g in goals for rho in rhos]
+w = max(med(sel, "over_lqg", "graph") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: the graph's plan ÷ LQG's cost (worst median)", "nominal": "≤ 1.01",
+            "actual": f"{w:.4f}", "tolerance": "—", "status": "in" if w <= 1.01 else "out"})
+w = min(med(sel, "share_of_gain", "graph") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: share of LQG's gain the plan keeps (worst median)", "nominal": "≥ 98%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.98 else "out"})
+for q in qs:
+    bound = 1.02 if F.level_name(runs, q) == "main" else 1.05
+    w = max(med(F.s7_rows(runs, q, "hidden", g, rho), "over_lqg", "graph") for g in goals for rho in rhos)
+    rep.append({"characteristic": f"One body hidden: the graph's plan ÷ LQG's cost ({F.level_name(runs, q)}, worst median)",
+                "nominal": f"≤ {bound}", "actual": f"{w:.4f}", "tolerance": "—", "status": "in" if w <= bound else "out"})
+sels = combos("full") + combos("hidden")
+w = min(med(sel, "share_of_gain", a) for sel in sels for a in ("lqg_64", "graph_64"))
+rep.append({"characteristic": "64 ticks ahead: share of LQG's gain kept (worst median, both bands)", "nominal": "≥ 85%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.85 else "out"})
+gentle = [F.s7_rows(runs, q, b, g, max(rhos)) for q in qs for b in ("full", "hidden") for g in goals]
+w = max(med(sel, "share_of_gain", a) for sel in gentle for a in ("lqg_16", "graph_16"))
+rep.append({"characteristic": "16 ticks ahead, gentle push cost: share kept (highest median)", "nominal": "< 90%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w < 0.90 else "out"})
+gap = max(abs(float(np.median([r["share_of_gain"][f"graph_{h}"] - r["share_of_gain"][f"lqg_{h}"] for r in sel])))
+          for sel in sels for h in (16, 64))
+rep.append({"characteristic": "Graph's horizon-limited plans against the true model's (worst median gap)",
+            "nominal": "≤ 2 points", "actual": f"{100 * gap:.2f} points", "tolerance": "—",
+            "status": "in" if gap <= 0.02 else "out"})
+w = min(med(sel, "share_of_gain", "habit") for sel in combos("full"))
+rep.append({"characteristic": "Every body sensed: share of LQG's gain the habit keeps (worst median)", "nominal": "≥ 85%",
+            "actual": f"{100 * w:.1f}%", "tolerance": "—", "status": "in" if w >= 0.85 else "out"})
+viz.inspection_report(rep, title="S7 against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S7d
+
+S7D_QUESTION = r"""## The question
+
+**One quiet run cannot teach the springs.** S1's addendum reads them from the time-symmetric fit,
+
+$$\underbrace{x(t+L)+x(t-L)}_{\text{two-sided sum}}\;=\;\underbrace{2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)}_{M}\;x(t),\qquad K=\omega_0^2 I+\kappa\,\mathcal L,$$
+
+with $x(t)$ all twelve tilts, $L=8$ ticks of $\Delta t$, $\omega_0$ a lone pendulum's frequency, $\kappa$ the springs' stiffness and $\mathcal L$ the sheaf Laplacian; a pair's $2\times2$ block of $K$ is its spring's pull, zero for a pair that is not one. From twenty runs it finds every spring. From one quiet run it cannot: four of the world's twelve motions stretch no spring (the two shifts of every body alike, the turn, and one mechanism of the layout), all four swing at $\omega_0$, and a free swing at one frequency spans only two directions of that family, $x(t)=a\cos\omega_0t+b\sin\omega_0t$. What is never seen, the fit cannot pin down.
+
+**Pushes add what the free swing lacks.** With the pushes $u$ known, the window's pushes join the regressors and the relation is exact again: $x(t+L)+x(t-L)=M\,x(t)+\sum_{j=-L}^{L-1}H_j\,u(t+j)$.
+
+**Which pushes reveal most?** The fit's precision rests on the readings' scatter $S=\sum_t x(t)\,x(t)^\top$. A push that drives mode $k$ of the fitted stiffness (eigenvector $v_k$, frequency $\omega_k$) at its own frequency builds that mode's amplitude at rate $F/(2\omega_k)$, so it adds to $S$ a term along $v_k$ of size proportional to $g_k=\lVert v_{k,\text{pushed}}\rVert^2/\omega_k^2$ ($v_{k,\text{pushed}}$: the mode's part on the pushed bodies). By the matrix determinant lemma,
+
+$$\log\det\big(S+g_k\,v_kv_k^{\top}\big)\;=\;\log\det S\;+\;\log\big(1+g_k\,\underbrace{v_k^{\top}S^{-1}v_k}_{\text{how little of }v_k\text{ has been seen}}\big),$$
+
+so the push that adds most information drives the mode with the largest $g_k\,v_k^{\top}S^{-1}v_k$: **Wynn's rule** for a sequential D-optimal design (Wynn 1970; Fedorov 1972). Like pushing a child's swing in time with it, a push at a mode's own frequency adds up; a random push mostly cancels itself.
+
+| Condition | Pushes |
+| --- | --- |
+| quiet | none |
+| random | S3's: $u\sim\mathcal N(0,\,0.05^2)$ in each direction of each pushed body, every tick (white: most of their power lands far from the pendulums' frequencies) |
+| resonant | the same power: random for the first 128 ticks, then every 64 ticks the fit on the run so far gives the modes, and the pushes drive one, **drawn at random** in proportion to $g_k$, at its frequency along its pushed part |
+| chosen | the same, but the mode **chosen by Wynn's rule** |
+
+`resonant` separates the two things the chosen pushes do: push at the world's own frequencies (which the fit supplies), and choose among them by information. Every condition starts from the same state with the same jolts and sense noise, and the pushed ones share their first 128 ticks; three runs per layout and level, over the nine layouts. The graph knows which bodies its pushes move, as S3's graph does.
+
+**Scores**, each from a single run: the springs' AUROC from the fit's blocks; whether its top eight pairs are exactly the springs; the springs' median angle error; and the least-seen direction's variance, $\lambda_{\min}(S)/T$ over the sense noise's variance (1: a direction seen only through the noise).
+
+**Expectations, registered before the run** (`PLAN.md`): (1) one quiet run leaves a direction seen only through the noise (under 2 noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level; (2) at the same push power (within 10%, run by run) the chosen pushes read the springs exactly in more runs than random pushes, and in at least 18 of 27, at each level; (3) run by run, their median angle error is below random pushes' in at least 18 of 27 at each level; (4) they leave the least-seen direction at least twice the variance random pushes leave (median), at each level. Added before the run, once the resonant condition was written: (5) against resonant pushes of a mode drawn at random, the chosen pushes gain little (exact in at most 3 runs more, angle error below theirs in fewer than 18 of 27 runs, at each level): on the test seed the gain came from resonance, not from the choice.
+
+**Modest by design.** The rule is written for this fit. The sentinel's own way would be inference over its energy with an information term (the epistemic part of expected free energy; Friston et al. 2015); that is not written."""
+
+
+def s7d():
+    return [
+        md(f"""# S7d · Pushes chosen for what they reveal
+{TAG}
+
+A learner that acts can choose what it sees. One quiet run leaves part of this world unseen; random pushes show some of it. Here the graph's pushes are chosen, as the run goes, for what they will reveal of the springs."""),
+        headers("Part 3, rung 7d: S3's pushed world, one run at a time, every body sensed.",
+                PART2 + " S1's addendum: the time-symmetric fit reads every spring from twenty runs.", SENTINEL,
+                "Quiet, random and chosen pushes of the same power, from the same start and noise, scored by what "
+                "one run's fit reads of the springs."),
+        setup_cell("s7d", IMPORTS),
+        code('F.ledger("s7d")'),
+        md(S7D_QUESTION, slide=True),
+        code('runs = F.ensure_results("s7d")'),
+        md("## What one run teaches", slide=True),
+        code("F.s7d_reveal(runs);"),
+        code("F.s7d_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S7D_REPORT),
+        md("<!-- S7D_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S7D_REPORT = r"""import numpy as np
+rep = []
+for q in F.row_levels(runs):
+    sel = F.rows(runs, q)
+    n, lvl = len(sel), F.level_name(runs, q)
+    c = lambda cond, key, sel=sel: np.array([float(r["conditions"][cond][key]) for r in sel])
+    seen, ex = float(np.median(c("quiet", "seen_least"))), int(c("quiet", "exact").sum())
+    rep.append({"characteristic": f"Quiet run ({lvl}): least-seen variance, median; springs read exactly",
+                "nominal": f"< 2; ≤ {4 * n / 27:.0f} of {n}", "actual": f"{seen:.2f}; {ex} of {n}", "tolerance": "—",
+                "status": "in" if seen < 2 and ex <= 4 * n / 27 else "out"})
+    power = float(np.abs(c("seek", "push_power") / c("random", "push_power") - 1).max())
+    es, er = int(c("seek", "exact").sum()), int(c("random", "exact").sum())
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): springs read exactly, against random; power gap (worst run)",
+                "nominal": f"> random, ≥ {18 * n / 27:.0f} of {n}; ≤ 10%",
+                "actual": f"{es} against {er}; {100 * power:.1f}%", "tolerance": "—",
+                "status": "in" if es > er and es >= 18 * n / 27 and power <= 0.10 else "out"})
+    below = int((c("seek", "angle_deg") < c("random", "angle_deg")).sum())
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): angle error below random's, run by run",
+                "nominal": f"≥ {18 * n / 27:.0f} of {n}", "actual": f"{below} of {n}", "tolerance": "—",
+                "status": "in" if below >= 18 * n / 27 else "out"})
+    ratio = float(np.median(c("seek", "seen_least")) / np.median(c("random", "seen_least")))
+    rep.append({"characteristic": f"Chosen pushes ({lvl}): least-seen variance ÷ random pushes' (medians)",
+                "nominal": "≥ 2", "actual": f"{ratio:.2f}", "tolerance": "—", "status": "in" if ratio >= 2 else "out"})
+    if "resonant" in sel[0]["conditions"]:
+        en = int(c("resonant", "exact").sum())
+        below = int((c("seek", "angle_deg") < c("resonant", "angle_deg")).sum())
+        rep.append({"characteristic": f"Chosen against resonant pushes of a random mode ({lvl}): exact; angle below",
+                    "nominal": f"≤ {en} + 3; < {18 * n / 27:.0f} of {n}", "actual": f"{es} against {en}; {below} of {n}",
+                    "tolerance": "—", "status": "in" if es <= en + 3 and below < 18 * n / 27 else "out"})
+viz.inspection_report(rep, title="S7d against its registered expectations")"""
+
+
+# --------------------------------------------------------------------------------------------------- S8
+
+S8_QUESTION = r"""## The question
+
+**The sentinel, all of it, in a new world.** This world's physics (six pendulums on eight springs, two of them pushed) on layouts no stage has used (seeds 6, 7 and 8). The band is narrow: one body is never sensed; the others' tilts arrive as channels in an order drawn per layout; and the graph reads its own four push channels, an efference copy (it knows what it commanded, not which body or direction each command moves). Nothing else is told.
+
+**One energy, one predictor** (`PLAN.md`):
+
+$$E\;=\;\underbrace{\sum_{t}\sum_{v}\big\lVert x_v(t{+}1)-\hat x_v(t{+}1)\big\rVert^{2}_{\Pi_v}}_{\text{every vertex's one-step error}}\;+\;\underbrace{\sum_{t>\text{now}}\sum_{g}\big\lVert x_g(t)-x_g^{\star}\big\rVert^{2}_{\Pi^{\star}}}_{\text{goals: priors on future senses}}$$
+
+with $x_v$ a vertex's state and $\hat x_v$ the graph's prediction of it, $\Pi_v$ its precision, and $x_g^\star$ the goals' preferred values weighted by $\Pi^\star$. Learning lowers the first term over the past; inference fills in the vertex it never senses (S2); acting lowers both over the ticks ahead (S7).
+
+**From scratch** (S5 and S6, with the pushes). The time-symmetric fit over the sensed channels, with the window's pushes as regressors (exact again in a pushed world), counts the hidden body from what it cannot explain; the completion makes the stiffness symmetric; the directions, the bodies and the springs are read from the completed stiffness; and each actuator's body and direction from the completed fit's push coefficients, since a push moves its own body, along its own direction, first. The graph is then learned through its own filter as S2b learns, reading its commands.
+
+**The test, registered before Part 3 ran.** The thresholds are Noah's placeholders.
+
+| | Criterion | As run |
+| --- | --- | --- |
+| 1 | prediction | the sensed channels' excess over the exact filter given the same band and pushes, within 1.25 times that of the same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators) |
+| 2 | goals | S7's two goals at the gentle push cost, the graph planning with its own model and filter, within 1.25 times LQG's cost given the same band; the share of LQG's gain beside it, since doing nothing already costs only 1.2 to 2.7 times LQG over an episode |
+| 3 | transfer | each layout learned from its first few runs, from scratch and with the seed's next layout's readout and tanks carried over: the carried readout needs at most a third of the runs scratch needs to come within 1.25 times the scratch graph's excess on all twenty |
+
+Each criterion is judged on the median over the nine layouts. Scratch on all twenty runs is within reach of itself by definition, so a scratch curve that has not reached by its last point needs more runs than that, and at most twenty; the transfer ratio is then reported as a bound."""
+
+
+def s8():
+    return [
+        md(f"""# S8 · The sentinel
+{TAG}
+
+Everything Part 3 built, at once, in a world no stage has seen: a narrow band of senses in no particular order, pushes it knows it made but not where they land, a body it never senses, and nothing told. It has to find the world's shape, learn it, act in it, and carry what it learned to the next layout."""),
+        headers("Part 3, the last rung: seeds 6 to 8, one body hidden, two pushed, the channels unlabelled.",
+                PART2 + " S1 to S7: springs found, hidden bodies tracked and learned, pushes read, layouts and kinds "
+                "transferred, the world read from scratch, goals reached by planning.", SENTINEL,
+                "The registered test: prediction against the graph told the structure, goals against LQG, transfer "
+                "against learning from scratch."),
+        setup_cell("s8", IMPORTS),
+        code('F.ledger("s8")'),
+        md(S8_QUESTION, slide=True),
+        code('runs = F.ensure_results("s8")'),
+        md("## The test, layout by layout", slide=True),
+        code("F.s8_test(runs);"),
+        code("F.s8_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S8_REPORT),
+        md("<!-- S8_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S8_REPORT = r"""import numpy as np
+crit = F.s8_criteria(runs)
+total = int(runs[0]["meta"]["config"]["s8"]["train_runs"])
+rows = [r for _, r in F.s8_rows(runs)]
+n = len(rows)
+rep = []
+c1 = sum(r["count"]["bodies"] == 1 for r in rows)
+rep.append({"characteristic": "One hidden body counted", "nominal": "(reported)", "actual": f"{c1} of {n}",
+            "tolerance": "—", "status": "in" if c1 == n else "out"})
+st = sum(bool(r.get("structure", {}).get("bodies_right") and r["structure"].get("exact_graph")
+              and r["structure"].get("actuators_right")) for r in rows)
+rep.append({"characteristic": "Bodies, springs and actuators all read exactly", "nominal": "(reported)",
+            "actual": f"{st} of {n}", "tolerance": "—", "status": "in" if st == n else "out"})
+pr = [r["criterion_prediction"] for r in rows if "criterion_prediction" in r]
+m1 = float(np.median(pr)) if pr else float("nan")
+rep.append({"characteristic": "(1) Prediction: scratch's excess ÷ told the structure's (median)",
+            "nominal": f"≤ {crit['prediction']}", "actual": f"{m1:.3f} ({len(pr)} of {n} layouts)", "tolerance": "—",
+            "status": "in" if pr and len(pr) == n and m1 <= crit["prediction"] else "out"})
+for goal in ("still", "hold"):
+    v = [r["goals"][goal]["over_lqg"] for r in rows if "goals" in r]
+    sh = [r["goals"][goal]["share_of_gain"] for r in rows if "goals" in r]
+    m2 = float(np.median(v)) if v else float("nan")
+    rep.append({"characteristic": f"(2) Goal '{goal}': cost ÷ LQG's (median); share of LQG's gain kept",
+                "nominal": f"≤ {crit['goals']}", "actual": f"{m2:.4f}; {100 * float(np.median(sh)):.1f}%" if v else "—",
+                "tolerance": "—", "status": "in" if v and len(v) == n and m2 <= crit["goals"] else "out"})
+ratios, bounds = [], 0
+for _, t in F.s8_transfers(runs):
+    mc, _ = F.s8_need(t, "carried", total)
+    ms, exact = F.s8_need(t, "scratch", total)
+    ratios.append(float("inf") if mc is None else mc / ms)
+    bounds += (mc is not None and not exact)
+m3 = float(np.median(ratios)) if ratios else float("nan")
+rep.append({"characteristic": "(3) Transfer: runs the carried readout needs ÷ scratch's (median)",
+            "nominal": f"≤ {crit['transfer']:.3f}",
+            "actual": (f"{'≤ ' if bounds else ''}{m3:.3f} ({len(ratios)} layouts" + (f"; {bounds} bounded above" if bounds else "")
+                       + ")") if ratios else "—",
+            "tolerance": "—", "status": "in" if ratios and len(ratios) == n and m3 <= crit["transfer"] else "out"})
+viz.inspection_report(rep, title="The sentinel's test (thresholds: Noah's placeholders)")"""
+
+
+NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
+             "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
+             "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("names", nargs="*", help="notebooks to build (default: all)")
+    ap.add_argument("--execute", action="store_true")
+    ap.add_argument("--html", action="store_true")
+    a = ap.parse_args()
+    build(STUDY, NOTEBOOKS, a.names, a.execute, a.html)

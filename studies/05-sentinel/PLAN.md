@@ -1,0 +1,368 @@
+# Part 3: the road to the sentinel
+
+*Agreed 5 December 2026. Registered before any of its experiments ran; changes are added below with their date, never
+written over.*
+
+## The sentinel
+
+An active predictive coding model built from this architecture: a narrow sensory band and a narrow actuator band, one
+cost and one predictive function across the whole graph, able to learn new environments and action policies at a flat
+level. The hierarchy and the rest come after it.
+
+One energy, one predictor; vertices differ only in what sets their state:
+
+$$
+E \;=\; \underbrace{\sum_{t}\sum_{v\in V}\big\lVert x_v(t{+}1)-\hat x_v(t{+}1)\big\rVert^{2}_{\Pi_v}}_{\text{every vertex's one-step error}}
+\;+\;
+\underbrace{\sum_{t>\text{now}}\;\sum_{g\in\mathcal G}\big\lVert x_g(t)-x_g^{\star}\big\rVert^{2}_{\Pi^{\star}}}_{\text{goals: priors on future senses (S7 on)}}
+$$
+
+$$
+\hat x_v(t{+}1) = R_{c(v)}^{\top}\,\phi\big(h_v(t)\big),\qquad
+h_v(t) = \operatorname{tank}\Big(\underbrace{x_v(\le t)}_{\text{own history}},\;\underbrace{\textstyle\sum_{e\ni v} E_e\,s_e(\le t)}_{\text{edges' messages}}\Big)
+$$
+
+$x_v(t)$ is vertex $v$'s state (a body's two tilts, or an actuator's command) and $\hat x_v$ the graph's prediction of it;
+$\Pi_v$ its precision; $h_v$ its tank's state and $\phi$ the features (linear by default); $R_{c(v)}$ the readout shared
+by its family $c(v)$; $s_e$ and $E_e$ an edge's state and embedding; $\mathcal G$, $x^\star_g$ and $\Pi^\star$ the goal
+vertices, their preferred values and how much goals weigh.
+
+| Vertex | Its state $x_v$ | Set by |
+|---|---|---|
+| sensed | a reading | the world (clamped) |
+| hidden | an estimate | inference: whatever makes $E$ smallest |
+| motor | a command | inference under the goal term; the world then carries it out |
+
+Learning stays as it is: after inference settles, readouts, projections and embeddings move to lower $E$. An action is
+a predicted command that the body makes true (Adams, Shipp and Friston 2013); the "action network" of active predictive
+coding (Rao 2024) is the motor vertices' ordinary predictor, trained on commands that inference found.
+
+## The stages
+
+| Stage | Question | New piece | Measured against |
+|---|---|---|---|
+| S0 · close the gap | Can learned axes match the true ones at the main level? | cross-fitted energy (all 20 training runs); L-BFGS over the angles; what each spring's error costs | the true axes |
+| S1 · find the springs | Which pairs are springs? | edges on all pairs; a penalty that zeroes whole edges; axes from learned positions | AUROC; prediction against the known-spring learner |
+| S2 · hidden bodies | Can the graph track bodies it doesn't sense? | latent vertices, inferred tick by tick | the Kalman filter given the same partial readings |
+| S3 · actuators | Can it learn what its pushes do, and do pushes help it learn? | torques in the world; commands as clamped senses | the Kalman filter with known inputs; spring finding with and without random pushes |
+| S4 · transfer, gating | Does it reuse what it knows, and choose among stored kinds? | new layouts first; then mixed bodies and springs, a gate among stored readouts | data to reach the target, against learning from scratch |
+| S5 · from scratch | How many bodies, and which channels belong to which? | a fixed pool of vertex slots | slots used against bodies; grouping; prediction |
+| S6 · scratch, narrow band | How many hidden bodies? | idle slots recruited as hidden vertices | the Kalman filter (true model); subspace identification |
+| S7 · action selection | Can it reach goals with its own model? | goals as priors; planning by minimizing $E$ over future commands; habits; pushes chosen for information | LQG; information-seeking against random pushes |
+| S8 · the sentinel | All of it, in a new world | | the test below |
+
+The stages run in order. Sampling with the new graph and predicting many steps ahead at large swings (queued at the end
+of Part 2) move to just before S7, which needs the model rolled forward.
+
+## Defaults for the open choices
+
+- A narrow sensory band is a subset of the bodies, sensed; a sensor that mixes several bodies belongs with S5-S6.
+- Actuators push bodies; a band that moves comes in S7.
+- Goals are priors on the senses; information-seeking comes in S7.
+
+## The sentinel's test (registered; the numbers are placeholders for Noah to set)
+
+On a new world with unknown bodies and springs, k of n bodies sensed and m pushed:
+
+1. the sensed channels' one-step prediction is within 1.25 times the excess (over the exact filter given the same band)
+   of the same graph told the structure;
+2. its goal costs are within 1.25 times LQG's (the Kalman filter plus the linear-quadratic regulator, with the true
+   model: optimal for quadratic goals in a linear world, by the separation principle);
+3. a new layout takes at most a third of the data that learning from scratch takes.
+
+## Registered expectations
+
+**S0** (5 Dec, before the run). Arms: G4's learning reproduced (`adam`), then refined by L-BFGS over the angles
+(`adam_refine`); the same 60 Adam steps on the energy cross-fitted over all 20 training runs (`crossfit`), then refined
+(`crossfit_refine`); the true axes. Over G4's nine layouts (three seeds):
+
+1. `adam` reproduces G4's learned graph (the same excess, to 10⁻⁹ relative).
+2. At the main level the learned edges fit their own held-out runs better than the true axes do, in at least 6 of the 9
+   settings: the gap is sampling error, not the optimizer stopping short.
+3. Refining on the same 4 runs changes the main level's learned/true ratio by less than 10% (median over layouts).
+4. Cross-fitting brings that ratio from about 1.5 to 1.2 or less, and refining it adds little.
+5. The cost of `adam`'s errors predicted spring by spring (each spring's slope and curvature at the true axes) tracks
+   its actual cost across the 18 settings: correlation 0.8 or more.
+
+**S1** (5 Dec, before the run). Rankings of all 15 pairs: the closed-form joint fit's block strengths (`closed`) and
+gated learning (`gated`); each keeps its best top k by the learner's own energy. Over the nine layouts:
+
+1. The closed-form ranking separates springs from the rest: median AUROC 0.99 or more at both levels.
+2. Choosing k by the learner's energy keeps exactly the springs in at least 8 of 9 layouts at the main level.
+3. Gated learning ranks at least as well as the closed-form fit (AUROC at least as high) in at least 7 of 9 layouts at
+   each level.
+4. At the main level the kept graph's excess is within 1.1 times the known springs' graph's (median).
+
+**S2a** (5 Dec, before the run). One or two bodies hidden; the graph learned with every body sensed, then run through
+its own Kalman filter. Over the nine layouts, at the main level:
+
+1. With one body hidden, the graph's own filter predicts the sensed bodies within 1.25 times the exact partial
+   filter's error (median); with two hidden, within 1.5 times.
+2. It beats the graph of the sensed bodies alone (the hidden bodies left to the tanks' memory) in every setting.
+3. Learned and true axes give filters within 10% of each other (median): inference does not magnify the angles'
+   errors.
+
+**S3** (5 Dec, before the run). Two bodies pushed. Over the nine layouts, at the main level:
+
+1. Not knowing the pushes costs the exact filter at least 50% more error (median).
+2. The graph reading its commands predicts within 1.1 times the exact filter given them (median).
+3. Reading the commands helps the graph in every setting: graph_blind's error exceeds graph_known's.
+4. Pushes help the closed-form fit find the springs' axes: from 2 runs up, the pushed world's median spring-angle
+   error is below the quiet world's at every run count.
+5. Reading the pushes helps beyond the motion they add: the pushed fit's median spring-angle error is at most the
+   jolted fit's at every run count.
+
+**S2b** (5 Dec, before the run). One or two bodies never sensed; the graph learned through its own filter (see
+Changes). Over the nine layouts, at the main level:
+
+1. With one body never sensed, the learned graph's own filter predicts the sensed bodies within 1.5 times the exact
+   partial filter's error (median); with two, within 2 times.
+2. With one body never sensed, the hidden body's springs end within 2 degrees of their axes (median over layouts of
+   each layout's median).
+3. With one body never sensed, it costs at most 1.3 times what the graph learned with every body sensed costs
+   (median ratio of their errors on the sensed bodies).
+
+**S4a** (5 Dec, before the run). Each layout a target once, its source the seed's next layout; the target learned
+from its first 1 to 16 runs, from scratch or with the source's readout carried over. Over the nine layouts, at the
+main level:
+
+1. Carried over, the readout reaches 1.25 times what learning from scratch reaches with all 20 runs with at most a
+   third of the runs that learning from scratch needs to get there (median over layouts): the sentinel's test (3).
+2. With 4 runs, the carried readout beats learning from scratch in at least 7 of 9 layouts.
+3. With 16 runs, the carried readout is within 1.25 times what learning from scratch reaches with all 20 (median).
+
+**S4b** (5 Dec, before the run). Two kinds of body and two stiffnesses of spring mixed in a layout; one readout per
+kind learned on a home layout with the kinds known; on a new layout, gates choose among them. Over the nine
+layouts, at the main level:
+
+1. With 4 runs or more, the gates name every body's kind in at least 8 of 9 layouts.
+2. With 4 runs, the gated graph is within 1.25 times the stored readouts told every kind (median).
+3. With 4 runs, the gated graph beats learning from scratch (median).
+
+**S1, addendum: the time-symmetric ranking** (5 Dec, before the run; see Changes). Over the nine layouts:
+
+1. Median AUROC 0.99 or more at both levels.
+2. The pairs kept are exactly the springs in at least 8 of 9 layouts at each level.
+3. The kept graph's excess is within 1.1 times the known springs' graph's at each level (median).
+
+**S5, from scratch** (5 Dec, before the run; see Changes). Every body sensed, the twelve channels in an order drawn
+per layout, nothing else told. Over the nine layouts:
+
+1. The two directions of the world are read right in all nine layouts at both levels.
+2. The channels are paired into the bodies right in at least 8 of 9 layouts at each level.
+3. The pairs kept are exactly the springs in at least 8 of 9 layouts at each level.
+4. The learned graph's excess is within 1.1 times that of the graph told the bodies and springs, at each level
+   (median).
+
+**S6, from scratch through a narrow band** (6 Dec, before the run; see Changes). S2a's hidden bodies (one or two),
+the sensed channels in an order drawn per layout, nothing else told. Over the nine layouts:
+
+1. The number of hidden bodies is read right in at least 8 of 9 layouts at the main level, for one and for two.
+2. With one hidden body at the main level, the directions, the sensed bodies and the springs (the hidden body's
+   included) are all read exactly in at least 8 of 9 layouts.
+3. With one hidden body at the main level, the graph learned from scratch predicts the sensed bodies through its own
+   filter within 1.5 times the exact partial filter's error (median), and within 1.25 times what S2b's graph, told
+   the structure, leaves (median of the per-layout ratios of their excesses): the sentinel test's first criterion,
+   with the band one body narrower.
+4. It beats the sensed bodies' own graph (no hidden vertices) in every layout at the main level.
+
+**S7a, sampling** (5 Dec, before the run). G2's test, with the graph learned as S0 learns it. Over the nine layouts:
+
+1. One step ahead, the graph's excess negative log-likelihood per tilt over the exact filter's is at most G2's
+   (+0.005 nats at the main level, +0.009 at the quietest; median).
+2. Running free with noise at the senses, its spectrum is at most 1.5 times as far from the real runs' as the true
+   model's own runs are (median), at both levels.
+3. With the noise in its reservoirs instead, the spectrum's distance is within 1.2 times that with noise at the senses
+   (median).
+
+**S7b, horizons** (5 Dec, before the run). Over the nine layouts (a), and N1's six (b):
+
+1. (a) At the main level, the graph rolled forward 64 ticks predicts within 1.1 times the exact filter's error
+   (median), and better than its own direct readout for 64 ticks ahead in every layout.
+2. (b) At the largest swing (0.5 rod lengths), the readout linear by default gains on the linear readout as the
+   horizon grows: its error ratio 16 ticks ahead is below its ratio 1 tick ahead, and at most 0.9 (median).
+
+**S7, goals** (5 Dec, before the run). On S3's pushed world, the graph learned as S3 learns it with a linear readout;
+two goals (`still`, `hold`), two bands (every body sensed; one hidden), two push costs, episodes of the 399 ticks
+after the burn (see Changes). Over the nine layouts:
+
+1. Every body sensed: the graph's own plan to the episode's end costs within 1.01 times LQG's (median) at each level,
+   goal and push cost, and keeps at least 98% of LQG's gain over doing nothing.
+2. One body hidden: within 1.02 times LQG's at the main level and 1.05 times at the quietest (median).
+3. Planning 64 ticks ahead keeps at least 85% of LQG's gain (median); 16 ticks keeps less than 90% at the gentle
+   push cost; the graph's plans of either horizon keep within 2 points of the true model's plans of the same horizon.
+4. With every body sensed the habit keeps at least 85% of LQG's gain (median), at each push cost.
+
+**S7d, pushes chosen for what they reveal** (6 Dec, before the run; see Changes). One run at a time on S3's pushed
+world, every body sensed; three runs per layout and level, each run once quiet, once with random pushes and once with
+pushes chosen as it goes, all three from the same start, jolts, noise and first 128 ticks. Over the nine layouts
+(27 runs per level):
+
+1. One quiet run leaves a direction seen only through the noise (the least-seen direction's variance under 2
+   sense-noise variances, median) and reads the springs exactly in at most 4 of 27 runs at each level.
+2. At the same push power (within 10%, run by run), the chosen pushes read the springs exactly in more runs than random
+   pushes at each level, and in at least 18 of 27.
+3. Run by run, the chosen pushes' median spring-angle error is below random pushes' in at least 18 of 27 runs at each
+   level.
+4. The chosen pushes leave the least-seen direction at least twice the variance random pushes leave (median), at each
+   level: they reveal what the free swing lacks.
+5. (Added 6 Dec, before the run; see Changes.) Against resonant pushes of a mode drawn at random, the chosen pushes
+   gain little: they read the springs exactly in at most 3 runs more, and their angle error is below the resonant
+   pushes' in fewer than 18 of 27 runs, at each level. What helps is pushing at the world's own frequencies, which
+   the fit supplies; choosing among them by information adds little here.
+
+## Changes
+
+- **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
+  says why: 6 bodies' positions are 9 numbers (2n - 3) and fix every pair's axis, but 8 springs are fewer than the
+  2n - 2 = 10 directions it takes for the positions to constrain the springs' own axes; they would constrain only
+  pairs that are not springs, which the gates shut anyway. A smoke test (seed 5, which no stage uses) showed the
+  closed-form and gated rankings both separating the springs perfectly at the main level, and the positional arm
+  dropping three springs at selection when its positions were fitted briefly. The arm stays in the code
+  (`rankings`), for a world dense enough for positions to bind.
+- **5 Dec, S2, before it runs.** S2 is split in two. S2a asks only about inference: the graph is learned with every
+  body sensed, then run through its own Kalman filter with one or two bodies hidden. S2b asks about learning with
+  bodies never sensed. A smoke test of S2a (seed 5, tiny runs) found the graph's own filter 27 times the exact
+  filter's error, the true axes as badly as the learned ones: while the tanks fill, the graph's predictions are
+  thousands of times worse than once they are full, and a filter that takes those errors at the later precision
+  credits them to the hidden body, then trusts what it concluded. The filter now takes the innovations' variance
+  tick by tick, measured on the training runs (`nsp.pgraph_ss.innovations`); on the smoke test it then sits at 1.4
+  times the exact filter's error with one body hidden.
+- **5 Dec, S2b, before it runs.** The first design, imputation EM (the graph's own smoother fills in the hidden
+  bodies, a closed-form refit on the completed runs, in turn), failed a test on seed 5 (one layout, main level, one
+  hidden body). It started from the sensed bodies' own graph and their unexplained motion, 80 and 20 degrees off on
+  the hidden springs and up to 34 on the others (the sensed graph's fit is biased by what it cannot see), and four
+  rounds drifted further off; the learned graph's filter ended 2.9 times the exact partial filter's error. Two
+  findings shaped the second design. The sensed bodies' own readout cannot be lent to the whole graph (missing the
+  hidden pull, it inflates its message weights eightfold), so the readout is solved where the data are complete,
+  on the bodies whose every spring leads to a sensed body. And the smoother, given the graph learned with every
+  body sensed, estimates the hidden body to 2.6 sense-noise variances but degrades fast with the hidden springs'
+  errors (79 at 2 degrees, 479 at 5), so the angles are learned where they are judged: through the filter, by
+  L-BFGS on the sensed copies' one-step prediction error, the readout and the filter's gains recomputed between
+  rounds. From the same start that took the hidden springs to 1.9 and 1.1 degrees in six rounds (the others to 0.55
+  or less), and after completing the runs with the smoother and S0's learner, to 1.2 and 0.7; the learned graph's
+  filter then sat at 1.22 times the exact partial filter's error (the graph learned with every body sensed, trained
+  for only 2 steps in that test: 1.08). A coarse sweep over each angle first did not help (it judged directions
+  with the start's gains and readout, and made the sensed springs worse) and is off; so is the EM arm. Up to twelve
+  rounds, stopping once no angle moves 0.005 degrees in a round.
+- **5 Dec, the learner, from S0's verdict (all three seeds).** The edges learn from the energy cross-fitted over all
+  20 training runs, without L-BFGS refinement: refinement moved the median learned/true ratio by 3% (1.09 to 1.06 at
+  the main level) for a quarter more time per learning, which registered expectation 4 anticipated ("refining it
+  adds little").
+- **5 Dec, S4, before it runs.** S4 is split in two. S4a carries a readout to a new layout of the same kinds. S4b
+  mixes kinds and gates among stored readouts. Smoke tests (seed 5, tiny runs) shaped both. Carried with its
+  angles poorly learned (one 140-tick run leaves them 10 to 36 degrees off), a fixed readout does far worse than
+  one re-solved on the run, so the carried graph's angles are learned by L-BFGS with the readout fixed. Readouts
+  stored from worlds of one kind alone did not carry to a mixed world even told every kind (thousands of percent):
+  a readout is tuned to its whole world's modes, so S4b learns one readout per kind (a family, in the energy above)
+  on a home layout where the kinds already mix and are known. Blended gates fit the training runs but not the test,
+  so each vertex then holds to its gate's choice; unbounded edge scales could shut an edge, so they stay between a
+  quarter and four times the stored springs', and the selection fit starts twice. S4b runs at the main level only.
+- **5 Dec, S7, before it runs.** Goals are scored over an episode (the ticks after the burn) against LQG over that
+  episode, not against the regulator of an unbounded horizon. Two pushed bodies cannot always reach every mode of the
+  world: the springs' axes leave four motions that stretch no spring (they swing at the lone pendulum's frequency),
+  and in four of six layouts checked one of them leaves both pushed bodies still, so it swings at whatever amplitude it
+  starts with, whatever the controller does; reachable modes decay over hundreds of ticks, some over a thousand. A
+  regulator built for an unbounded horizon spends on decays an episode never sees, and in a smoke test it cost more
+  than doing nothing. Over a fixed episode the plan to its end is exactly optimal (finite-horizon LQG, by the
+  separation principle), and one backward pass of the Riccati recursion gives it and every shorter horizon
+  (`nsp.control`; through the tanks' structure, so the graph's own model of some 600 states plans in seconds). The
+  share of LQG's gain over doing nothing is reported beside the ratio: the part of the cost no controller can change
+  dilutes the ratio, not the share. Pushes cost rho per unit squared, at two costs: 1 (the optimal controller pushes
+  about as hard as S3's random pushes and costs 0.55 to 0.7 of doing nothing) and 0.01 (three to four times harder,
+  0.35 to 0.5 of doing nothing: high gain, where a model's errors tell more). A smoke test (seed 5, tiny runs, a
+  graph learned from 8 runs) put the graph's own plan at 1.0000 to 1.0002 times LQG's cost in all eight cases, the
+  habit at 88% to 94% of LQG's gain, and 16 ticks of planning at 50% (gentle) and 82% (hard). In a linear world a
+  controller's cost is second order in its model's errors, so this stage should pass easily, and the sentinel test's
+  1.25 times LQG's cost is loose here (doing nothing costs 1.2 to 2.7 times LQG over such episodes); the share of the
+  gain is the sharper measure. The information-seeking half of S7 (pushes chosen for what they reveal, against random
+  pushes) is designed once S1 and S3 report what limits learning in the quiet world.
+- **5 Dec, S1, an addendum before it runs.** S1's first seed found the springs perfectly at the main level and failed
+  at the quietest (closed-form AUROC 0.80, gated 0.91; the kept graphs 140 to 170 times the known springs' excess).
+  The closed-form ranking asks a tick at a time how one body's next reading depends on another's, and in the quiet
+  world each body's own past already predicts it (Granger's question has little to work with when almost nothing
+  new arrives from tick to tick). The springs are still in the data. In a world of undamped linear oscillators,
+  x(t + L) + x(t - L) = 2 cos(sqrt(K) L dt) x(t) exactly, with K the stiffnesses, and a pair's 2 x 2 block of K is
+  its spring's pull, rank one along its axis, zero for a pair that is not a spring; regressing the two-sided sum on
+  x(t) is far better conditioned than one tick's step (the springs move it by about (L dt)^2 times their stiffness,
+  64 times one tick's at L = 8). A check on seeds 0, 1 and 5 (all twenty of S1's training runs) ranked every spring
+  above every other pair in all nine layouts at both levels, the springs' axes off by a median 0.005 to 0.02
+  degrees. S1's procedure with this ranking runs as an addendum (`s1l_lagged.py`, its own results), after S1. The
+  same fit gives S5 its start: read over unlabelled channels, its zero-stretch modes show which channels are one
+  direction of the world (eight of eight checks) and its rank-one blocks which pairs of channels are one body
+  (eight of eight). It assumes a world of undamped linear oscillators, which is this one; with damping or bending
+  the two-sided sum is no longer exact, and a two-time fit (x(t + L) from x(t) and x(t - L), exact for any linear
+  world of second order) would replace it.
+- **5 Dec, S5, before it runs.** The pool of slots is eight vertices of the usual kind. With every body sensed in
+  both directions the number of bodies follows from the grouping (twelve channels, two to a slot: six used, two
+  idle), so S5 asks which channels are one body and which bodies are joined; recruiting idle slots for bodies not
+  sensed is S6's question. The start is S1's addendum's fit, read over channels instead of bodies: the split of the
+  channels whose difference K moves least is the two directions (a shift of every body alike stretches no spring),
+  the pairing of the two halves whose 2 x 2 blocks are closest to rank one is the bodies, and the blocks between
+  slots rank the pairs; the learner's energy then chooses k (S1's selection) and, among pairings scored within a
+  factor 10 of the best, the pairing. Checks on seeds 0 and 5 (four layouts, both levels) read the directions and
+  the bodies right in all eight. With two bodies hidden the same fit, missing what the hidden bodies pull, read the
+  directions right in four of six settings checked (seeds 0 and 5) and the bodies in two: S6 cannot simply reuse
+  it.
+- **6 Dec, S6, before it runs.** What the sensed channels' time-symmetric fit cannot explain is what the hidden bodies
+  pull: M_sh (x_h(t) - B x_s(t)), with B the hidden tilts' regression on the sensed ones, a signal of rank two per
+  hidden body (its two directions) above the readings' noise. In checks on seeds 0 and 5 (six layouts, both levels)
+  its covariance's eigenvalues were all at the noise's level with every body sensed, two stood out (25 to 80 times
+  that level) with one body hidden, and three or four with two hidden (three when the two hidden bodies'
+  pulls overlap; half the directions, rounded up, still counts two). So the count is read there. Completing the
+  readings with x_h = A c(t) + B x_s(t), c(t) the residual's two leading directions, the fit over the completed
+  channels must give a symmetric stiffness (a spring pulls both its ends alike); choosing A and B for that (least
+  squares from several starts) recovered the hidden body's two tilts to 1.4% to 2.5% in four of six layouts (up to a
+  turn of its frame, which the motions that stretch no spring then fix), and to 7% to 9% in two, where one of its
+  directions came out at half scale. Read on the completed stiffness, S5's procedure found the directions, the
+  bodies and every spring, the hidden body's included, in 13 of 16 checks (seeds 0, 1 and 5; all eight at the main
+  level). With two hidden bodies the completion leaves the two bodies' channels mixed by an unknown rotation of four
+  dimensions; separating them is not written, so S6 counts two hidden bodies and compares the black box, but builds
+  the graph from scratch only with one. The black box is canonical variate analysis of the sensed channels
+  (`nsp.subspace`), its order the canonical correlations above 0.6 (in the checks a clear gap between about 0.9 and
+  0.3); S2b's graph, learned through its filter told the structure, is the graph told everything. The
+  sentinel test's narrow band (S8) is one body hidden.
+- **6 Dec, S8, before it runs.** The new world is this world's physics (six pendulums on eight springs, two pushed)
+  on layouts no stage has used (seeds 6, 7 and 8), at the main level. The band: one body never sensed (drawn among
+  those not pushed), the others' tilts in an order drawn per layout, and the graph's own four push channels (it knows
+  its commands, not which body or direction each moves). Read from scratch as S6 reads, with the window's pushes as
+  regressors of the time-symmetric fit (with them the relation is exact again in a pushed world; a check on S3's runs
+  found every spring and every actuator's body in six of six layouts at both levels); each actuator's body and
+  direction from the completed fit's push coefficients; then learned through the graph's own filter as S2b learns,
+  reading its commands (`nsp.pgraph_ss.sensed_error` now takes them). The registered test, as run: (1) the sensed
+  channels' excess through the graph's own filter over the exact filter given the same band and pushes, against the
+  same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators);
+  (2) S7's two goals at the gentle push cost over the episode, the graph planning with its own model and filter,
+  against LQG given the same band; (3) each layout learned from its first 2, 4 and 8 runs from scratch, and with
+  the seed's next layout's readout and tanks carried over (its own structure read from the same runs, its angles
+  learned through the filter with the readout held), the runs each needs to come within 1.25 times the scratch
+  graph's excess on all twenty. The thresholds stay Noah's placeholders (1.25, 1.25, a third); S8 reports the
+  share of LQG's gain beside criterion 2, since doing nothing already costs only 1.2 to 2.7 times LQG over an
+  episode (S7).
+- **6 Dec, S7d, before it runs.** The information-seeking half of S7 runs as S7d (`s7d_seek.py`, its own results),
+  after S7: S3's pushed world, every body sensed and the bodies each push moves known, as S3's graph knows them. S1
+  raised the question. One quiet run cannot teach the springs: the four motions that stretch no spring swing at one
+  frequency, one run's free swing spans two of them, and a check on seed 5 found the least-seen direction of a quiet
+  run's readings at the sense noise's level (0.9 to 1.3 noise variances). Pushes add what the free swing lacks; S7d asks
+  whether pushes chosen for it beat random ones of the same power. The choice is the classical one for a sequential
+  design (Wynn 1970; Fedorov 1972): every 64 ticks the time-symmetric fit on the run so far (the pushes as regressors)
+  gives the world's modes, and the pushes drive, at its own frequency, the mode whose push most raises the
+  log-determinant of the readings' scatter, on which the fit's precision rests. That check (seed 5: three layouts, both
+  levels, three runs each) compared it with a first rule, which drove the mode reaching furthest into the least-seen
+  direction. Wynn's rule read the springs exactly in 16 of 18 runs (the first rule 15, random pushes 7, quiet runs 0)
+  and its median spring-angle error was below random pushes' in 17 of 18 (the first rule 14); it left the least-seen
+  direction 14 to 18 noise variances (median at each level), random pushes 3.7 to 4.5. S7d is modest by design: a rule written for this fit,
+  not inference over the energy with an information term (the epistemic part of expected free energy; Friston et al.
+  2015, "Active inference and epistemic value"), which is not written.
+- **6 Dec, S7d, a fourth condition before it runs.** Random pushes are white: most of their power lands far from the
+  pendulums' frequencies, while the chosen pushes drive a mode at its own frequency, where a push builds on the
+  last. So the comparison above mixes two things, pushing at the world's frequencies and choosing which mode by
+  information. A fourth condition separates them: `resonant`, the same machinery and power as the chosen pushes,
+  but the mode drawn at random in proportion to what a push adds along it (Wynn's rule without its information
+  term). On seed 5 it did as well as Wynn's rule: the springs read exactly in 17 of 18 runs (Wynn's rule 16, white
+  random 7), Wynn's angle error below the resonant pushes' in 9 of 18 runs (a coin's odds), and the least-seen
+  direction left at 26 to 28 noise variances (Wynn's rule 14 to 18). The gain comes from resonance, which the fit's
+  frequencies make possible; choosing among the modes by information added nothing measurable (a guess at why: in a
+  world of twelve modes, eight choices per run spread even random ones over most of them). Expectation 5 registers
+  that.
+

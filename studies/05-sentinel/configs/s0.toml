@@ -1,0 +1,50 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # G4's nine layouts: its verdict came from all three seeds
+
+[s0]
+# G4's world, layouts, runs and graph (the same named random streams): difference edges along the springs, split
+# vertices, the state alone, two hops, a readout linear by default; the closed-form start on G3's stream for tied edges
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+main_q = 1e-7
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # G4's held-out part: the last 4 training runs
+test_runs = 10
+g1_variants = ["vertex", "free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local"]
+split = true
+reservoir = "tank"
+share = true
+r = 1
+adam_steps = 60                      # G4's learning: Adam, G3's ridge grid while training
+learning_rate = 0.003
+stride = 2
+traces = 7                           # R1w's ringing tank, as G3 and G4
+ring_decay = 32.0
+ring_scale = 1.0
+# New in S0
+folds = 5                            # cross-fitting: the 20 training runs in 5 parts of 4, each held out once
+refine_iterations = 40               # L-BFGS iterations over one angle per edge (strong Wolfe line search)
+hessian_step = 2e-4                  # radians (about 0.011 degrees): central differences of the gradient
+# Arms, every one from G4's closed-form start on G4's stream; the final ridges of every arm are chosen as G4's were
+# (FINE_RIDGES and NONLINEAR, readouts solved on 16 runs and scored on the last 4, then solved again on all 20)
+#   adam              G4's learned graph: 60 Adam steps on the last 4 runs' energy (reproduces G4)
+#   adam_refine       then L-BFGS on the same energy: the optimizer's resolution
+#   crossfit          60 Adam steps on the cross-fitted energy over all 20 runs: five times the data
+#   crossfit_refine   then L-BFGS on the cross-fitted energy
+#   true              the true axes
+arms = ["adam", "adam_refine", "crossfit", "crossfit_refine", "true"]

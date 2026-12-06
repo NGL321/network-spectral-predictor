@@ -10,3 +10,4 @@ dist/
 notebooks/html/
 studies/*/notebooks/html/
 node_modules/
+studies/*/results/*/seed-*.partial/
