@@ -417,7 +417,7 @@ The sentinel has an actuator band. Before it can choose what to do, it has to le
         code("F.s3_curve(runs);"),
         md("## Inspection report", slide=True),
         code(S3_REPORT),
-        md("<!-- S3_SAYS -->"),
+        md(S3_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -437,14 +437,48 @@ counts, quiet = F.s3_curve_values(runs, qm, "quiet", "angle_springs_deg")
 _, jolted = F.s3_curve_values(runs, qm, "jolted", "angle_springs_deg")
 _, pushed = F.s3_curve_values(runs, qm, "pushed", "angle_springs_deg")
 below = [m for m, a, b in zip(counts, pushed, quiet) if m >= 2 and np.median(a) < np.median(b)]
-rep.append({"characteristic": "Pushed world's spring-angle error below the quiet world's (run counts ≥ 2)",
+rep.append({"characteristic": "Closed-form fit: pushed world's spring-angle error below the quiet world's (run counts ≥ 2)",
             "nominal": "every count", "actual": f"{len(below)} of {sum(m >= 2 for m in counts)}", "tolerance": "—",
             "status": "in" if len(below) == sum(m >= 2 for m in counts) else "out"})
 atmost = [m for m, a, b in zip(counts, pushed, jolted) if np.median(a) <= np.median(b)]
-rep.append({"characteristic": "Pushes read: spring-angle error at most the jolted fit's (run counts)",
+rep.append({"characteristic": "Closed-form fit: pushes read, spring-angle error at most the jolted fit's (run counts)",
             "nominal": "every count", "actual": f"{len(atmost)} of {len(counts)}", "tolerance": "—",
             "status": "in" if len(atmost) == len(counts) else "out"})
 viz.inspection_report(rep, title="S3 against its registered expectations")"""
+
+S3_SAYS = r"""## What this says
+
+**Reading its own commands, the graph predicts a pushed world almost as well as the exact filter given the pushes.** At the main level its error is 1.020 times the exact filter's (median over the nine layouts; 1.012 to 1.024). The same graph at the true axes gives 1.019, so the 2% belongs to the architecture, not to learning (in S0's quiet world both were within 0.7%). Not knowing the pushes costs the exact filter 2.2 times its error (2.17 to 2.32). The graph blind to its commands sits at 3.2 times (3.16 to 3.40), worse than the exact filter that treats the pushes as noise.
+
+**At the quietest level the architecture strains.** There the graph reading its commands is at 1.22 times the exact filter's error (1.17 to 1.27), and the true axes give 1.22 as well; in S0's quiet world both were at 1.04. Relative to the jolts the pushes carry ten times more variance here than at the main level, and the exact filter's own error is small, so whatever the tanks miss of how a push travels shows up large. That reading of the cause is mine and untested. The blind graph is at 9.4 times and the exact filter without the pushes at 5.3. This level was not part of the registered expectations, but S7 plans in this world at both levels, and its first expectation (within 1.01 times LQG's cost) will show whether a 22% prediction excess matters for control. A controller's cost is second order in its model's errors, so it may not.
+
+**Pushes help it find which pairs are springs, through the motion they add.** S1 found that the tick-by-tick closed-form fit fails at the quietest level because almost nothing new arrives from one tick to the next. A push is something new every tick, like tapping one bell of a strung set and listening for which others ring next. At the main level the fit put exactly the springs on top in 4 of 9 layouts from 2 quiet runs, and in 9 of 9 from 2 pushed runs; quiet runs needed 4. At the quietest level the quiet world never showed them (0 of 9 at every count up to 16 runs, AUROC about 0.7), while 2 pushed runs found them in 9 of 9. Reading the pushes adds nothing to this. The jolted runs, with the same motion and nothing to read, do as well: 9 of 9 from 2 runs at both levels, with no consistent difference from 1 run. The fit only needs to hear that the taps came, not to know when.
+
+**Reading its commands keeps learning as sharp as in the quiet world; ignoring them blurs it.** On the pushed runs, S0's learner reading its commands ends with the springs 0.0125° off at the main level (median; S0's quiet world 0.0099°) and 0.0063° at the quietest (S0 0.0063°). Blind to them it ends at 0.042° at both levels, three to seven times worse: pushes it cannot explain are noise in its energy.
+
+**The closed-form fit's angles cannot see what expectations 4 and 5 asked about.** Its spring-angle error stops falling after about 4 runs: at the main level, quiet runs give 0.35°, 0.29° and 0.39° at 4, 8 and 16 runs. Each layout also keeps its own error across conditions: at 16 runs one layout sits at 0.65° quiet and 0.61° pushed, another at 0.11° and 0.08°. That is a floor set by the fit and the layout, and neither more runs nor pushes move it much. Pushed runs sit below quiet ones at 4, 8 and 16 runs (by 0.03° to 0.05°; at 16 runs in 7 of 9 layouts), but not at 2 (0.595° against 0.582°). Against the jolted runs they are lower at 1, 4 and 8 runs and higher at 2 and 16. Reading the pushes even widens the every-pair fit's angle errors on the springs (2.3° against the jolted fit's 1.5° at 16 runs, main level), for a reason I have not looked into. None of this limits the graph: S0's learner takes the angles from this floor to 0.01°. And the rest of Part 3 reads structure with the time-symmetric fit, whose angles start at 0.007° to 0.026° (S1). S7d asks whether pushes help that fit, one run at a time.
+
+**As registered,** three of the five expectations hold:
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | Not knowing the pushes costs the exact filter at least 1.5 times its error | holds: 2.22 times |
+| 2 | The graph reading its commands is within 1.1 times the exact filter given them | holds: 1.020 times |
+| 3 | Reading its commands helps the graph in every setting | holds: 9 of 9 |
+| 4 | From 2 runs up, the closed-form fit's angle error is lower in the pushed world than in the quiet one | fails at 2 runs (0.595° against 0.582°); holds at 4, 8 and 16 |
+| 5 | Reading the pushes keeps that error at or below the jolted fit's at every run count | fails at 2 and 16 runs; holds at 1, 4 and 8 |
+
+I registered 4 and 5 on the closed-form fit's angles. That fit's floor of its own, about 0.3°, is larger than the differences pushes make, so it was the wrong instrument. The ranking, which pushes clearly help, was not registered.
+
+**For the sentinel,** its own pushes are always known to it, so the comparison that matters is pushed against quiet. With the tick-by-tick fit, acting finds the world's structure from fewer runs. Reading its commands keeps its predictions and its learned springs as good as in a quiet world. The pushes here are random; S7 and S7d ask what chosen pushes do.
+
+## Next
+
+- **S2b** (learning bodies it never senses: running now), then S4a, S4b, S5, S6, S7a, S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **6 Dec, S3**: all three seeds from the held checkout at `86d1486`, in 35, 31 and 29 minutes."""
 
 
 # --------------------------------------------------------------------------------------------------- S2b

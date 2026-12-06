@@ -485,27 +485,34 @@ def s3_curve_values(runs, q, cond, key):
 
 
 def s3_curve(runs):
-    """Do pushes help it learn: the springs' angle error and the ranking's AUROC from the first few runs."""
+    """Do pushes help it learn: the springs' angle error, the ranking's AUROC, and the layouts whose top pairs are
+    exactly the springs, from the first few runs."""
     qs = levels(runs)
-    fig, axes = plt.subplots(2, len(qs), figsize=(13, 7.2), sharex=True, squeeze=False)
+    fig, axes = plt.subplots(3, len(qs), figsize=(13, 9.6), sharex=True, squeeze=False)
     for j, q in enumerate(qs):
         for cond, label in S3_CONDITIONS.items():
+            shift = 1 + 0.04 * (list(S3_CONDITIONS).index(cond) - 1)
             counts, vals = s3_curve_values(runs, q, cond, "angle_springs_deg")
             med = [float(np.median(v)) for v in vals]
             axes[0, j].plot(counts, med, "-o", color=S3_CCOLOR[cond], label=label, ms=4)
             for m, v in zip(counts, vals):
-                axes[0, j].scatter(np.full(len(v), m) * (1 + 0.04 * (list(S3_CONDITIONS).index(cond) - 1)), v,
-                                   s=8, color=S3_CCOLOR[cond], alpha=0.35)
+                axes[0, j].scatter(np.full(len(v), m) * shift, v, s=8, color=S3_CCOLOR[cond], alpha=0.35)
             counts, vals = s3_curve_values(runs, q, cond, "auroc")
             axes[1, j].plot(counts, [float(np.median(v)) for v in vals], "-o", color=S3_CCOLOR[cond], ms=4)
+            counts, vals = s3_curve_values(runs, q, cond, "top_exact")
+            axes[2, j].plot(np.array(counts) * shift, [int(np.sum(v)) for v in vals], "-o", color=S3_CCOLOR[cond],
+                            ms=4)
         axes[0, j].set_yscale("log")
         axes[0, j].set_title(f"q = {q:.0e} ({level_name(runs, q)})")
         axes[0, j].set_ylabel("springs' median angle error (°, log)")
         axes[1, j].set_ylabel("ranking's AUROC (median)")
-        axes[1, j].set_xscale("log", base=2)
-        axes[1, j].set_xticks(counts)
-        axes[1, j].set_xticklabels([str(m) for m in counts])
-        axes[1, j].set_xlabel("training runs the closed-form fit sees")
+        n_layouts = len(rows(runs, q))
+        axes[2, j].set_ylabel(f"layouts with exactly the\nsprings on top (of {n_layouts})")
+        axes[2, j].set_ylim(-0.5, n_layouts + 0.5)
+        axes[2, j].set_xscale("log", base=2)
+        axes[2, j].set_xticks(counts)
+        axes[2, j].set_xticklabels([str(m) for m in counts])
+        axes[2, j].set_xlabel("training runs the closed-form fit sees")
     axes[0, 0].legend(fontsize=8.5, frameon=False)
     fig.suptitle("Do pushes help it learn? The closed-form fit from a few runs", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
