@@ -1,0 +1,993 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "hidden": [
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.04666602686085303,
+     "hidden": 0.11275911492056029,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.0437617233939765,
+     "over_exact_partial": 0.9377640724474687
+    },
+    "graph_full": {
+     "sensed": 0.04542208309626493,
+     "over_exact_partial": 0.9733436967261592
+    },
+    "graph_kalman": {
+     "sensed": 0.048501430930534176,
+     "hidden": 0.11715716143839906,
+     "hidden_estimate": 0.11712686700058497,
+     "sigma2": 1.0474636132318384e-06,
+     "sigma2_first": 0.009427207542982579,
+     "over_exact_partial": 1.0393306264352413
+    },
+    "perfect_kalman": {
+     "sensed": 0.048282191109052006,
+     "hidden": 0.1160619088206649,
+     "hidden_estimate": 0.11603591024650074,
+     "sigma2": 1.0474751753971898e-06,
+     "sigma2_first": 0.009427170933577526,
+     "over_exact_partial": 1.0346325658496276
+    },
+    "sensed_only": {
+     "sensed": 0.27193597210459175,
+     "springs_kept": 5,
+     "over_exact_partial": 5.827279294966337
+    },
+    "seconds": 131.22257113456726
+   },
+   "learned_seconds": 133.7149908542633
+  },
+  {
+   "layout": 0,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "hidden": [
+    0,
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.04963975995374634,
+     "hidden": 0.17494260716832494,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.04342268326987263,
+     "over_exact_partial": 0.8747561090209401
+    },
+    "graph_full": {
+     "sensed": 0.04535278039020332,
+     "over_exact_partial": 0.9136381890738883
+    },
+    "graph_kalman": {
+     "sensed": 0.05260162601711883,
+     "hidden": 0.2492855461815435,
+     "hidden_estimate": 0.2481361499760648,
+     "sigma2": 1.0474636132318384e-06,
+     "sigma2_first": 0.009427207542982579,
+     "over_exact_partial": 1.0596672116491361
+    },
+    "perfect_kalman": {
+     "sensed": 0.05237881945579059,
+     "hidden": 0.24514520711930102,
+     "hidden_estimate": 0.24401990814972582,
+     "sigma2": 1.0474751753971898e-06,
+     "sigma2_first": 0.009427170933577526,
+     "over_exact_partial": 1.0551787418915095
+    },
+    "sensed_only": {
+     "sensed": 0.2751848714699189,
+     "springs_kept": 3,
+     "over_exact_partial": 5.543638239313253
+    },
+    "seconds": 100.3071653842926
+   },
+   "learned_seconds": 133.7149908542633
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "hidden": [
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.13581194501231686,
+     "hidden": 0.8748914654973439,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.13201247946964537,
+     "over_exact_partial": 0.9720240694415582
+    },
+    "graph_full": {
+     "sensed": 0.13276677997876452,
+     "over_exact_partial": 0.9775780765581689
+    },
+    "graph_kalman": {
+     "sensed": 0.13725703128783964,
+     "hidden": 0.954630079222299,
+     "hidden_estimate": 0.9527036044771601,
+     "sigma2": 1.1206285587767923e-06,
+     "sigma2_first": 0.007751271409242353,
+     "over_exact_partial": 1.0106403473964807
+    },
+    "perfect_kalman": {
+     "sensed": 0.1373503430017857,
+     "hidden": 0.958330442433421,
+     "hidden_estimate": 0.9565361981207966,
+     "sigma2": 1.1206860079119335e-06,
+     "sigma2_first": 0.0077504539566048795,
+     "over_exact_partial": 1.0113274129851342
+    },
+    "sensed_only": {
+     "sensed": 0.3220068249154102,
+     "springs_kept": 5,
+     "over_exact_partial": 2.370975725929021
+    },
+    "seconds": 300.446989774704
+   },
+   "learned_seconds": 238.88103795051575
+  },
+  {
+   "layout": 0,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     5
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "hidden": [
+    0,
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.13972031426970752,
+     "hidden": 1.1861479837819133,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.13078149651536275,
+     "over_exact_partial": 0.9360234923528026
+    },
+    "graph_full": {
+     "sensed": 0.13160845188579487,
+     "over_exact_partial": 0.9419421404374027
+    },
+    "graph_kalman": {
+     "sensed": 0.1433078731775399,
+     "hidden": 1.4690392447427048,
+     "hidden_estimate": 1.4605547256243072,
+     "sigma2": 1.1206285587767923e-06,
+     "sigma2_first": 0.007751271409242353,
+     "over_exact_partial": 1.0256767165646878
+    },
+    "perfect_kalman": {
+     "sensed": 0.14339698912938817,
+     "hidden": 1.464214734897161,
+     "hidden_estimate": 1.4557706630635558,
+     "sigma2": 1.1206860079119335e-06,
+     "sigma2_first": 0.0077504539566048795,
+     "over_exact_partial": 1.026314533279559
+    },
+    "sensed_only": {
+     "sensed": 0.3365038083421759,
+     "springs_kept": 3,
+     "over_exact_partial": 2.4084100447456023
+    },
+    "seconds": 259.5811998844147
+   },
+   "learned_seconds": 238.88103795051575
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "hidden": [
+    1
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.046552389352406416,
+     "hidden": 0.14054111838957767,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.04388901833573142,
+     "over_exact_partial": 0.9427876623794108
+    },
+    "graph_full": {
+     "sensed": 0.045701740855574734,
+     "over_exact_partial": 0.98172707118442
+    },
+    "graph_kalman": {
+     "sensed": 0.05102205688693713,
+     "hidden": 0.2559290708700863,
+     "hidden_estimate": 0.25383858759478706,
+     "sigma2": 1.0399737535402081e-06,
+     "sigma2_first": 0.009659738356162025,
+     "over_exact_partial": 1.0960137083554373
+    },
+    "perfect_kalman": {
+     "sensed": 0.051041192552862616,
+     "hidden": 0.25215405563903875,
+     "hidden_estimate": 0.2500918638917071,
+     "sigma2": 1.0400311493886643e-06,
+     "sigma2_first": 0.009658681305593804,
+     "over_exact_partial": 1.0964247649347383
+    },
+    "sensed_only": {
+     "sensed": 0.340767190230824,
+     "springs_kept": 5,
+     "over_exact_partial": 7.320079484023496
+    },
+    "seconds": 291.12269854545593
+   },
+   "learned_seconds": 152.07958364486694
+  },
+  {
+   "layout": 1,
+   "q": 1e-08,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "hidden": [
+    1,
+    2
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.050689143926579444,
+     "hidden": 0.13727286964157076,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.04508938408203873,
+     "over_exact_partial": 0.8895274330801154
+    },
+    "graph_full": {
+     "sensed": 0.04673858942860294,
+     "over_exact_partial": 0.9220631048001389
+    },
+    "graph_kalman": {
+     "sensed": 0.055638723272589445,
+     "hidden": 0.16909432394822793,
+     "hidden_estimate": 0.16869153524957203,
+     "sigma2": 1.0399737535402081e-06,
+     "sigma2_first": 0.009659738356162025,
+     "over_exact_partial": 1.0976457474440524
+    },
+    "perfect_kalman": {
+     "sensed": 0.05566877304381811,
+     "hidden": 0.16981554998654075,
+     "hidden_estimate": 0.16941566664104107,
+     "sigma2": 1.0400311493886643e-06,
+     "sigma2_first": 0.009658681305593804,
+     "over_exact_partial": 1.0982385720392396
+    },
+    "sensed_only": {
+     "sensed": 0.3402521284651182,
+     "springs_kept": 2,
+     "over_exact_partial": 6.71252465731036
+    },
+    "seconds": 228.25582361221313
+   },
+   "learned_seconds": 152.07958364486694
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "hidden": [
+    1
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.13769047089099518,
+     "hidden": 1.5305410008457712,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.13326652287482657,
+     "over_exact_partial": 0.9678703399912773
+    },
+    "graph_full": {
+     "sensed": 0.13407084131179559,
+     "over_exact_partial": 0.973711836732223
+    },
+    "graph_kalman": {
+     "sensed": 0.1393798869432037,
+     "hidden": 2.408137655456998,
+     "hidden_estimate": 2.3948091564801435,
+     "sigma2": 1.1402832178253946e-06,
+     "sigma2_first": 0.006911352697923252,
+     "over_exact_partial": 1.0122696657312324
+    },
+    "perfect_kalman": {
+     "sensed": 0.13922673634286728,
+     "hidden": 2.4095627161677866,
+     "hidden_estimate": 2.396704475882401,
+     "sigma2": 1.1403353227993602e-06,
+     "sigma2_first": 0.006910799171418771,
+     "over_exact_partial": 1.0111573839636898
+    },
+    "sensed_only": {
+     "sensed": 0.39186023390011127,
+     "springs_kept": 5,
+     "over_exact_partial": 2.845950277926884
+    },
+    "seconds": 279.3876452445984
+   },
+   "learned_seconds": 271.4080729484558
+  },
+  {
+   "layout": 1,
+   "q": 1e-07,
+   "springs": [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "hidden": [
+    1,
+    2
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.14474328031545317,
+     "hidden": 1.3930496031565864,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.1346107409891045,
+     "over_exact_partial": 0.9299964785635241
+    },
+    "graph_full": {
+     "sensed": 0.1351141122637716,
+     "over_exact_partial": 0.9334741617662956
+    },
+    "graph_kalman": {
+     "sensed": 0.14751801535751313,
+     "hidden": 1.930201966358743,
+     "hidden_estimate": 1.921451590740307,
+     "sigma2": 1.1402832178253946e-06,
+     "sigma2_first": 0.006911352697923252,
+     "over_exact_partial": 1.0191700439288975
+    },
+    "perfect_kalman": {
+     "sensed": 0.1473016263699914,
+     "hidden": 1.9165431449177743,
+     "hidden_estimate": 1.9080931680628848,
+     "sigma2": 1.1403353227993602e-06,
+     "sigma2_first": 0.006910799171418771,
+     "over_exact_partial": 1.0176750592425607
+    },
+    "sensed_only": {
+     "sensed": 0.38131101855677735,
+     "springs_kept": 2,
+     "over_exact_partial": 2.6343953082018663
+    },
+    "seconds": 228.24812531471252
+   },
+   "learned_seconds": 271.4080729484558
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "hidden": [
+    1
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.046037615760276235,
+     "hidden": 0.09910339345272928,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.04386101730252684,
+     "over_exact_partial": 0.9527213036165204
+    },
+    "graph_full": {
+     "sensed": 0.04494746709870852,
+     "over_exact_partial": 0.9763204795998937
+    },
+    "graph_kalman": {
+     "sensed": 0.05045707651713577,
+     "hidden": 0.13421660524334175,
+     "hidden_estimate": 0.13391987953599255,
+     "sigma2": 1.0296385389443624e-06,
+     "sigma2_first": 0.009819970076708855,
+     "over_exact_partial": 1.0959967340592143
+    },
+    "perfect_kalman": {
+     "sensed": 0.05039035138618916,
+     "hidden": 0.13339211090053232,
+     "hidden_estimate": 0.13308589353488676,
+     "sigma2": 1.0296401566928753e-06,
+     "sigma2_first": 0.009819824859022204,
+     "over_exact_partial": 1.0945473729260475
+    },
+    "sensed_only": {
+     "sensed": 0.2865523443394787,
+     "springs_kept": 4,
+     "over_exact_partial": 6.224308961428269
+    },
+    "seconds": 123.74886846542358
+   },
+   "learned_seconds": 306.02398705482483
+  },
+  {
+   "layout": 2,
+   "q": 1e-08,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "hidden": [
+    1,
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.04820448232721589,
+     "hidden": 0.32311882193172387,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.04315571371426988,
+     "over_exact_partial": 0.8952635031183497
+    },
+    "graph_full": {
+     "sensed": 0.044635602947386235,
+     "over_exact_partial": 0.9259637442924121
+    },
+    "graph_kalman": {
+     "sensed": 0.06475881290173663,
+     "hidden": 2.700976040373294,
+     "hidden_estimate": 2.6857548313182518,
+     "sigma2": 1.0296385389443624e-06,
+     "sigma2_first": 0.009819970076708855,
+     "over_exact_partial": 1.3434189057803507
+    },
+    "perfect_kalman": {
+     "sensed": 0.06472008354409517,
+     "hidden": 2.730405776621815,
+     "hidden_estimate": 2.7147362585506936,
+     "sigma2": 1.0296401566928753e-06,
+     "sigma2_first": 0.009819824859022204,
+     "over_exact_partial": 1.3426154668516104
+    },
+    "sensed_only": {
+     "sensed": 0.30748074999522873,
+     "springs_kept": 3,
+     "over_exact_partial": 6.378675491379095
+    },
+    "seconds": 78.70773720741272
+   },
+   "learned_seconds": 306.02398705482483
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "hidden": [
+    1
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.13833936336495592,
+     "hidden": 0.8087836821539025,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.13400040674392946,
+     "over_exact_partial": 0.9686354157234354
+    },
+    "graph_full": {
+     "sensed": 0.13550277434164862,
+     "over_exact_partial": 0.979495430987173
+    },
+    "graph_kalman": {
+     "sensed": 0.1398691974671829,
+     "hidden": 0.9270850502636768,
+     "hidden_estimate": 0.9203646224542531,
+     "sigma2": 1.1273188845695927e-06,
+     "sigma2_first": 0.008343353608931455,
+     "over_exact_partial": 1.0110585596537054
+    },
+    "perfect_kalman": {
+     "sensed": 0.1395137720957732,
+     "hidden": 0.9241647528664201,
+     "hidden_estimate": 0.9174838806444219,
+     "sigma2": 1.1274705509930673e-06,
+     "sigma2_first": 0.00834036116982794,
+     "over_exact_partial": 1.0084893316135846
+    },
+    "sensed_only": {
+     "sensed": 0.35503355803950737,
+     "springs_kept": 4,
+     "over_exact_partial": 2.5663957777721302
+    },
+    "seconds": 118.9521632194519
+   },
+   "learned_seconds": 125.08916640281677
+  },
+  {
+   "layout": 2,
+   "q": 1e-07,
+   "springs": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "hidden": [
+    1,
+    5
+   ],
+   "arms": {
+    "exact_partial": {
+     "sensed": 0.13981830465127226,
+     "hidden": 2.067144919389596,
+     "over_exact_partial": 1.0
+    },
+    "exact_full": {
+     "sensed": 0.13361275968435637,
+     "over_exact_partial": 0.9556170775894226
+    },
+    "graph_full": {
+     "sensed": 0.13475520701729582,
+     "over_exact_partial": 0.9637880201265165
+    },
+    "graph_kalman": {
+     "sensed": 0.14481680825419302,
+     "hidden": 7.3967115783525985,
+     "hidden_estimate": 7.3694796547376775,
+     "sigma2": 1.1273188845695927e-06,
+     "sigma2_first": 0.008343353608931455,
+     "over_exact_partial": 1.0357499943615236
+    },
+    "perfect_kalman": {
+     "sensed": 0.14443385305576498,
+     "hidden": 7.223228909142774,
+     "hidden_estimate": 7.196565201060759,
+     "sigma2": 1.1274705509930673e-06,
+     "sigma2_first": 0.00834036116982794,
+     "over_exact_partial": 1.0330110454135786
+    },
+    "sensed_only": {
+     "sensed": 0.3715877697326926,
+     "springs_kept": 3,
+     "over_exact_partial": 2.6576475137464155
+    },
+    "seconds": 104.85826635360718
+   },
+   "learned_seconds": 125.08916640281677
+  }
+ ],
+ "summary": {
+  "1e-08/1": {
+   "exact_partial": 1.0,
+   "exact_full": 0.9427876623794108,
+   "graph_full": 0.9763204795998937,
+   "graph_kalman": 1.0959967340592143,
+   "perfect_kalman": 1.0945473729260475,
+   "sensed_only": 6.224308961428269
+  },
+  "1e-08/2": {
+   "exact_partial": 1.0,
+   "exact_full": 0.8895274330801154,
+   "graph_full": 0.9220631048001389,
+   "graph_kalman": 1.0976457474440524,
+   "perfect_kalman": 1.0982385720392396,
+   "sensed_only": 6.378675491379095
+  },
+  "1e-07/1": {
+   "exact_partial": 1.0,
+   "exact_full": 0.9686354157234354,
+   "graph_full": 0.9775780765581689,
+   "graph_kalman": 1.0110585596537054,
+   "perfect_kalman": 1.0111573839636898,
+   "sensed_only": 2.5663957777721302
+  },
+  "1e-07/2": {
+   "exact_partial": 1.0,
+   "exact_full": 0.9360234923528026,
+   "graph_full": 0.9419421404374027,
+   "graph_kalman": 1.0256767165646878,
+   "perfect_kalman": 1.026314533279559,
+   "sensed_only": 2.6343953082018663
+  }
+ },
+ "sigma": 0.001
+}
