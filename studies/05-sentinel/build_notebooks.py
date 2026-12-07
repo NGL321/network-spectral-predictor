@@ -749,9 +749,41 @@ Transfer that copies everything fails as soon as the new world is not quite the 
         code("F.s4b_table(runs)"),
         md("## Inspection report", slide=True),
         code(S4B_REPORT),
-        md("<!-- S4B_SAYS -->"),
+        md(S4B_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S4B_SAYS = r"""## What this says
+
+**Choosing among stored kinds works, and choosing costs nothing over being told.** In all nine layouts every body's largest gate names its kind, from the new layout's first run on. The springs' scales come out within 0.1% of their stiffness ratios (median; the worst layout 0.2%, with one run). From two runs on, the gated graph predicts as well as the same stored readouts told every kind and every stiffness: 7.8% against 7.7% over the exact filter with two runs, 6.4% against 6.5% with four, 6.2% against 6.2% with sixteen (main level, medians). Learning from scratch with one readout for every body sits at 400% to 550% and barely moves with more runs. One readout cannot serve two kinds of pendulum, and one weight on the messages cannot serve two stiffnesses of spring. Think of a librarian who can tell from a book's first page which shelf it belongs on: the shelving is quick and sure once there are shelves to choose from.
+
+| # | Expectation (main level) | Result |
+| --- | --- | --- |
+| 1 | With 4 runs or more, every body's kind named in at least 8 of 9 layouts | holds: 9 of 9 at 4, 8 and 16 runs (and at 1 and 2) |
+| 2 | With 4 runs, the gated graph within 1.25 times the stored kinds told every kind (median) | holds: 1.017 |
+| 3 | With 4 runs, the gated graph beats learning from scratch (median) | holds: 0.016 times its excess, lower in 9 of 9 |
+
+**The shelves set the limit, and it is high.** Told every kind, the stored readouts end 2.9% to 14.9% over the exact filter with sixteen runs (median 6.2%), where S4a's one-kind graph with a carried readout ends at 0.73%. After the run, `experiments/s4b_floor_check.py` (seed 0's three layouts) learned the kinds' readouts on the new layout itself, from all twenty of its runs, with every kind known, as S4b learns them on the home:
+
+| Layout | In place, the home's tank | In place, its own tank | S4b: carried, told the kinds, 16 runs |
+| --- | --- | --- | --- |
+| 0 · 0 | 3.52% | 3.55% | 5.20% |
+| 0 · 1 | 5.00% | 5.03% | 12.28% |
+| 0 · 2 | 4.98% | 5.10% | 7.44% |
+
+So the floor has two parts. Learning in place, this graph ends at 3.5% to 5.0% in a mixed world, five to eight times the 0.66% it reaches from twenty runs in a world of one kind (S4a's scratch, median); the tank's tuning moves that by at most 0.12%. Carrying the readouts from the home multiplies it by 1.5 to 2.5. What holds the graph back in a mixed world is not settled here. Each kind's readout is linear (S4b's graphs keep the nonlinear block off) and is solved on three bodies' rows, half of what one shared readout has; and two kinds and two stiffnesses spread the world's modes more widely for the same three ringing modes. The registered expectations compared the gated graph with the stored kinds and with scratch, so they did not ask this.
+
+**For the sentinel.** S8's world has one kind of body and one stiffness of spring, so this floor does not reach it. For later worlds, S4b shows that choosing among stored kinds is cheap and reliable (every kind named from one run), and that the stored kinds, not the choosing, decide how well the graph can do. A world of many kinds would want them learned better than here: in place, from more bodies, or with richer readouts.
+
+## Next
+
+- **S5** (from scratch: running now), then S6, S7a, S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **6 Dec, S4b**: all three seeds from the held checkout at `86d1486`. Seed 0 in 25 minutes, seed 1 in 22, seed 2 in 14 and 19 across two of the queue's two-hour chunks (the setting finished in the first was kept).
+- **6 Dec, after the run**: `experiments/s4b_floor_check.py` on seed 0's three layouts, about five and a half minutes per in-place learning, run beside S5."""
 
 
 S4B_REPORT = r"""import numpy as np

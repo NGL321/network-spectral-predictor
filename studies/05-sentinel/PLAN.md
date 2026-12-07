@@ -547,3 +547,15 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
      runs for two) and fail at the quietest (5.5), so it does not pass everything. S8's data were unseen when it was
      chosen. The registered form stays in S8's report beside the graded one, with its own result ("would hold" or
      "would fail").
+- **6 Dec, S4b ran.** Choosing among stored kinds works, and costs nothing over being told the kinds. Expectations 1
+  to 3 hold. Every body's kind is named in 9 of 9 layouts at every count of runs from one, and the springs' scales
+  come out within 0.1%. With 4 runs the gated graph is 1.017 times the stored kinds told every kind, and 0.016 times
+  scratch, which, with one readout for every body, sits at 400% to 550% over the exact filter. The registered
+  expectations did not ask about the stored kinds' own floor. Told every kind, they end 2.9% to 14.9% over the exact
+  filter with sixteen runs (median 6.2%; S4a's one-kind graph 0.73%). An inspection after the run
+  (`experiments/s4b_floor_check.py`, seed 0's three layouts) learned the kinds' readouts on the new layout itself
+  from its twenty runs, every kind known. It ended at 3.5% to 5.0% whichever tank it used, against 5.2% to 12.3%
+  carried. So a mixed world costs this graph five to eight times its one-kind floor, and carrying the stored kinds from
+  the home costs 1.5 to 2.5 times more. Which part of the graph limits it there (linear readouts solved on three bodies'
+  rows each, a wider spread of modes for the same three ringing modes) is not settled. S8's world has one kind, so it
+  does not meet this floor.
