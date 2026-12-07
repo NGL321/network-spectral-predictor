@@ -496,3 +496,21 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   lowest objective at its level, and both notebooks show where learning stops (`s2b_stops`). If S6's learner stops
   short as well, the cure the objective allows without the truth is several starts, keeping the lowest end. It would
   change S8's learner and multiply its compute, so it is not made now.
+- **6 Dec, S4a ran; a question for Noah about S8's transfer test.** Carried over, the readout makes a new layout's
+  first runs count. With one run the graph with the source's readout is at 2.3% over the exact filter where learning
+  from scratch is at 122%, and with four runs 0.96% against 2.7% (main level, median). The two meet by sixteen runs
+  (scratch 0.61%, carried 0.73%). Expectations 2 (8 of 9, the ninth a tie) and 3 (1.15) hold. Expectation 1 fails at
+  0.50 against a third; in 4 of 9 layouts the carried readout is not within reach by 16 runs. After the run I measured
+  what the carried readout is worth in the new layout's runs, as the runs scratch needs to match it (`match_runs`,
+  figures.py): 4.0, 10.2, 9.6 and 13.4 runs for its first 1, 2, 4 and 8 (main; quietest 3.0, 5.5, 6.8, 8.9). That is a
+  head start of 3 to 8 runs, not a share. Carrying the readout saves the runs the readout would have needed, while
+  both learners learn the new layout's angles from the same runs at the same rate from about eight on. A test that
+  asks for a share is decided where the curves have levelled off. The reach line (1.25 times scratch's twenty-run
+  excess, 0.46% to 1.34%) sits inside the band where every learned graph ends, so whether a layout reaches it is close
+  to chance. An inspection after the run (`experiments/s4_finetune_check.py`, seed 0's three main-level layouts)
+  learned the readout on from the carried one, with a ridge toward it cross-fitted over the new layout's runs. It was
+  better than the frozen readout at 4 of 12 points, worse at 3 and the same at 5. The carried readout's own floor is
+  not what limits it. S8's criterion 3 has expectation 1's form and will meet the same problem. My proposal,
+  for Noah to decide before S8 runs: grade criterion 3 by what the carried readout is worth at S8's smallest count of
+  runs (two), at least three times (scratch needs six or more runs to match it). The registered form would be
+  reported beside it. S4a's main level would pass (10.2 runs for two) and its quietest would not (5.5).

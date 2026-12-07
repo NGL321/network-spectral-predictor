@@ -636,9 +636,39 @@ The sentinel will meet worlds it has not seen. Most of what it knows should carr
         code("F.s4_worth(runs);"),
         md("## Inspection report", slide=True),
         code(S4_REPORT),
-        md("<!-- S4_SAYS -->"),
+        md(S4_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S4_SAYS = r"""## What this says
+
+**Carried over, the readout makes a new layout's first runs count.** With one run of the new layout, the graph with the source's readout predicts at 2.3% over the exact filter, where learning from scratch is at 122% (main level, median over nine layouts). With two runs it is 1.1% against 7.8%, with four 0.96% against 2.7%, with eight 0.80% against 1.3%. Then the two meet: with sixteen runs scratch is a little ahead (0.61% against 0.73%), and with all twenty it is at 0.66%. The carried readout also finds the springs faster: 0.034° off with two runs where scratch is 0.079° off, and 0.018° against 0.027° with four. From eight runs the angles are the same (0.024° and 0.013° at sixteen). The quietest level repeats the pattern with a smaller lead (with one run 15% against 379%, with four 5.6% against 8.1%, and scratch ahead at sixteen, 4.8% against 5.4%).
+
+**It is a head start of a few runs, not a faster pace.** After the run I asked how many of the new layout's runs the carried readout is worth: how many runs learning from scratch needs to match it (`F.match_runs`, the figure above). At the main level, scratch needs 4.0 runs to match the carried readout's first run, 10.2 to match its first two, 9.6 its first four and 13.4 its first eight (medians). The lead is roughly constant, 3 to 8 runs, whatever the count. The reason is what each learner has left to learn. The readout is the same in every layout, and the carried one was learned from twenty of the source's runs; learning it from scratch takes the new layout's runs. The angles belong to the new layout, and both learners learn them from the same runs at about the same rate once they have eight or so. So carrying the readout saves exactly the runs the readout would have needed: a fixed amount, not a share. A runner given a head start leads by the same distance all the way, so the lead is a large share of a short race and a small share of a long one.
+
+**So the registered test, which asks for a share, fails.** It asks the carried readout to come within reach (1.25 times what scratch reaches with all twenty runs) with at most a third of the runs scratch needs.
+
+| # | Expectation (main level) | Result |
+| --- | --- | --- |
+| 1 | The carried readout needs at most a third of the runs scratch needs to come within reach (median) | fails: 0.50; in 4 of 9 layouts it is not within reach by 16 runs |
+| 2 | With 4 runs, the carried readout beats scratch in at least 7 of 9 layouts | holds: 8 of 9 (the ninth a tie: 1.2893% against 1.2868%) |
+| 3 | With 16 runs, the carried readout's excess is within 1.25 times scratch's with all twenty (median) | holds: 1.15 |
+
+Expectation 1 is decided where the two curves have levelled off. The reach line sits at 0.46% to 1.34% depending on the layout, inside the band where every learned graph ends after eight runs (with sixteen runs scratch is at 0.38% to 1.22%, the carried readout at 0.24% to 1.10%). Whether a layout's carried readout gets under its line is close to chance. Even scratch's own median is no lower with twenty runs than with sixteen (0.66% against 0.61%). Measured where the curves are still steep, the carried readout is worth 4.0 times its runs with one run and 5.1 times with two, but 2.4 times with four and 1.7 with eight. At the quietest level it is worth 3.0, 2.8, 1.7 and 1.1 times.
+
+**Learning on from the carried readout does not lower where it ends.** The carried readout is held fixed, so one might expect it to stop at its own floor. An inspection after the run (`experiments/s4_finetune_check.py`, on seed 0's three main-level layouts; it reproduces the saved transfer at all fifteen points) learned the readout on from the carried one: a ridge pulls it toward the carried readout rather than toward zero, its strength cross-fitted over the new layout's runs. Against the frozen readout it did better at 4 of the 12 points from two runs on (one of them by 0.002%), worse at 3, and the same at 5, where the cross-fit kept the carried readout as it was. With sixteen runs it ended at 0.605%, 0.647% and 0.687%, against 0.727%, 0.571% and 0.687% frozen. Where the learned graphs end at this level is set by what limits all of them, not by whose readout it is: chiefly the angles' precision, since at the main level a hundredth of a degree moves the excess by tens of percent (in S0, angles 0.025° off cost 1.53 times the true axes' excess and 0.0099° off 1.09 times), and the readouts' own noise.
+
+**For the sentinel.** S8's transfer test (its criterion 3) has expectation 1's form: the runs each learner needs to come within 1.25 times the scratch graph's excess on all twenty, at most a third. By S4a it will be decided where the curves have levelled off, and so close to chance. A form that matches what a carried readout does is what it is worth at S8's smallest count of runs (two): at least three times, meaning scratch needs at least six runs to match it. S4a's main level would pass that (10.2 runs for two) and its quietest would not (5.5). The choice is Noah's, before S8 runs.
+
+## Next
+
+- **S4b** (choosing among stored kinds: running now), then S5, S6, S7a, S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **6 Dec, S4a**: all three seeds from the held checkout at `86d1486`. Seed 0 in 41 minutes. Seed 1 in 49, across two of the queue's two-hour chunks (the five settings finished in the first were kept). Seed 2 in 52, slowed by the check below running beside it.
+- **6 Dec, after the run**: `experiments/s4_finetune_check.py` on seed 0's three main-level layouts. The measure of what the carried readout is worth (`F.match_runs`, `F.s4_worth`) was defined after the run, on seeds 0 and 1."""
 
 
 S4_REPORT = r"""import numpy as np
@@ -704,7 +734,7 @@ def s4b():
 
 Transfer that copies everything fails as soon as the new world is not quite the old one. Selective transfer reuses each piece where it fits: here, which stored kind each body is, and how stiff each spring is."""),
         headers("Part 3, rung 4b: S0's graph on S0's layouts, with bodies and springs of two kinds each.",
-                PART2 + " S4a: a readout carries to a new layout.", SENTINEL,
+                PART2 + " S4a: a carried readout is a head start of a few runs.", SENTINEL,
                 "A gate per vertex among stored readouts and a scale per edge, learned from a few runs, against the "
                 "same readouts told the kinds and against learning from scratch."),
         setup_cell("s4b", IMPORTS),
