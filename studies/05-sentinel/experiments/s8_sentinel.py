@@ -213,7 +213,9 @@ def learn_graph(p, st, Ych, Uact, train, fit, val, folds, b, T, tank_mus, prior,
     copies = np.ones(2 * nb, bool)
     copies[-2:] = False
     complete_ = [v for v in range(nb - 1) if not any(v in e and nb - 1 in e for e in kept)]
-    if not complete_:
+    # no graph to learn: no spring kept (a reading of very few runs can keep none; added 7 Dec, after S8's first
+    # transfer stopped there), or no body whose every spring leads to a sensed one
+    if not kept or not complete_:
         return None, None, kept, scores, Yslots, Uslots
     g1 = pg.Graph.make(pg.Spec.build(nb, kept, "diff", 2, p["r"], 0), nb, 2, T, np.random.default_rng(0),
                        p["reservoir"], tank_mus, share=p["share"], split=p["split"], hops=1, send="now",
@@ -307,7 +309,8 @@ def setting(cfg, seed, k, q):
         return out
 
     if gs is None:
-        row["failed"] = "every sensed body is joined to the hidden one: no complete data for the readout"
+        row["failed"] = ("the reading kept no spring" if not kept else
+                         "every sensed body is joined to the hidden one: no complete data for the readout")
         return row, {}
     pred, lg_s, prof_s = predict_through(gs, Ycs, Uslots[train_all], Yslots[test], Uslots[test], copies, prior, b)
     row["scratch"] = {"sensed": err_ch(to_channels(pred))}
@@ -403,6 +406,12 @@ def transfer(cfg, seed, k, q, source, target_row):
         # from scratch on m runs
         gs, Ycs, kept, _, Yslots, Uslots = learn_graph(p, st, Y_m, U_m, tr, fit_m, val_m, folds_m, b, T,
                                                        tuple(tank.mus) + (0j,), prior)
+        # no spring kept: nothing to learn through and nothing to carry the readout onto, so the point fails, as a
+        # wrong count does (added 7 Dec)
+        if not kept:
+            curve.append({**row, "failed": "the reading kept no spring"})
+            print(f"  layout {k}, {m} runs: the reading kept no spring", flush=True)
+            continue
         if gs is not None:
             pred, _, _ = predict_through(gs, Ycs, Uslots[tr], Yslots[tests], Uslots[tests], copies, prior, b)
             row["scratch"] = {"over_exact_partial": excess(pred), "seconds": time.time() - t0}

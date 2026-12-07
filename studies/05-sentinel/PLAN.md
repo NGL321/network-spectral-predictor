@@ -630,3 +630,12 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   13 of 27 runs: what helped was resonance, as the test seed had shown. Against the same run left quiet, pushes at
   the world's frequencies raised the swing's mean square by 6% to 15% (median, run by run), white pushes by 1% to 3%.
   S8 learns from S3's white pushes, as registered.
+- **7 Dec, S8 stopped in its first transfer; a guard added.** On its first two runs, seed 6's first layout was read
+  with the one hidden body counted, but S1's selection kept no spring, and a graph without edges was not handled (an
+  exception in `pgraph.filt`). Such a point now fails, as a wrong count does: there is no spring to learn through and
+  none to carry the readout onto, so where it is the carried readout's first count, criterion 3 counts the layout as
+  failed, as written for a wrong count before S8 ran. The same guard names the failure if a setting keeps no spring.
+  Nothing else changed. S8 restarts from the commit that adds the guard. A setting saved at another commit is not
+  reused (its stamp names the code), so seed 6's three settings, run at `2b6d8d8` before the stop, run again; their
+  rows are compared with the first ones. S9c runs S8's code, so its checkout moves to the same commit (since
+  `aad88ce` only inspection scripts were added).
