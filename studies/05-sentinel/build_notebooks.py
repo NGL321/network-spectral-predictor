@@ -607,7 +607,11 @@ Each of the seed's three layouts is a target once; its source is the seed's next
 | from scratch | everything: S0's learner on the $n$ runs alone (the closed-form start, Adam on the energy cross-fitted over as many parts as divide $n$; with one run, the closed-form start with a linear readout) |
 | transfer | only the angles: the source's readout and tanks held fixed, the angles from the closed-form start, then L-BFGS on the vertices' energy over all $n$ runs (nothing is solved on them, so none is held out) |
 
-The data each needs: the fewest runs at which its excess is within 1.25 times what learning from scratch reaches with all 20. The sentinel's test asks that a new layout take at most a third of the data learning from scratch takes."""
+The data each needs: the fewest runs at which its excess is within 1.25 times what learning from scratch reaches with all 20. The sentinel's test asks that a new layout take at most a third of the data learning from scratch takes.
+
+**Expectations, registered before the run** (`PLAN.md`), over the nine layouts at the main level: (1) carried over, the readout comes within reach with at most a third of the runs learning from scratch needs (median); (2) with 4 runs, the carried readout beats learning from scratch in at least 7 of 9 layouts; (3) with 16 runs, the carried readout's excess is within 1.25 times what learning from scratch reaches with all 20 (median).
+
+**How (1) is counted** (as S8's test counts it, written before either ran): scratch with all 20 runs is within reach by definition, so a scratch curve that has not reached by 16 runs needs more than 16 and at most 20, and the ratio is then a range; a carried readout that has not reached by 16 runs counts as a failure."""
 
 
 def s4():
@@ -626,9 +630,46 @@ The sentinel will meet worlds it has not seen. Most of what it knows should carr
         code('runs = F.ensure_results("s4")'),
         md("## Data against error", slide=True),
         code('F.s4_curve(runs, ["scratch", "transfer"], "A new layout: transfer against learning from scratch");'),
+        md("## Layout by layout", slide=True),
+        code("F.s4_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S4_REPORT),
         md("<!-- S4_SAYS -->"),
         code("F.log(runs)"),
     ]
+
+
+S4_REPORT = r"""import numpy as np
+exp = runs[0]["dir"].parent.name
+total = int(runs[0]["meta"]["config"][exp]["train_runs"])
+rep = []
+for q in F.levels(runs):
+    lvl, main = F.level_name(runs, q), F.level_name(runs, q) == "main"
+    tag = "main" if main else "quietest; reported"
+    rs_ = F.rows(runs, q)
+    # (1) the sentinel's test (3): runs carried ÷ runs from scratch; scratch that has not reached by 16 runs needs
+    # more than 16 and at most all 20, so the ratio is then a range (as S8's test grades it)
+    b = F.need_ratios(rs_, "transfer", total)
+    mlo, mhi = float(np.median([x for x, _ in b])), float(np.median([y for _, y in b]))
+    late = sum(not F.runs_need(t, "scratch", total)[1] for t in rs_)
+    st = ("in" if mhi <= 1 / 3 else ("out" if mlo > 1 / 3 else None)) if main else None
+    shown = f"{mhi:.3f}" if mlo == mhi else f"between {mlo:.3f} and {mhi:.3f}"
+    never = sum(np.isinf(y) for _, y in b)
+    rep.append({"characteristic": f"(1) Runs the carried readout needs ÷ scratch's, to come within reach ({tag}, median)",
+                "nominal": "≤ 1/3" if main else "—",
+                "actual": f"{shown} ({len(b)} layouts; carried not within reach by 16 runs in {never}, counted as "
+                          f"failures; scratch only after 16 in {late})",
+                "tolerance": "—", "status": st})
+    at = lambda t, m, arm: next(c[arm]["over_exact"] for c in t["curve"] if c["runs"] == m)
+    wins = sum(at(t, 4, "transfer") < at(t, 4, "scratch") for t in rs_)
+    rep.append({"characteristic": f"(2) With 4 runs, carried beats scratch ({tag})", "nominal": "≥ 7 of 9" if main else "—",
+                "actual": f"{wins} of {len(rs_)}", "tolerance": "—",
+                "status": ("in" if wins >= 7 else "out") if main else None})
+    r16 = float(np.median([(at(t, 16, "transfer") - 1) / (t["scratch_all"] - 1) for t in rs_]))
+    rep.append({"characteristic": f"(3) With 16 runs, carried excess ÷ scratch's with all {total} ({tag}, median)",
+                "nominal": "≤ 1.25" if main else "—", "actual": f"{r16:.3f}", "tolerance": "—",
+                "status": ("in" if r16 <= 1.25 else "out") if main else None})
+viz.inspection_report(rep, title="S4a against its registered expectations (main level graded)")"""
 
 
 S4B_QUESTION = r"""## The question
@@ -662,9 +703,41 @@ Transfer that copies everything fails as soon as the new world is not quite the 
         code('runs = F.ensure_results("s4b")'),
         md("## Data against error", slide=True),
         code('F.s4_curve(runs, ["scratch", "gated", "oracle"], "Mixed kinds: gating stored readouts");'),
+        md("## Layout by layout", slide=True),
+        code("F.s4b_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S4B_REPORT),
         md("<!-- S4B_SAYS -->"),
         code("F.log(runs)"),
     ]
+
+
+S4B_REPORT = r"""import numpy as np
+rs_ = F.rows(runs)
+at = lambda t, m: next(c for c in t["curve"] if c["runs"] == m)
+ex = lambda t, m, arm: at(t, m)[arm]["over_exact"] - 1
+rep = []
+# (1) with 4 runs or more, every body's kind named in at least 8 of 9 layouts: at each of 4, 8 and 16 runs
+counts = {m: sum(at(t, m)["gated"]["kinds_right"] == len(t["body_kind"]) for t in rs_) for m in (4, 8, 16)}
+rep.append({"characteristic": "(1) Every body's kind named by its largest gate, with 4 · 8 · 16 runs",
+            "nominal": "≥ 8 of 9 at each", "actual": " · ".join(f"{v} of {len(rs_)}" for v in counts.values()),
+            "tolerance": "—", "status": "in" if min(counts.values()) >= 8 else "out"})
+r2 = float(np.median([ex(t, 4, "gated") / ex(t, 4, "oracle") for t in rs_]))
+rep.append({"characteristic": "(2) With 4 runs, gated excess ÷ the stored kinds told every kind (median)",
+            "nominal": "≤ 1.25", "actual": f"{r2:.3f}", "tolerance": "—", "status": "in" if r2 <= 1.25 else "out"})
+r3 = float(np.median([ex(t, 4, "gated") / ex(t, 4, "scratch") for t in rs_]))
+w3 = sum(ex(t, 4, "gated") < ex(t, 4, "scratch") for t in rs_)
+rep.append({"characteristic": "(3) With 4 runs, gated excess ÷ scratch's (median)", "nominal": "< 1",
+            "actual": f"{r3:.3f} (gated lower in {w3} of {len(rs_)})", "tolerance": "—",
+            "status": "in" if r3 < 1 else "out"})
+# reported: the springs' scales, and the kinds with fewer runs
+se = float(np.median([at(t, 4)["gated"]["scale_error"] for t in rs_]))
+rep.append({"characteristic": "Springs' scales with 4 runs: median relative error (median over layouts; reported)",
+            "nominal": "—", "actual": f"{100 * se:.1f}%", "tolerance": "—", "status": None})
+few = {m: sum(at(t, m)["gated"]["kinds_right"] == len(t["body_kind"]) for t in rs_) for m in (1, 2)}
+rep.append({"characteristic": "Every kind named with 1 · 2 runs (reported)", "nominal": "—",
+            "actual": " · ".join(f"{v} of {len(rs_)}" for v in few.values()), "tolerance": "—", "status": None})
+viz.inspection_report(rep, title="S4b against its registered expectations")"""
 
 
 # --------------------------------------------------------------------------------------------------- S5

@@ -671,6 +671,76 @@ def s4_curve(runs, arms, title, key="over_exact"):
     return fig
 
 
+def runs_need(t, arm, total):
+    """The runs an arm needs to come within reach, and whether that is a bound: (runs, exact?). Scratch on all of
+    the layout's runs is within reach by definition, so a scratch curve that never reaches needs more than its last
+    point and at most `total`."""
+    need = t["runs_needed"][arm]
+    if need is not None:
+        return need, True
+    last = max(c["runs"] for c in t["curve"] if c["runs"] < total)      # S4a's curve also holds scratch's all
+    return (last, False) if arm == "scratch" else (None, False)
+
+
+def need_ratios(rows_, arm, total):
+    """Per layout, the runs `arm` needs over the runs scratch needs, as (low, high) bounds: equal when scratch
+    reached on its curve; (arm / total, arm / last point) when it had not; infinite when `arm` never reached."""
+    out = []
+    for t in rows_:
+        mc, _ = runs_need(t, arm, total)
+        ms, exact = runs_need(t, "scratch", total)
+        if mc is None:
+            out.append((float("inf"), float("inf")))
+        elif exact:
+            out.append((mc / ms, mc / ms))
+        else:
+            out.append((mc / total, mc / ms))
+    return out
+
+
+def s4_table(runs, arm="transfer"):
+    """Layout by layout, both levels: what scratch reaches with every run, the runs each needs to come within reach
+    of it, and the two registered comparisons (4 runs; 16 runs against scratch's with every run)."""
+    exp = runs[0]["dir"].parent.name
+    total = int(runs[0]["meta"]["config"][exp]["train_runs"])
+    reach = float(runs[0]["meta"]["config"][exp]["reach"])
+    lines = [(f"| Level | Seed · layout (source) | Scratch, all {total} runs | Reach (×{reach:g}) | Runs needed: scratch · "
+              "carried | 4 runs: scratch · carried | 16 runs: carried ÷ scratch's all |"), "|---" * 7 + "|"]
+    for q in levels(runs):
+        for r in runs:
+            for t in r["metrics"]["rows"]:
+                if float(t["q"]) != q:
+                    continue
+                ref = 100 * (t["scratch_all"] - 1)
+                at = {c["runs"]: c for c in t["curve"]}
+                parts = []
+                for a in ("scratch", arm):
+                    m, exact = runs_need(t, a, total)
+                    parts.append("> 16" if m is None else (f"{m}" if exact else f"> {m}"))
+                four = (f"{viz.fmt(100 * (at[4]['scratch']['over_exact'] - 1), 3)}% · "
+                        f"{viz.fmt(100 * (at[4][arm]['over_exact'] - 1), 3)}%")
+                sixteen = viz.fmt((at[16][arm]["over_exact"] - 1) / (t["scratch_all"] - 1), 3)
+                lines.append(f"| {level_name(runs, q)} | {seed_of(r)} · {t['layout']} ({t['source']}) | "
+                             f"{viz.fmt(ref, 3)}% | {viz.fmt(reach * ref, 3)}% | {' · '.join(parts)} | {four} | "
+                             f"{sixteen} |")
+    return Markdown("\n".join(lines))
+
+
+def s4b_table(runs):
+    """Layout by layout: how many bodies' kinds the gates name at each count of runs, the springs' scales' error,
+    and the three arms' excess with 4 runs."""
+    lines = [("| Seed · layout | Kinds named with 1 · 2 · 4 · 8 · 16 runs | Scales' error, 4 runs | "
+              "4 runs: gated · told the kinds · scratch |"), "|---" * 4 + "|"]
+    for r in runs:
+        for t in r["metrics"]["rows"]:
+            at = {c["runs"]: c for c in t["curve"]}
+            named = " · ".join(f"{at[m]['gated']['kinds_right']}" for m in sorted(at)) + f" (of {len(t['body_kind'])})"
+            ex = " · ".join(f"{viz.fmt(100 * (at[4][a]['over_exact'] - 1), 3)}%" for a in ("gated", "oracle", "scratch"))
+            lines.append(f"| {seed_of(r)} · {t['layout']} | {named} | {viz.fmt(100 * at[4]['gated']['scale_error'], 3)}% | "
+                         f"{ex} |")
+    return Markdown("\n".join(lines))
+
+
 # --------------------------------------------------------------------------------------------------- S7
 
 S7_ARMS = {"open": "no pushes", "lqg_16": "true model, 16 ticks ahead", "graph_16": "graph, 16 ticks ahead",
@@ -1218,16 +1288,7 @@ def s8_criteria(runs):
     return runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["criteria"]
 
 
-def s8_need(t, arm, total):
-    """The runs an arm needs to come within reach, and whether that is a bound: (runs, exact?). Scratch on all of
-    the layout's runs is within reach by definition, so a scratch curve that never reaches needs more than its last
-    point and at most `total`."""
-    need = t["runs_needed"][arm]
-    if need is not None:
-        return need, True
-    last = max(c["runs"] for c in t["curve"])
-    return (last, False) if arm == "scratch" else (None, False)
-
+s8_need = runs_need       # S4a's rule, shared
 
 def s8_test(runs):
     """The sentinel's test, layout by layout. Left: (1) the scratch graph's excess over the exact filter given the
