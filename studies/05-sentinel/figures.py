@@ -562,7 +562,7 @@ def s2b_angles(runs):
     """The hidden bodies' springs: their angle error at the start, round by round through the filter, and after the
     completed runs are learned; one line per layout."""
     qs, hs = s2_levels(runs), s2_hidden_counts(runs)
-    fig, axes = plt.subplots(1, len(hs), figsize=(13, 3.8), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, len(hs), figsize=(13, 4.4), sharey=True, squeeze=False)
     for j, h in enumerate(hs):
         ax = axes[0, j]
         for q, col in zip(qs, (C["nominal"], C["spring"])):
@@ -578,9 +578,67 @@ def s2b_angles(runs):
         ax.set_title(f"{h} never sensed", fontsize=10)
         ax.set_xlabel("start, rounds through the filter, then learned on the completed runs")
         ax.legend(fontsize=8.5, frameon=False)
-    axes[0, 0].set_ylabel("hidden bodies' springs: median angle error (°, log)")
+    axes[0, 0].set_ylabel("hidden bodies' springs:\nmedian angle error (°, log)")
     fig.suptitle("How the hidden springs' angles are found", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
+    return fig
+
+
+def learner_stops(runs, q, arm="through_filter"):
+    """Each setting at level q where S2b's learner ran: (row, where it stopped over the lowest end at this level).
+    Where it stopped is the last round's objective; the lowest end is the least of them over the level's settings."""
+    sel = [row for row in rows(runs, q) if arm in row["arms"] and "history" in row["arms"][arm]]
+    ends = [[st["sensed_error"] for st in row["arms"][arm]["history"] if "sensed_error" in st][-1][1] for row in sel]
+    return [(row, e / min(ends) - 1) for row, e in zip(sel, ends)] if ends else []
+
+
+def s2b_stops(runs, arm="through_filter"):
+    """Where learning through the filter stops (S2b's learner; `arm` names the row's arm that ran it). Left panels:
+    the objective (the sensed copies' one-step error through the graph's own filter, the readout and gains recomputed
+    at the angles) at the start of each round, over the lowest any setting at that level ended at; one line per
+    setting, coloured by whether it stopped within 10% of that lowest end. Right: where it stopped against how well
+    the learned graph then predicts the sensed bodies of the test runs."""
+    qs = s2_levels(runs)
+    fig, axes = plt.subplots(1, len(qs) + 1, figsize=(14, 4.3), squeeze=False,
+                             gridspec_kw={"width_ratios": [1] * len(qs) + [1.15]})
+    hmark = {1: "o", 2: "s"}
+    for j, q in enumerate(qs):
+        ax = axes[0, j]
+        stops = learner_stops(runs, q, arm)
+        near = 0
+        for row, x in stops:
+            t = [st["sensed_error"] for st in row["arms"][arm]["history"] if "sensed_error" in st]
+            floor = t[-1][1] / (1 + x)
+            near += x <= 0.10
+            v = [100 * (e0 / floor - 1) for e0, _ in t] + [100 * x]
+            ax.plot(range(len(v)), v, color=C["in"] if x <= 0.10 else C["out"], alpha=0.65, lw=1.2,
+                    ls="-" if len(row["hidden"]) == 1 else (0, (4, 2)))
+            axes[0, -1].scatter(100 * x, 100 * (row["arms"][arm]["over_exact_partial"] - 1),
+                                marker=hmark[len(row["hidden"])], s=30, alpha=0.8,
+                                color=C["nominal"] if q == max(qs) else C["near"])
+        ax.set_yscale("symlog", linthresh=1.0)
+        ax.set_xlabel("round through the filter (last point: where it stopped)")
+        ax.set_title(f"{'Main' if q == max(qs) else 'Quietest'} level: {near} of {len(stops)} settings stop "
+                     "within 10% of the lowest end", fontsize=10)
+    axes[0, 0].set_ylabel("objective over the lowest end at its level (%)")
+    handles = [axes[0, 0].plot([], [], color=C["in"] if ok else C["out"], label=lab)[0]
+               for ok, lab in ((True, "stopped within 10% of the lowest end"), (False, "stopped above it"))]
+    handles += axes[0, 0].plot([], [], color=C["muted"], ls=(0, (4, 2)), label="two never sensed")
+    fig.legend(handles=handles, fontsize=8.5, frameon=False, loc="lower left", ncol=3, bbox_to_anchor=(0.04, 0.0))
+    ax = axes[0, -1]
+    ax.set_xscale("symlog", linthresh=1.0)
+    ax.set_yscale("log")
+    ax.set_xlabel("where it stopped: objective over the level's lowest end (%)")
+    ax.set_ylabel("test runs: sensed bodies' excess over\nthe exact partial filter (%)")
+    for q in qs:
+        ax.scatter([], [], color=C["nominal"] if q == max(qs) else C["near"], s=30,
+                   label="main level" if q == max(qs) else "quietest level")
+    for h, m in hmark.items():
+        ax.scatter([], [], color=C["muted"], marker=m, s=30, label=f"{h} never sensed")
+    ax.legend(fontsize=8, frameon=False, loc="lower right")
+    ax.set_title("Where it stops decides how well it predicts", fontsize=10)
+    fig.suptitle("Learning through the filter ends in one of two places", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     return fig
 
 

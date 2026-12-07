@@ -482,3 +482,17 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   damped world (the true axes do); learning its angles is what friction makes hard, as S9a's fits suggested. If the
   full run agrees, expectations 1 to 3 fail at 0.3/s. The setting took 28 minutes and peaked at 1.7 GB; alone and at
   full size it should take about 5 minutes and 3.4 GB, so S9b should take about three hours.
+- **6 Dec, S2b ran; S6's report gains two reported lines before S6 runs.** Learning through the filter splits. With
+  one body never sensed, at the main level, 5 of 9 layouts end as good as S2a's graph (1.010 to 1.024 times the exact
+  partial filter, the hidden springs within 0.02°) and 4 at 2.7 to 3.1 times (the hidden springs 42° to 69° off); with
+  two, 1 of the 7 layouts where it could start succeeds, at each level. The registered medians for one body hidden
+  pass at the worst success, the fifth of nine. An inspection after the run (`experiments/s2b_objective_check.py`)
+  evaluated the objective at the true axes in every setting: all 11 successes stopped at that value (within 0.1%, one
+  at 2.4%) and all 21 failures 17% to 52% above it. The search settles in higher valleys, and neither the start's
+  angles nor its objective tell which setting will. S6 and S8 learn this way from the completed time-symmetric fit's
+  angles, and S6 runs these same settings, so it shows whether a better start is enough; S8 runs after it. S6's
+  expectation 3 compares it with S2b's graph, whose failures flatter S6 in their layouts. Its report therefore also
+  gives, not graded, the same ratio against S2a's graph and how many settings each learner left within 10% of the
+  lowest objective at its level, and both notebooks show where learning stops (`s2b_stops`). If S6's learner stops
+  short as well, the cure the objective allows without the truth is several starts, keeping the lowest end. It would
+  change S8's learner and multiply its compute, so it is not made now.

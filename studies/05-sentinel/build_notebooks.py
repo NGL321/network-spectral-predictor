@@ -525,9 +525,11 @@ S2a showed the graph can track bodies it no longer senses, given a graph learned
         code("F.s2b_arms(runs);"),
         md("## How the hidden springs are found", slide=True),
         code("F.s2b_angles(runs);"),
+        md("## Where learning stops", slide=True),
+        code("F.s2b_stops(runs);"),
         md("## Inspection report", slide=True),
         code(S2B_REPORT),
-        md("<!-- S2B_SAYS -->"),
+        md(S2B_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -553,7 +555,43 @@ rep.append({"characteristic": "Hidden body's springs, median angle error (main, 
 rat = float(np.median([r["arms"]["through_filter"]["sensed"] / r["arms"]["privileged"]["sensed"] for r in ran1]))
 rep.append({"characteristic": "Never sensed ÷ learned with every body sensed (main, one hidden, median)", "nominal": "≤ 1.3",
             "actual": f"{rat:.3f}", "tolerance": "—", "status": "in" if rat <= 1.3 else "out"})
+# reported, not graded (after the run): how many settings the learner left near the lowest objective at this level
+for h in (1, 2):
+    st = [x for row, x in F.learner_stops(runs, qm) if len(row["hidden"]) == h]
+    rep.append({"characteristic": f"Stopped within 10% of the lowest objective at this level, {h} hidden (main; "
+                "reported)", "nominal": "—", "actual": f"{sum(x <= 0.10 for x in st)} of {len(st)} where it ran",
+                "tolerance": "—", "status": None})
 viz.inspection_report(rep, title="S2b against its registered expectations")"""
+
+S2B_SAYS = r"""## What this says
+
+**Learning through its own filter, the graph either finds a body it never senses or it does not, with little between.** With one body never sensed, at the main level, 5 of 9 layouts end with the graph's own filter at 1.010 to 1.024 times the exact partial filter's error. That is as good as S2a's graph, which was learned while it sensed every body (1.008 to 1.022 in the same layouts), and the hidden body's springs end 0.003° to 0.017° off. The other 4 end at 2.7 to 3.1 times, the hidden springs 42° to 69° off. The quietest level splits the same way (4 of 9 at 1.08 to 1.12 times, 5 at 3.9 to 7.9). With two never sensed, the learner could start in 7 of 9 layouts and found both bodies in 1 of them, at each level.
+
+**The registered medians pass by one layout.** A median of nine is the fifth best. Five layouts succeeded, so expectations 1 to 3 hold for one body never sensed, each at its worst success; one more failure and all three would have failed. I registered medians, and a split this sharp is better registered as a count.
+
+| # | Expectation (main level) | Result |
+| --- | --- | --- |
+| 1 | One never sensed: within 1.5 times the exact partial filter's error (median) | holds: 1.024; 4 of 9 layouts end at 2.7 to 3.1 |
+| 1 | Two never sensed: within 2 times (median; where it cannot start counts as a failure) | fails: 2.72 (2.70 over the 7 where it ran) |
+| 2 | One never sensed: the hidden body's springs within 2° (median) | holds: 0.017°; 4 of 9 end 42° to 69° off |
+| 3 | One never sensed: at most 1.3 times the error of S2a's graph | holds: 1.009; 4 of 9 at 2.7 to 3.1 |
+
+**The objective is right; the search stops short of it.** The angles learn from the sensed bodies' one-step error through the graph's own filter, with the readout and the filter's gains recomputed at the angles. After the run I evaluated that objective at the springs' true axes in every setting (`experiments/s2b_objective_check.py`; it reproduces every setting's recorded start to four digits). There it is 1.13 to 1.18 sense-noise variances at the main level (1.04 to 1.08 at the quietest). All 11 settings that succeeded stopped at their true axes' value, within 0.1% (one at 2.4%). All 21 that failed stopped 17% to 52% above it. So the lowest valley is at the true axes, and the failing searches settled in higher ones. Picture a ball let go on a hillside with several hollows: it rolls into whichever one its first slope leads to, however deep the others are.
+
+**Where it starts does not tell where it ends.** S2b's start (the sensed bodies' own graph fitted in closed form, then the largest direction of each sensed end's unexplained motion) is far off everywhere: in every setting some spring starts 38° to 89° off, sensed springs included. Successes start no closer than failures. One success began with its three hidden springs 32° to 40° off, one failure with its four 3° to 50° off. The objective at the start does not separate them either (successes 19% to 35% above the true axes' value, failures 18% to 140%). One pattern, from few layouts: when the hidden body has four springs, only one sensed body has every spring leading to a sensed body, so the readout is solved on that body's two tilts alone. Both such layouts failed at both levels (4 settings); with two or more such bodies, 9 of 14 one-hidden settings succeeded.
+
+**A round is not a descent.** Each round moves the angles with the filter's gains held fixed, then recomputes the gains, and the recomputed objective can rise. In one failing layout the sensed springs went from 4°–12° off after the first round to 41°–78° by the sixth, and the objective then rose through the last six rounds (1.62 to 1.70 sense-noise variances). In the main level's one success with two never sensed, the objective climbed to more than four times the true axes' value before falling to it.
+
+**For the sentinel.** S6 and S8 learn through the filter in this same way, but they start from the completed time-symmetric fit (S5's reading), whose angles should start near the true axes, not from S2b's start. S6 runs these same settings, so it will show whether a better start is enough; S8 runs after it. S6's expectation 3 compares it with S2b's graph, and S2b's failures would flatter S6 in their layouts. So, registered before S6 runs, its report also gives the same ratio against S2a's graph, and how many settings each learner left within 10% of the lowest objective at its level (both reported, not graded). If S6's learner stops short too, the objective can choose the cure without knowing the truth: learn from several starts and keep the one whose objective ends lowest. In S2b no failure ended within 17% of where the successes did.
+
+## Next
+
+- **S4a** (a new layout, the readout carried over: running now), then S4b, S5, S6, S7a, S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **6 Dec, S2b**: all three seeds from the held checkout at `2b6d8d8`. Seed 0 in 22 minutes, seed 1 in 60, seed 2 in 38 and 37 across two of the queue's two-hour chunks (the three settings finished in the first were kept; the one it cut off was rerun).
+- **6 Dec, after the run**: `experiments/s2b_objective_check.py` evaluated the objective at S2b's start and at the true axes in every setting, from the commit that adds it."""
 
 
 # --------------------------------------------------------------------------------------------------- S4
@@ -743,6 +781,8 @@ The sentinel will not sense everything it has to model. Here it gets some bodies
         md("## Predicting through the band", slide=True),
         code("F.s6_arms(runs, runs_s2b);"),
         code("F.s6_table(runs, runs_s2b)"),
+        md("## Where learning stops", slide=True),
+        code('F.s2b_stops(runs, arm="scratch");'),
         md("## Inspection report", slide=True),
         code(S6_REPORT),
         md("<!-- S6_SAYS -->"),
@@ -776,6 +816,19 @@ med = float(np.median(ratio)) if ratio else float("nan")
 rep.append({"characteristic": "From scratch ÷ told the structure (S2b), excess, one hidden (main, median)",
             "nominal": "≤ 1.25", "actual": f"{med:.3f} ({len(ratio)} layouts)", "tolerance": "—",
             "status": "in" if ratio and med <= 1.25 else "out"})
+# Reported beside it, not graded (registered after S2b ran, before S6 did; PLAN.md): S2b's learner stopped short in
+# some layouts, where the ratio above flatters S6, so the same ratio against S2a's graph (learned with every body
+# sensed), and how often each learner stopped near the lowest objective at this level.
+priv = [F.s6_excess(row, told, "scratch") / (told["arms"]["privileged"]["over_exact_partial"] - 1) for row, told in ran
+        if told is not None and told["arms"]["privileged"]["over_exact_partial"] > 1]
+rep.append({"characteristic": "From scratch ÷ S2a's graph (every body sensed in training), excess, one hidden "
+            "(main, median; reported)", "nominal": "—", "tolerance": "—", "status": None,
+            "actual": f"{np.median(priv):.3f} ({len(priv)} layouts)" if priv else "—"})
+for name, rr, arm in (("from scratch", runs, "scratch"), ("S2b, told the structure", runs_s2b, "through_filter")):
+    st = [x for row, x in F.learner_stops(rr, qm, arm) if len(row["hidden"]) == 1]
+    rep.append({"characteristic": f"Learning through the filter ({name}) stopped within 10% of the lowest objective "
+                "at this level, one hidden (main; reported)", "nominal": "—", "tolerance": "—", "status": None,
+                "actual": f"{sum(x <= 0.10 for x in st)} of {len(st)}"})
 beats = sum(row["arms"]["scratch"]["sensed"] < row["arms"]["sensed_only"]["sensed"] for row, _ in ran)
 rep.append({"characteristic": "From scratch beats the sensed bodies' own graph, one hidden (main)",
             "nominal": f"{n} of {n}", "actual": f"{beats} of {n}", "tolerance": "—", "status": "in" if beats == n else "out"})
