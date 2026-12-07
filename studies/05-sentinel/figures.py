@@ -5,6 +5,7 @@ Vocabulary as elsewhere: *actual* = the generated world, *nominal* = a model's p
 
 from __future__ import annotations
 
+import itertools
 import json
 import warnings
 from pathlib import Path
@@ -696,6 +697,67 @@ def need_ratios(rows_, arm, total):
         else:
             out.append((mc / total, mc / ms))
     return out
+
+
+def match_runs(t, arm, m):
+    """The runs scratch needs to match what `arm` reaches with m runs: the first place scratch's curve (its 20-run
+    point included) comes down to that excess, interpolated in log runs and log excess between its points. Returns
+    (runs, exact?): (last point, False) when scratch never comes down to it, meaning more than that."""
+    target = next(c[arm]["over_exact"] for c in t["curve"] if c["runs"] == m) - 1
+    pts = [(c["runs"], c["scratch"]["over_exact"] - 1) for c in sorted(t["curve"], key=lambda c: c["runs"])]
+    if pts[0][1] <= target:
+        return pts[0][0], True
+    for (n0, e0), (n1, e1) in itertools.pairwise(pts):
+        if e1 <= target:
+            f = (np.log(e0) - np.log(target)) / (np.log(e0) - np.log(e1))
+            return float(np.exp(np.log(n0) + f * (np.log(n1) - np.log(n0)))), True
+    return pts[-1][0], False
+
+
+def s4_worth(runs, arm="transfer", label="carried readout"):
+    """How many of the new layout's runs the carried readout is worth: for each count of runs it learned from, the
+    runs learning from scratch needs to match it (faint: layouts; solid: the median; triangles: scratch had not matched
+    it by its last point). Above the dashed line the carried readout saves data; above the dotted one, by 3 times."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(6.2 * len(qs), 4.3), squeeze=False)
+    for ax, q in zip(axes[0], qs):
+        rs_ = rows(runs, q)
+        counts = sorted({c["runs"] for t in rs_ for c in t["curve"] if arm in c})
+        top = max(c["runs"] for t in rs_ for c in t["curve"])
+        med = []
+        for i, m in enumerate(counts):
+            vals = [match_runs(t, arm, m) for t in rs_]
+            xs = m * np.exp(np.linspace(-0.12, 0.12, len(vals)))
+            for x, (v, exact) in zip(xs, vals):
+                if exact:
+                    ax.scatter(x, v, s=16, color=C["nominal"], alpha=0.45, lw=0)
+                else:
+                    ax.scatter(x, top * 1.18, s=26, marker="^", color=C["nominal"], alpha=0.45, lw=0)
+            med.append(float(np.median([v if exact else np.inf for v, exact in vals])))
+        fin = [(m, v) for m, v in zip(counts, med) if np.isfinite(v)]
+        ax.plot(*zip(*fin), "-o", color=C["nominal"], lw=2, ms=5, label=f"{label}: median")
+        for m, v in zip(counts, med):
+            if not np.isfinite(v):                       # more than half the layouts not matched by scratch
+                ax.scatter(m, top * 1.18, s=60, marker="^", color=C["nominal"], zorder=3)
+        xx = np.array([0.8, 20])
+        ax.plot(xx, xx, "--", color=C["muted"], lw=1, label="worth its own runs (no saving)")
+        ax.plot(xx, 3 * xx, ":", color=C["muted"], lw=1.2, label="worth 3 times its runs (the sentinel's mark)")
+        ax.axhline(top, color=C["off"], lw=0.8)
+        ax.text(0.85, top * 1.05, f"scratch with all {top} runs", fontsize=8, color=C["muted"], va="bottom")
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log", base=2)
+        ax.set_xlim(0.8, 20)
+        ax.set_ylim(0.8, top * 1.4)
+        ax.set_xticks(counts, [str(m) for m in counts])
+        ax.set_yticks([1, 2, 4, 8, 16], ["1", "2", "4", "8", "16"])
+        ax.minorticks_off()
+        ax.set_xlabel("the new layout's runs the carried readout learned from")
+        ax.set_ylabel("runs scratch needs to match it (log)")
+        ax.set_title(f"q = {q:.0e} ({level_name(runs, q)})")
+        ax.legend(fontsize=8, frameon=False, loc="lower right")
+    fig.suptitle("What the carried readout is worth, in the new layout's runs", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
 
 
 def s4_table(runs, arm="transfer"):

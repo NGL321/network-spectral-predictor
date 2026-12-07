@@ -632,6 +632,8 @@ The sentinel will meet worlds it has not seen. Most of what it knows should carr
         code('F.s4_curve(runs, ["scratch", "transfer"], "A new layout: transfer against learning from scratch");'),
         md("## Layout by layout", slide=True),
         code("F.s4_table(runs)"),
+        md("## What the carried readout is worth (after the run)", slide=True),
+        code("F.s4_worth(runs);"),
         md("## Inspection report", slide=True),
         code(S4_REPORT),
         md("<!-- S4_SAYS -->"),
@@ -669,6 +671,14 @@ for q in F.levels(runs):
     rep.append({"characteristic": f"(3) With 16 runs, carried excess ÷ scratch's with all {total} ({tag}, median)",
                 "nominal": "≤ 1.25" if main else "—", "actual": f"{r16:.3f}", "tolerance": "—",
                 "status": ("in" if r16 <= 1.25 else "out") if main else None})
+    # after the run, not graded: the runs scratch needs to match the carried readout with 1, 2 and 4 runs
+    worth = []
+    for m in (1, 2, 4):
+        v = [x if exact else np.inf for x, exact in (F.match_runs(t, "transfer", m) for t in rs_)]
+        worth.append(f"{m}: {float(np.median(v)):.1f}" if np.isfinite(np.median(v)) else f"{m}: > {total}")
+    rep.append({"characteristic": f"Runs scratch needs to match the carried readout with 1 · 2 · 4 runs ({lvl}, median; "
+                                  "after the run)", "nominal": "—", "actual": " · ".join(worth), "tolerance": "—",
+                "status": None})
 viz.inspection_report(rep, title="S4a against its registered expectations (main level graded)")"""
 
 
