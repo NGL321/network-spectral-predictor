@@ -1209,6 +1209,7 @@ def s7b_horizons(runs):
     are layouts, thick the medians."""
     qs = levels(runs)
     fig, axes = plt.subplots(1, len(qs), figsize=(6.4 * len(qs), 4.0), squeeze=False, sharey=True)
+    top = max(r["horizons"][h][m] for r in rows(runs) for h in r["horizons"] for m in ("rolled", "direct"))
     for ax, q in zip(axes[0], qs):
         sel = rows(runs, q)
         hs = sorted(int(h) for h in sel[0]["horizons"])
@@ -1221,6 +1222,7 @@ def s7b_horizons(runs):
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
         _plain_log(ax, "y")
+        ax.set_yticks([t for t in (1, 1.5, 2, 3, 5, 8) if t <= 1.05 * top])   # the range spans less than a decade
         ax.set_xticks(hs)
         ax.set_xticklabels([str(h) for h in hs])
         ax.set_xlabel("ticks ahead")

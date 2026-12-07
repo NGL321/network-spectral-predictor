@@ -1214,9 +1214,50 @@ A plan is only as good as the model's view of the ticks ahead. Here the graph is
         code("F.s7b_table(runs)"),
         md("## Inspection report", slide=True),
         code(S7B_REPORT),
-        md("<!-- S7B_SAYS -->"),
+        md(S7B_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S7B_SAYS = r"""## What this says
+
+**Rolled forward, the graph's model holds.** Sixty-four ticks ahead it forecasts within 1% of the exact filter at the main level, and the gap does not grow with the horizon. **Where the world bends, its readout does not carry the bend further ahead.** Expectation 1 holds; 2 fails.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | (a) At the main level, rolled forward 64 ticks the graph predicts within 1.1 times the exact filter's error (median), and better than its own direct readout for 64 ticks ahead in every layout | holds: 1.009, and 9 of 9 |
+| 2 | (b) At the largest swing, the default readout's error ratio to the linear readout's 16 ticks ahead below its ratio 1 tick ahead, and at most 0.9 (median) | fails: 0.973, against 0.976 at 1 tick |
+
+**(a) How far ahead.** Error over the exact filter's, median of nine layouts, rolled forward · direct readout:
+
+| Ticks ahead | 1 | 4 | 16 | 64 |
+| --- | --- | --- | --- | --- |
+| main level | 1.006 · 1.006 | 1.007 · 1.008 | 1.010 · 1.012 | 1.009 · 2.02 |
+| quietest | 1.043 · 1.043 | 1.042 · 1.039 | 1.055 · 1.077 | 1.035 · 6.94 |
+
+The exact filter's own error grows six-fold from 1 to 64 ticks at the main level (2.4-fold at the quietest): those are the jolts no model can foresee. The rolled graph stays within 1% of it all the way, so its own errors do not compound on this scale. A direct readout learns each horizon separately from the same twenty runs. Sixty-four ticks ahead it leaves twice the exact filter's error at the main level and seven times at the quietest, where the part no model can foresee is smallest. Rolling forward beat it in all nine layouts; the direct readout's error ran from 1.34 to 2.31 times the exact filter's at the main level. It is like forecasting the weather by running one model of the physics forward rather than learning a separate rule for each lead time: when the one-step model is nearly exact, running it on is the better use of the data.
+
+**(b) Where the world bends.** The default readout's error over the linear readout's, median of N1's six layouts:
+
+| Swing (rod lengths) | 1 tick | 4 | 16 | 64 |
+| --- | --- | --- | --- | --- |
+| 0.1 | 0.980 | 0.967 | 0.998 | 1.000 |
+| 0.3 | 0.959 | 0.940 | 0.979 | 1.000 |
+| 0.5 | 0.976 | 0.953 | 0.973 | 1.000 |
+
+The default readout gains a few percent at every swing, most at 4 ticks, and its gain fades further ahead; by 64 ticks its nonlinear block is shut or nearly so. N1's trained ReLU networks, reading Part 1's tanks, left 0.60 to 0.72 times the linear readout's error 16 steps ahead, and fixed random hinges 0.72 to 0.85. The default readout's nonlinear part is fixed and simple: the tanks fed the reading's positive and negative halves apart, and the sizes of their states (`nsp.pgraph.linear_first`). That was enough for G4 one step ahead (0.96 to 0.98 of the linear readout's error); it is not enough to carry the bend further ahead. One layout of six reached 0.73 at 16 ticks; the median did not move.
+
+**What it assumes.** (a) is S0's world, linear and undamped, with small swings, and the exact filter is the true model's. S7 plans to the episode's end, 399 ticks ahead; S7b looked 64 ahead, and the ratio did not grow between 1 and 64.
+
+**For the sentinel.** S7 and S8 plan by rolling the graph's model forward in a linear world, and (a) says that model holds: how far the plan can see is limited by the jolts, not by the model. (b) is for a world that bends, which S8's is not. If a later world bends, the readout linear by default will not carry the bend far ahead, and trained hinges (N1) are the known alternative.
+
+## Next
+
+- **S7** (goals as priors on the senses, planning by lowering the energy over future commands, and habits: running now), then S7d, S8, S9b and S9c.
+
+## Log
+
+- **7 Dec, S7b**: all three seeds from the held checkout at `86d1486`, 14 to 15 minutes each (840, 882 and 874 s), in one of the queue's two-hour chunks."""
 
 
 S7B_REPORT = r"""import numpy as np

@@ -600,3 +600,10 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   level swells expectation 3's ratio. Against the true model's own runs, the reservoir-noise runs sit at 1.48 and 1.51,
   at expectation 2's bar; G2 found 2.32 and 1.04 with G1's graph. S7 plans with the model's mean (the Riccati
   recursion), so where the noise sits does not enter its plans.
+- **7 Dec, S7b ran.** Expectation 1 holds: rolled forward 64 ticks, the graph's error is 1.009 times the exact
+  filter's at the main level (1.035 at the quietest), flat from 1 tick to 64, and it beats its own direct readout for
+  64 ticks in 9 of 9 layouts (the direct readout at 2.02 and 6.94 times the exact filter's). Expectation 2 fails: at
+  the largest swing the default readout leaves 0.973 of the linear readout's error 16 ticks ahead (1 tick: 0.976),
+  not 0.9 or below. Its gain is a few percent at every swing up to 16 ticks, largest at 4, and gone at 64; N1's
+  trained ReLU networks left 0.60 to 0.72 at 16 steps. S8's world does not bend, so this does not touch S8. A later
+  world that bends would want trained hinges (N1) rather than the default readout's fixed nonlinear block.
