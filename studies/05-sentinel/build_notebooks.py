@@ -1115,9 +1115,46 @@ Before the sentinel plans by running its model forward, the model has to run lik
         code("F.s7a_table(runs)"),
         md("## Inspection report", slide=True),
         code(S7A_REPORT),
-        md("<!-- S7A_SAYS -->"),
+        md(S7A_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S7A_SAYS = r"""## What this says
+
+**The graph runs like the world.** One step ahead, its predictive distribution is within a thousandth of a nat per tilt of the exact filter's, and its 90% intervals hold 90% of the readings. Left to run on its own with its noise at the senses, its runs have the world's rhythms to within sampling noise. Moving the noise into its reservoirs leaves its runs about one and a half times as far from the world's rhythms as the true model's own runs, more than was registered. Expectations 1 and 2 hold at both levels; 3 fails at both.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | One step ahead, the graph's excess NLL over the exact filter's at most G2's: 0.005 nats per tilt at the main level, 0.009 at the quietest (median) | holds: 0.0008 and 0.0013 |
+| 2 | Running free with noise at the senses, its spectrum at most 1.5 times as far from the real runs' as the true model's own runs (median), at both levels | holds: 0.63 and 0.99 |
+| 3 | With the noise in its reservoirs, the spectrum's distance within 1.2 times that with noise at the senses (median) | fails: 2.33 and 1.53 |
+
+**By how much.** Medians over the nine layouts, main level (quietest in brackets):
+
+| Sampler | Excess NLL one step ahead (nats per tilt) | In the central 90% | Spectrum gap, running free (decades) | Springs' ends moving together: error |
+| --- | --- | --- | --- | --- |
+| the true model (one step: the exact filter) | 0 | 90.0% (90.1%) | 0.017 (0.015) | 0.003 (0.001) |
+| Part 1's best readout | 0.0008 (0.0014) | 90.0% (90.0%) | 0.020 (0.017) | 0.004 (0.001) |
+| the graph, noise at the senses | 0.0008 (0.0013) | 90.0% (90.0%) | 0.011 (0.015) | 0.004 (0.001) |
+| the graph, noise in its reservoirs | as above | as above | 0.025 (0.022) | 0.005 (0.002) |
+| its vertices alone | 0.107 (0.134) | 90.0% (89.7%) | 0.044 (0.039) | 0.103 (0.109) |
+
+One step ahead the graph passes G2's test six times over at the main level, and it is level with Part 1's best readout: as one-step samplers the two are the same. Every sampler here knows how sure to be, the vertices alone included, since each one's covariance is its own error's. What the vertices alone lack is accuracy (0.107 nats per tilt) and, running free, the springs: their two ends do not move together (an error of 0.10, against 0.003 to 0.005 for every sampler with edges).
+
+**The floor is noisy.** At the main level the graph's runs with noise at the senses landed closer to the real runs than the true model's own runs did: 0.63 of its gap, and closer in 7 of 9 layouts. The true model's gap is the floor only on average over its noise, and with ten runs per layout it scatters. Per layout the graph's ratio to it runs from 0.48 to 1.5 at the main level and from 0.38 to 1.68 at the quietest. Expectation 2's bar of 1.5 has room for that scatter. Expectation 3's (1.2 times the gap with noise at the senses) has less, and at the main level the low gap of the runs with noise at the senses swells its ratio. Measured instead against the true model's own runs, expectation 2's yardstick, the runs with noise in the reservoirs sit at 1.48 and 1.51 times their gap (ratios of medians): at expectation 2's bar, not under expectation 3's. That is a reading made after the run; as registered, expectation 3 fails.
+
+**Why the reservoirs cost more: a guess, not tested.** The world's noise enters only its velocities, and its own dynamics carry it to the senses. The reservoir noise enters every unit of every vertex's tanks. It is scaled so that, one step ahead, it adds the share of the variance the senses' own noise leaves (11% at the main level, 5% at the quietest), and the tanks' ringing shapes it on its way out. Variance can be matched that way, but where the noise goes in sets the spectrum's shape. G2 met the same with G1's graph: noise in its reservoirs put its runs 2.32 and 1.04 times as far off as the true model's own. Here it is 1.48 and 1.51: better at the main level, worse at the quietest.
+
+**For the sentinel.** S7 plans with the graph's model by the backward Riccati recursion. Its plans roll the model forward without noise, so where the noise sits does not enter them. What S7a gives S7 is the model itself: one step ahead as good as the exact filter's to a thousandth of a nat, and run on its own, the world's rhythms and its springs' co-movement within sampling noise. Expectation 3 matters for a sentinel that imagines its futures by sampling, with noise inside its own dynamics, which Part 3 does not build. If one is built, its noise belongs at the senses until its placement has a study of its own.
+
+## Next
+
+- **S7b** (the graph rolled forward 64 ticks, and sixteen steps ahead where the world bends: running now), then S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **7 Dec, S7a**: all three seeds from the held checkout at `86d1486`, 13 minutes each (801, 753 and 774 s), in one of the queue's two-hour chunks."""
 
 
 S7A_REPORT = r"""import numpy as np

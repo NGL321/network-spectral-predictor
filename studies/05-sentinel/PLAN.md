@@ -591,3 +591,12 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   level (seed 1's first layout, from 18 times the lowest objective to 5.2), which S8 does not run. The cost would be
   S8's learning several times over. Noah can reverse this before S8 runs; S9c runs S8 as it stands, so the same
   holds there.
+- **7 Dec, S7a ran.** Expectations 1 and 2 hold at both levels. One step ahead the graph's excess NLL is 0.0008 and
+  0.0013 nats per tilt (G2's 0.005 and 0.009), level with Part 1's best readout, its 90% intervals holding 90.0%.
+  Running free with noise at the senses, its spectrum is 0.63 and 0.99 times as far from the real runs' as the true
+  model's own runs. Expectation 3 fails at both: with the noise in its reservoirs the spectrum's gap is 2.33 and 1.53
+  times that with noise at the senses. Two readings after the run. The true model's gap scatters per layout (the
+  graph's ratio to it runs from 0.48 to 1.5 at the main level), so the low gap of the sense-noise runs at the main
+  level swells expectation 3's ratio. Against the true model's own runs, the reservoir-noise runs sit at 1.48 and 1.51,
+  at expectation 2's bar; G2 found 2.32 and 1.04 with G1's graph. S7 plans with the model's mean (the Riccati
+  recursion), so where the noise sits does not enter its plans.
