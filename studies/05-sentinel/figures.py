@@ -1149,9 +1149,10 @@ def _plain_log(ax, axis="x"):
     a.set_minor_formatter(FuncFormatter(lambda v, _: ""))
 
 
-def _strip(ax, values, y, color, fmt=3, suffix=""):
+def _strip(ax, values, y, color, fmt=3, suffix="", colors=None):
+    """Values as dots along y with their median as a bar; `colors`, one per value, overrides `color` for the dots."""
     v = np.asarray(values, float)
-    ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=18, color=color, alpha=0.85)
+    ax.scatter(v, np.full(len(v), y) + np.linspace(-0.2, 0.2, len(v)), s=18, color=colors or color, alpha=0.85)
     med = float(np.median(v))
     ax.plot([med] * 2, [y - 0.35, y + 0.35], color=color, lw=2.4)
     ax.text(1.01, y, viz.fmt(med, fmt) + suffix, transform=ax.get_yaxis_transform(), fontsize=8.5, va="center")
@@ -1405,10 +1406,18 @@ def s8_test(runs):
         ax.scatter(x, y, s=30, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["out"] if bad else C["nominal"])
         ax.annotate(f"{sd}·{r['layout']}" + (f" ({', '.join(bad)} misread)" if bad else ""), (x, y), fontsize=7.5,
                     xytext=(3, 3), textcoords="offset points", color=C["out"] if bad else "black")
-    lo, hi = ax.get_xlim()[0], max(ax.get_xlim()[1], ax.get_ylim()[1])
-    xs = np.linspace(max(lo, 0), hi, 50)
+    # log axes: a misread layout's excess is a hundred times the others'
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    lo = min(ax.get_xlim()[0], ax.get_ylim()[0])
+    hi = max(ax.get_xlim()[1], ax.get_ylim()[1])
+    xs = np.geomspace(lo, hi, 50)
     ax.plot(xs, xs, color=C["muted"], lw=0.8, ls=":")
     ax.plot(xs, crit["prediction"] * xs, color=C["out"], lw=0.9, ls="--", label=f"{crit['prediction']} × told")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    _plain_log(ax, "x")
+    _plain_log(ax, "y")
     if wrong:
         ax.scatter([], [], s=30, color=C["out"], label="a part of the structure misread")
     ax.set_xlabel("told the structure: excess over the exact filter (%)")
@@ -1421,8 +1430,9 @@ def s8_test(runs):
         sh = [100 * r["goals"][goal]["share_of_gain"] for _, r in rs_ if "goals" in r]
         if not sh:
             continue
-        _strip(ax, sh, y, C["nominal"], 3, "%")
-        ax.text(0.99, y + 0.47, f"costs {viz.fmt(float(np.median(v)), 4)} × LQG's (median)",
+        _strip(ax, sh, y, C["nominal"], 3, "%",
+               colors=[C["out"] if s8_misread(r) else C["nominal"] for _, r in rs_ if "goals" in r])
+        ax.text(0.99, y + 0.47, f"costs {float(np.median(v)):.4f} × LQG's (median)",
                 transform=ax.get_yaxis_transform(), fontsize=8, ha="right", va="center")
     ax.axvline(100 * crit["goals_share"], color=C["out"], lw=0.9, ls="--")
     ax.axvline(100.0, color=C["actual"], lw=0.8, ls=":")
