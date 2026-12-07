@@ -1500,6 +1500,65 @@ def s8_table(runs):
     return Markdown("\n".join(lines))
 
 
+def s8_verdicts(runs):
+    """The sentinel's three criteria as S8's report grades them: (1) the median ratio of excesses; (2) the share of
+    LQG's gain, the lower of the two goals' medians, passing when both pass; (3) as adjusted on 6 Dec, the runs scratch
+    needs to match what the carried readout reaches at the curve's first count (no carried readout there counts as 0,
+    scratch never matching it as infinite). Each: {"median", "passes"}. S9c's report compares its own with S8's."""
+    crit = s8_criteria(runs)
+    total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
+    rows_ = [r for _, r in s8_rows(runs)]
+    n = len(rows_)
+    pr = [r["criterion_prediction"] for r in rows_ if "criterion_prediction" in r]
+    m1 = float(np.median(pr)) if pr else float("nan")
+    out = {"prediction": {"median": m1, "passes": bool(pr) and len(pr) == n and m1 <= crit["prediction"]}}
+    goals = []
+    for goal in ("still", "hold"):
+        sh = [r["goals"][goal]["share_of_gain"] for r in rows_ if "goals" in r]
+        s2 = float(np.median(sh)) if sh else float("nan")
+        goals.append((s2, bool(sh) and len(sh) == n and s2 >= crit["goals_share"]))
+    out["goals"] = {"median": min(s for s, _ in goals), "passes": all(ok for _, ok in goals)}
+    tr = s8_transfers(runs)
+    m0 = min(c["runs"] for _, t in tr for c in t["curve"])
+    worth = []
+    for _, t in tr:
+        v, exact = match_runs(t, "carried", m0, key="over_exact_partial", total=total)
+        worth.append(0.0 if v is None else (v if exact else float("inf")))
+    mw = float(np.median(worth)) if worth else float("nan")
+    out["transfer"] = {"median": mw, "passes": len(worth) == n and mw >= round(m0 / crit["transfer"], 1)}
+    return out
+
+
+def s9c_read_exactly(rows_):
+    """Layouts whose count, bodies, springs and actuators were all read exactly (S9c's expectation 1, as registered)."""
+    return sum(r["count"]["bodies"] == 1 and all(r.get("structure", {}).get(S8_PARTS[p])
+                                                 for p in ("bodies", "springs", "actuators")) for r in rows_)
+
+
+def s9c_weaker(row):
+    """The hidden body's weaker residual direction, in multiples of the noise: the second singular value over the
+    noise's, as the count records it."""
+    return float(row["count"]["singular_over_noise"][1])
+
+
+def s9c_table(runs, runs_s8):
+    """Layout by layout, S8 (no friction) → S9c (0.1/s): what was read, the hidden body's weaker residual direction,
+    and the three criteria."""
+    base = {(sd, r["layout"]): r for sd, r in s8_rows(runs_s8)}
+    read = lambda r: (" ".join("✓" if r.get("structure", {}).get(key) else "✗" for key in S8_PARTS.values())
+                      if r.get("structure") else "—")
+    ratio = lambda r: f"{r['criterion_prediction']:.3f}" if "criterion_prediction" in r else "—"
+    share = lambda r, g: f"{100 * r['goals'][g]['share_of_gain']:.1f}%" if "goals" in r else "—"
+    lines = [("| Seed · layout | Directions, bodies, springs, actuators read | Weaker residual direction ÷ noise | "
+              "(1) ratio | (2) still: share of LQG's gain | (2) hold |"), "|---" * 6 + "|"]
+    for sd, r in s8_rows(runs):
+        b = base.get((sd, r["layout"]))
+        pair = lambda f, b=b, r=r: f"{f(b) if b else '—'} → {f(r)}"
+        lines.append(f"| {sd} · {r['layout']} | {pair(read)} | {pair(lambda x: f'{s9c_weaker(x):.2f}')} | "
+                     f"{pair(ratio)} | {pair(lambda x: share(x, 'still'))} | {pair(lambda x: share(x, 'hold'))} |")
+    return Markdown("\n".join(lines))
+
+
 # --------------------------------------------------------------------------------------------------- S9a
 
 S9A_FITS = {"time_symmetric": "time-symmetric (assumes no friction)", "damped": "damped time-symmetric (one more number)",

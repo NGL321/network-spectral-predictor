@@ -1843,10 +1843,88 @@ for q in F.row_levels(runs):
 viz.inspection_report(rep, title="S9b against its registered expectations")"""
 
 
+# --------------------------------------------------------------------------------------------------- S9c
+
+S9C_QUESTION = r"""## The question
+
+**The sentinel's test in a world that loses energy.** S8 as it stands, on S8's world, layouts (seeds 6, 7 and 8), runs and band, with friction the same for every body at $\gamma=0.1$/s:
+
+$$\ddot x=-\underbrace{K\,x}_{\text{pendulums and springs}}-\underbrace{\gamma\,\dot x}_{\text{friction}}+\underbrace{B\,u}_{\text{pushes}}+\text{jolts},$$
+
+with $x$ every body's two tilts, $K$ the stiffness, $u$ the four push channels and $B$ where they act. A run of 656 ticks keeps about a fifth of its free swing. Nothing in the sentinel changes. Its reading still uses the time-symmetric fit, which assumes no friction: S9a found that under friction the fit still ranks every spring first but bends their angles (0.13° at 0.1/s against 0.015° without, every body sensed, twenty runs). The yardsticks are the damped world's own: the exact filter and LQG are built on the true model with friction. S8's results are the baseline, the same draws without friction.
+
+**What friction threatens first.** The hidden body is counted from what the fit cannot explain: its pull on the sensed bodies leaves two directions in the fit's residual, one per direction of its swing, and the count keeps those standing more than twice above the noise. Before registering (`PLAN.md`, Changes, 6 Dec) S8's reading was run on seed 5, which no stage uses, three layouts at the main level. Without friction the two directions stood 8.1 to 10.9 and 5.0 to 7.6 times above the noise; at 0.1/s, 3.7 to 4.8 and 2.2 to 3.3 times, and the count, bodies and directions were still right in 3 of 3; at 0.3/s the second fell to 1.5 to 1.8 times and the bodies came out wrong in 3 of 3. Friction drains the hidden body's swing, and its pull fades with it, so the signal from what the graph cannot see goes first. S9c runs at 0.1/s only.
+
+**Expectations, registered before the run** (`PLAN.md`), over the nine layouts:
+
+1. The count, the bodies, the springs and the actuators are read exactly in at least as many layouts as in S8, less one.
+2. The hidden body's weaker residual direction stands at most half as far above the noise as in S8 (median over layouts, in multiples of the noise: the direction's singular value over the noise's, as the count records it).
+3. Each of the sentinel's three criteria that S8 passes, S9c passes too.
+
+The criteria are graded as S8's are: criterion 2 by the share of LQG's gain (Noah, 6 Dec), criterion 3 as adjusted on 6 Dec. The directions, which S8's report added on 7 Dec after S8 misread some, are shown beside expectation 1, which was registered without them."""
+
+
+def s9c():
+    return [
+        md(f"""# S9c · The sentinel in a damped world
+{TAG}
+
+The last part of Noah's damped world: the sentinel's test, unchanged, on S8's layouts with friction in every pendulum. S8, the same draws without friction, is the baseline."""),
+        headers("Part 3, S9 (the damped world), part c: S8's world, layouts, runs and band, with friction 0.1/s in "
+                "every body.",
+                PART2 + " S8: the sentinel's registered test on seeds 6 to 8, without friction.", SENTINEL,
+                "S8 as it stands against its registered test and against S8 itself, the same draws without friction."),
+        setup_cell("s9c", IMPORTS),
+        code('F.ledger("s9c")'),
+        md(S9C_QUESTION, slide=True),
+        code('runs = F.ensure_results("s9c")\nruns_s8 = F.ensure_results("s8")'),
+        md("## The test, layout by layout", slide=True),
+        code("F.s8_test(runs);"),
+        code("F.s8_table(runs)"),
+        md("## Against S8, without friction", slide=True),
+        code("F.s9c_table(runs, runs_s8)"),
+        md("## Inspection report", slide=True),
+        code(S9C_REPORT),
+        md("<!-- S9C_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S9C_REPORT = r"""import numpy as np
+rows9, rows8 = [r for _, r in F.s8_rows(runs)], [r for _, r in F.s8_rows(runs_s8)]
+n = len(rows9)
+rep = []
+# (1) as registered (6 Dec): the count, the bodies, the springs and the actuators; the directions reported beside it
+e9, e8 = F.s9c_read_exactly(rows9), F.s9c_read_exactly(rows8)
+rep.append({"characteristic": "(1) Count, bodies, springs and actuators read exactly", "nominal": f"≥ {e8 - 1} of {n} "
+            f"(S8's {e8}, less one)", "actual": f"{e9} of {n}", "tolerance": "—", "status": "in" if e9 >= e8 - 1 else "out"})
+d9, d8 = (sum(bool(r.get("structure", {}).get("directions_right")) for r in rows) for rows in (rows9, rows8))
+rep.append({"characteristic": "Directions read right (beside (1), which was registered without them)",
+            "nominal": "(reported)", "actual": f"{d9} of {n} (S8: {d8} of {n})", "tolerance": "—", "status": None})
+w9, w8 = (float(np.median([F.s9c_weaker(r) for r in rows])) for rows in (rows9, rows8))
+rep.append({"characteristic": "(2) The hidden body's weaker residual direction over the noise (median)",
+            "nominal": f"≤ {w8 / 2:.2f} (half of S8's {w8:.2f})", "actual": f"{w9:.2f}", "tolerance": "—",
+            "status": "in" if w9 <= w8 / 2 else "out"})
+# (3) each criterion S8 passes, S9c passes too; one S8 fails is reported, not required
+v9, v8 = F.s8_verdicts(runs), F.s8_verdicts(runs_s8)
+for key, name in (("prediction", "1, prediction: scratch's excess ÷ told's"),
+                  ("goals", "2, goals: share of LQG's gain, the lower goal"),
+                  ("transfer", "3, transfer as graded: runs scratch needs to match the carried readout")):
+    p8, p9 = v8[key]["passes"], v9[key]["passes"]
+    show = lambda v, key=key: (f"{100 * v[key]['median']:.1f}%" if key == "goals" else
+                               f"{v[key]['median']:.3f}" if key == "prediction" else
+                               ("> 20" if np.isinf(v[key]["median"]) else f"{v[key]['median']:.1f}"))
+    rep.append({"characteristic": f"(3) Criterion {name} (median)",
+                "nominal": f"passes, as S8 does ({show(v8)})" if p8 else f"not required: S8 fails it ({show(v8)})",
+                "actual": f"{'passes' if p9 else 'fails'} ({show(v9)})", "tolerance": "—",
+                "status": ("in" if p9 else "out") if p8 else None})
+viz.inspection_report(rep, title="S9c against its registered expectations (S8, without friction, the baseline)")"""
+
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
              "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8,
-             "s9a_fits": s9a, "s9b_damped": s9b}
+             "s9a_fits": s9a, "s9b_damped": s9b, "s9c_sentinel": s9c}
 
 
 if __name__ == "__main__":
