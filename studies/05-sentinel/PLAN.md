@@ -639,3 +639,23 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   reused (its stamp names the code), so seed 6's three settings, run at `2b6d8d8` before the stop, run again; their
   rows are compared with the first ones. S9c runs S8's code, so its checkout moves to the same commit (since
   `aad88ce` only inspection scripts were added).
+- **7 Dec, while S8 runs: its reading of the directions, inspected.** Seed 6's three settings, run again at `7451f1c`,
+  match the rows run at `2b6d8d8` to the bit (the stamp and the timings aside). In its third layout S8 read the count,
+  the bodies, the springs and the actuators right and the directions wrong (the scratch graph's excess 212% against
+  3.1% told the structure), which S8's report, as first written, did not show: it checked the bodies, the springs and
+  the actuators only. The report and the layout table now show the directions too; no criterion changes. An
+  inspection (`experiments/s8_directions_check.py`) replays S8's reading up to the directions, with the same code and
+  random streams, and compares it with the truth. The reading (S5's) takes the completed coupling's four least-moved
+  motions as the free ones (six bodies on eight springs have exactly four: two shifts, the turn, one mechanism) and
+  picks the balanced +-1 pattern nearest their span. When a fifth motion is soft, or the estimate noisy, the
+  estimated four lean toward it (their last direction sits 45° to 88° from the true free motions in the misread
+  layouts, and up to 77° in some read right) and a wrong pattern can fit better; in seed 6's third layout three
+  bodies lie almost on a line, joined along it, and its fifth motion is 2e-6 as stiff as the sixth. The search reads
+  every layout right on the true coupling, and the pushes are not the cause (with them made negligible the same
+  layouts misread). Run on seeds 7 and 8 before
+  they finished, the inspection predicts misreads in 7·2, 8·0 (by 0.006) and 8·1: about four of S8's nine. S8 runs on
+  unchanged. An alternative found after seeing this: score each pattern by the stretch it causes, the least
+  |C [v; h]| over the hidden body's channels h, which weighs each motion by its stiffness instead of cutting at four.
+  It reads all nine of S8's layouts right, and all nine of seeds 9 to 11 (no stage uses them), where S5's reading gets
+  six, its best pattern at least twice as good as the runner-up in all eighteen. It is not used in S8 or S9c; whether
+  a rerun of S8 uses it (on seeds not yet seen, registered before it runs) is Noah's call.

@@ -1604,10 +1604,13 @@ rep = []
 c1 = sum(r["count"]["bodies"] == 1 for r in rows)
 rep.append({"characteristic": "One hidden body counted", "nominal": "(reported)", "actual": f"{c1} of {n}",
             "tolerance": "—", "status": "in" if c1 == n else "out"})
-st = sum(bool(r.get("structure", {}).get("bodies_right") and r["structure"].get("exact_graph")
-              and r["structure"].get("actuators_right")) for r in rows)
-rep.append({"characteristic": "Bodies, springs and actuators all read exactly", "nominal": "(reported)",
-            "actual": f"{st} of {n}", "tolerance": "—", "status": "in" if st == n else "out"})
+# the directions too: S8 records them but its first report left them out (added 7 Dec, after seed 6's layout 2 read
+# the bodies, springs and actuators right and the directions wrong)
+st = sum(all(r.get("structure", {}).get(key) for key in F.S8_PARTS.values()) for r in rows)
+each = ", ".join(f"{name} {sum(bool(r.get('structure', {}).get(key)) for r in rows)}"
+                 for name, key in F.S8_PARTS.items())
+rep.append({"characteristic": "Directions, bodies, springs and actuators all read exactly", "nominal": "(reported)",
+            "actual": f"{st} of {n} ({each})", "tolerance": "—", "status": "in" if st == n else "out"})
 pr = [r["criterion_prediction"] for r in rows if "criterion_prediction" in r]
 m1 = float(np.median(pr)) if pr else float("nan")
 rep.append({"characteristic": "(1) Prediction: scratch's excess ÷ told the structure's (median)",

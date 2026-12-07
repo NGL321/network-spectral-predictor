@@ -1360,9 +1360,19 @@ def s5_table(runs):
 
 # --------------------------------------------------------------------------------------------------- S8
 
+S8_PARTS = {"directions": "directions_right", "bodies": "bodies_right", "springs": "exact_graph",
+            "actuators": "actuators_right"}                     # what the reading finds, and the row's mark for each
+
+
 def s8_rows(runs):
     """Every layout's row with its seed."""
     return [(seed_of(r), row) for r in runs for row in r["metrics"]["rows"]]
+
+
+def s8_misread(row):
+    """The parts of the structure a layout's reading got wrong (empty when all right, or when it read nothing)."""
+    st = row.get("structure", {})
+    return [name for name, key in S8_PARTS.items() if st and not st.get(key)]
 
 
 def s8_transfers(runs):
@@ -1385,16 +1395,22 @@ def s8_test(runs):
     rs_ = [(sd, r) for sd, r in s8_rows(runs) if "scratch" in r]
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
     ax = axes[0]
+    wrong = False
     for sd, r in rs_:
         if "told" not in r:
             continue
         x, y = 100 * (r["told"]["over_exact_partial"] - 1), 100 * (r["scratch"]["over_exact_partial"] - 1)
-        ax.scatter(x, y, s=30, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["nominal"])
-        ax.annotate(f"{sd}·{r['layout']}", (x, y), fontsize=7.5, xytext=(3, 3), textcoords="offset points")
+        bad = s8_misread(r)
+        wrong |= bool(bad)
+        ax.scatter(x, y, s=30, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["out"] if bad else C["nominal"])
+        ax.annotate(f"{sd}·{r['layout']}" + (f" ({', '.join(bad)} misread)" if bad else ""), (x, y), fontsize=7.5,
+                    xytext=(3, 3), textcoords="offset points", color=C["out"] if bad else "black")
     lo, hi = ax.get_xlim()[0], max(ax.get_xlim()[1], ax.get_ylim()[1])
     xs = np.linspace(max(lo, 0), hi, 50)
     ax.plot(xs, xs, color=C["muted"], lw=0.8, ls=":")
     ax.plot(xs, crit["prediction"] * xs, color=C["out"], lw=0.9, ls="--", label=f"{crit['prediction']} × told")
+    if wrong:
+        ax.scatter([], [], s=30, color=C["out"], label="a part of the structure misread")
     ax.set_xlabel("told the structure: excess over the exact filter (%)")
     ax.set_ylabel("from scratch: excess (%)")
     ax.set_title("(1) Prediction through the narrow band", fontsize=10)
@@ -1449,15 +1465,14 @@ def s8_table(runs):
     total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
     tr = {(sd, t["layout"]): t for sd, t in s8_transfers(runs)}
     m0 = min((c["runs"] for _, t in s8_transfers(runs) for c in t["curve"]), default=2)
-    lines = [("| Seed · layout | Count | Bodies, springs, actuators read | Scratch excess | Told excess | (1) ratio | "
-              f"(2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) scratch's runs to match carried's first {m0} | "
-              "(3, as registered) runs needed: scratch · carried |"), "|---" * 10 + "|"]
+    lines = [("| Seed · layout | Count | Directions, bodies, springs, actuators read | Scratch excess | Told excess | "
+              f"(1) ratio | (2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) scratch's runs to match carried's "
+              f"first {m0} | (3, as registered) runs needed: scratch · carried |"), "|---" * 10 + "|"]
     for sd, r in s8_rows(runs):
         st = r.get("structure", {})
-        read = (f"{'✓' if st.get('bodies_right') else '✗'} {'✓' if st.get('exact_graph') else '✗'} "
-                f"{'✓' if st.get('actuators_right') else '✗'}") if st else "—"
+        read = " ".join("✓" if st.get(key) else "✗" for key in S8_PARTS.values()) if st else "—"
         ex = lambda arm, r=r: f"{viz.fmt(100 * (r[arm]['over_exact_partial'] - 1), 3)}%" if arm in r else "—"
-        gl = lambda g, r=r: (f"{viz.fmt(r['goals'][g]['over_lqg'], 4)} ({viz.fmt(100 * r['goals'][g]['share_of_gain'], 3)}%)"
+        gl = lambda g, r=r: (f"{r['goals'][g]['over_lqg']:.4f} ({100 * r['goals'][g]['share_of_gain']:.1f}%)"
                              if "goals" in r else "—")
         t = tr.get((sd, r["layout"]))
         need, worth = "—", "—"
@@ -1469,7 +1484,7 @@ def s8_table(runs):
             need = " · ".join(parts)
             v, exact = match_runs(t, "carried", m0, key="over_exact_partial", total=total)
             worth = "not measured" if v is None else (viz.fmt(v, 3) if exact else f"> {v}")
-        ratio = f"{viz.fmt(r['criterion_prediction'], 3)}" if "criterion_prediction" in r else "—"
+        ratio = f"{r['criterion_prediction']:.3f}" if "criterion_prediction" in r else "—"
         lines.append(f"| {sd} · {r['layout']} | {r['count']['bodies']} | {read} | {ex('scratch')} | {ex('told')} | "
                      f"{ratio} | {gl('still')} | {gl('hold')} | {worth} | {need} |")
     return Markdown("\n".join(lines))
