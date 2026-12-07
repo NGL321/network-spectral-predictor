@@ -839,22 +839,34 @@ def row_levels(runs):
 
 def s7_share(runs, band):
     """The share of LQG's gain over doing nothing that each controller keeps, (open - it) / (open - LQG), for one band:
-    a panel per goal and push cost; dots are layouts (filled: main level; open: quietest), bars the medians."""
+    a panel per goal and push cost; dots are layouts (filled: main level; open: quietest), bars the medians. A share
+    below -20% is drawn as an arrowhead at the panel's edge with its value beside it."""
     qs, rhos = row_levels(runs), s7_rhos(runs)
     combos = [(g, r) for g in ("still", "hold") for r in rhos]
     fig, axes = plt.subplots(1, len(combos), figsize=(4.0 * len(combos), 4.4), sharey=True)
     arms = list(S7_ARMS)
+    floor = -20.0                                   # shares below this are drawn at the edge, their value written
     for ax, (goal, rho) in zip(axes, combos):
+        clipped = False
         for y, arm in enumerate(arms):
             for qi, q in enumerate(qs):
                 v = np.array([100 * r["share_of_gain"][arm] for r in s7_rows(runs, q, band, goal, rho)])
                 if not len(v):
                     continue
                 jit = np.linspace(-0.2, 0.2, len(v)) + (0.06 if qi else -0.06)
-                ax.scatter(v, y + jit, s=16, color=S7_COLOR[arm], alpha=0.8,
+                off = v < floor
+                ax.scatter(v[~off], y + jit[~off], s=16, color=S7_COLOR[arm], alpha=0.8,
                            facecolors=S7_COLOR[arm] if qi == 0 else "none")
+                for val, yy in zip(v[off], y + jit[off]):
+                    clipped = True
+                    ax.scatter([floor], [yy], s=30, marker="<", color=S7_COLOR[arm],
+                               facecolors=S7_COLOR[arm] if qi == 0 else "none")
+                    ax.annotate(f"{val:.0f}%".replace("-", "−"), (floor, yy), xytext=(6, 0), textcoords="offset points",
+                                va="center", fontsize=8, color=C["muted"])
                 if qi == 0:
-                    ax.plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=S7_COLOR[arm], lw=2.2)
+                    ax.plot([max(np.median(v), floor)] * 2, [y - 0.35, y + 0.35], color=S7_COLOR[arm], lw=2.2)
+        if clipped:
+            ax.set_xlim(floor - 6, 106)
         ax.axvline(100, color=C["actual"], lw=0.8, ls=":")
         ax.axvline(0, color=C["muted"], lw=0.8, ls=":")
         ax.set_title(f"{goal}, push cost {viz.fmt(rho, 2)}", fontsize=10)
@@ -954,7 +966,7 @@ def s7d_reveal(runs):
         axes[i, 0].set_title(f"{level_name(runs, q).capitalize()} level: what one run teaches", fontsize=10)
         axes[i, 2].axvline(1.0, color=C["actual"], lw=0.8, ls=":")
         axes[i, 2].set_xlabel("least-seen direction's variance (noise variances)")
-        axes[i, 2].set_title("Its least-seen direction (dotted: noise alone)", fontsize=10)
+        axes[i, 2].set_title("Least-seen direction (dotted: noise alone)", fontsize=10)
         ax = axes[i, 1]
         b = np.array([r["conditions"]["seek"]["angle_deg"] for r in sel])
         others = [c for c in ("random", "resonant") if c in sel[0]["conditions"]]
@@ -974,7 +986,7 @@ def s7d_reveal(runs):
         ax.set_xlabel("the other pushes: angle error (degrees)")
         ax.set_ylabel("chosen pushes: angle error (degrees)")
         ax.legend(fontsize=8, frameon=False, loc="upper left")
-        ax.set_title(f"Run by run ({len(b)} runs; below the diagonal: chosen better)", fontsize=10)
+        ax.set_title("Run by run (below the diagonal: chosen better)", fontsize=10)
     fig.suptitle("What one run's pushes reveal: white, resonant at random, or chosen for information (same power)",
                  x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()

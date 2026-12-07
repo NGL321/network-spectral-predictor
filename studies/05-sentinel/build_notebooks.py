@@ -1331,9 +1331,50 @@ The sentinel acts. Its goals are priors on what it will sense, and it chooses pu
         code("F.s7_table(runs)"),
         md("## Inspection report", slide=True),
         code(S7_REPORT),
-        md("<!-- S7_SAYS -->"),
+        md(S7_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S7_SAYS = r"""## What this says
+
+**Planning with its own model and filter, the graph does what the best possible controller does.** In all 144 settings (nine layouts, two levels, two bands, two goals, two push costs) its plan to the episode's end cost at most 1.0003 times LQG's, the controller with the true model and the exact filter. **How far ahead it plans matters far more than what it plans with**: 16 ticks ahead keeps about half of LQG's gain over doing nothing when pushes are dear and about 70% when they are cheap; 64 ticks, 86% and 92%. **A habit, one readout from each pushed copy's own tank to its command, keeps 88% to 96% of the gain (median), but on one layout its loop was unstable and did worse than doing nothing.** All four expectations hold.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | Every body sensed: the plan to the episode's end within 1.01 times LQG's cost and at least 98% of its gain (median, at each level, goal and push cost) | holds: 1.0001 and 100.0% at worst |
+| 2 | One body hidden: within 1.02 times LQG's cost at the main level and 1.05 at the quietest | holds: 1.0001 and 1.0000 |
+| 3 | 64 ticks ahead keep at least 85% of the gain; 16 ticks less than 90% at the gentle push cost; the graph's plans of either horizon within 2 points of the true model's | holds: 86.0% at worst; 49.6% at most; 0.19 points at most |
+| 4 | Every body sensed, the habit keeps at least 85% of the gain (median, at each push cost) | holds: 89.8% at worst |
+
+**Why the plan matches LQG.** It was expected before the run: in a linear world a controller's cost is second order in its model's errors. The best plan sits at the bottom of a bowl, and a small step to the side barely raises you. The graph's one-step errors are within a hair of the exact filter's (S3, S7a), so its plan's cost is within a hair of LQG's: 1.0000 to 1.0001 times in the medians, 1.0003 in the worst single setting. Its springs' angles were 0.007° off (median), and at the true axes it planned no better. It held at the hard push cost too, where the plan pushes about three times harder than the random pushes the graph learned from (rms 0.13 to 0.15 on seed 0's main-level layouts, against 0.05): in a linear world a model right at one scale is right at every scale.
+
+**How far ahead it plans.** The share of LQG's gain the graph's own plans keep, median of nine layouts at the main level, every body sensed, goal `still`:
+
+| Plan | Gentle push cost ($\rho=1$) | Hard ($\rho=0.01$) |
+| --- | --- | --- |
+| 16 ticks ahead | 48% | 70% |
+| 64 ticks ahead | 86% | 92% |
+| to the episode's end | 100% | 100% |
+
+A plan of $h$ ticks counts only $h$ ticks of what a push buys, while in an undamped world calming a swing pays on every tick to the episode's end. An inspection after the run (`experiments/s7_horizon_check.py`: the true model's plans on seed 0's three layouts at the main level) shows where the short plans lose. With dear pushes the plan to the end calms the world slowly: under it no mode falls by a factor $e$ in fewer than 82 ticks, and most take hundreds. A plan of 16 ticks, a quarter of a lone pendulum's swing, sees little of that. Its feedback gain is a quarter of the full plan's, it pushes a third as hard (rms 0.016 against 0.045 to 0.050), and under it the modes take 400 ticks or more to fall by $e$, an episode or longer. With cheap pushes the plan stops the pushed bodies themselves within 11 to 13 ticks (those modes sit 97% or more on the pushed bodies), and a 16-tick plan sees that and does the same (12 to 14). What it misses is the slower work of calming the bodies the pushes reach only through springs: 65 ticks and more under the full plan, 600 and more under 16 ticks. It is like judging an investment by its first month's return: a cheap one you make anyway, and a dear one a month never repays.
+
+**The habit.** At the gentle push cost it leaves 2% of the variance of the plan's commands unexplained (on episodes held out from its fit, median) and keeps 94% to 96% of LQG's gain; at the hard cost it leaves 17%, keeping 88% to 93%. A readout fitted once, with no clock and only its own copy's tank, stands in for a plan recomputed through the whole state, and keeps most of what the plan does.
+
+**Where the habit failed.** On seed 0's first layout at the quietest level, every body sensed, at the hard push cost, the habit kept 48% of LQG's gain for `still`, and for `hold` cost 4.4 times LQG's, where doing nothing costs 1.9 times. An inspection after the run (`experiments/s7_habit_check.py`, which reproduces both costs) found its loop unstable. Its pushes shrink for the first hundred ticks or so, as the plan's do, then grow: for `hold`, about 1.6 times every 57 ticks, to 3.5 in the episode's last stretch where the plan's are 0.085, and the swing grows with them. It does the same on its own training episodes, so this is not a matter of test runs it never saw. As registered, the habit's ridge was chosen by how well it copies the plan's commands on held-out episodes. That hardly varies across S7's grid of ridges (15% to 16% of their variance left), while the loop each ridge closes runs from wildly unstable (−4006% of the gain at a ridge of $10^{-6}$) to stable and keeping 95% at the grid's strongest, $10^{-2}$, for both goals. S7 took the weakest, $10^{-10}$, whose weights are some 600 times larger. Copying a controller's commands where the controller has been says little about where the copy itself goes: small errors move the state off the teacher's path, where the copy was never fitted. That is the known weakness of learning a controller by imitation (behavioral cloning; Ross and Bagnell 2010; Ross, Gordon and Bagnell 2011). It is like a learner driver who copied an instructor's steering on a straight road: each small drift of his own is a road he was never shown how to steer back from. The fix is to choose the habit by the loop it closes, on held-out episodes, or to teach it on its own paths (Ross, Gordon and Bagnell's DAgger). The habit's loop was checked only here; whether other habits drift too slowly to show within an episode is not known.
+
+**What it assumes.** A linear world with Gaussian noise and a quadratic cost, where the plan is exact in one backward pass and planning and filtering separate (the separation principle). The graph's readout is linear, so its model is linear too. The goals are fixed for an episode and known, and every controller starts from the same states with the same jolts and noise. A world that bends (S7b's (b)) would need more than one backward pass.
+
+**For the sentinel.** S8's goals criterion asks for 90% of LQG's gain at the gentle push cost, the graph planning to the episode's end with its own model and filter. S7 says the planning is not where that can fail: with a right model the plan keeps all of LQG's gain. What can fail is the model S8 learns from scratch through its narrow band: with one body hidden, S6 misread the springs in one of nine layouts at the main level, where the hidden body's two springs left it 13° apart. A plan of 16 ticks would fail the criterion by itself. The habit is not part of S8; a sentinel that acts by habit should choose its habit by the loop it closes.
+
+## Next
+
+- **S7d** (pushes chosen for what they reveal: run; its notebook is next), **S8** (the sentinel: running now), then S9b and S9c, the graph and the sentinel in a world with friction.
+
+## Log
+
+- **7 Dec, S7**: all three seeds from the held checkout at `86d1486`, 28 to 31 minutes each (1714, 1686 and 1864 s). Seed 0 started at 03:59 and started again at 04:02, when the queue's two-hour chunk ended before its first setting had finished; the rest ran in the next chunk.
+- **7 Dec, after the run**: `experiments/s7_horizon_check.py` (the true model alone on seed 0's three main-level layouts, a minute) and `experiments/s7_habit_check.py` (seed 0's first layout at the quietest level, about seven minutes beside S8), from the commit that adds them."""
 
 
 S7_REPORT = r"""import numpy as np
@@ -1425,9 +1466,40 @@ A learner that acts can choose what it sees. One quiet run leaves part of this w
         code("F.s7d_table(runs)"),
         md("## Inspection report", slide=True),
         code(S7D_REPORT),
-        md("<!-- S7D_SAYS -->"),
+        md(S7D_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S7D_SAYS = r"""## What this says
+
+**What teaches the springs in one run is pushing in time with the world.** One quiet run read them exactly in none of 27 runs at either level. Random pushes of the same power read them in 18 of 27 at the main level and 8 at the quietest; pushes that drive one of the world's modes at its own frequency, in 26 and 21. **Choosing that mode for what it reveals added little**: Wynn's rule read the springs in exactly as many runs as a mode drawn at random, and its angle error was the lower in 16 and 13 of 27 runs. All five expectations hold, the fifth as registered after the test seed showed it.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | One quiet run leaves a direction seen only through the noise (under 2 noise variances, median) and reads the springs exactly in at most 4 of 27 runs | holds: 1.21 and 0.97 noise variances; 0 of 27 at both levels |
+| 2 | At the same push power (within 10%, run by run), the chosen pushes read the springs exactly in more runs than random pushes, and in at least 18 of 27 | holds: 26 against 18 at the main level, 21 against 8 at the quietest; power within 8.2% |
+| 3 | Run by run, their angle error below random pushes' in at least 18 of 27 | holds: 23 and 25 of 27 |
+| 4 | Their least-seen direction at least twice random pushes' (median) | holds: 5.3 and 5.1 times |
+| 5 | Against resonant pushes of a mode drawn at random they gain little: exact in at most 3 runs more, angle error below theirs in fewer than 18 of 27 | holds: 26 against 26 and 21 against 21; 16 and 13 of 27 |
+
+**Why resonance.** A free swing at one frequency spans only two directions of the four motions that share it, so a quiet run sees the rest only through the noise: its least-seen direction sat at the noise's own level (1.2 and 0.97 noise variances, median). There the fit guesses. Its ranking of the pairs was no better than chance (AUROC 0.45 and 0.46) and the springs' angles were off by 37° and 46°. White pushes spread their power over every frequency, and a pendulum answers only near its own, so most of their power is lost: they lifted the least-seen direction to about 4.5 noise variances. A push at a mode's own frequency adds to the last, as pushes in time with a child's swing do, and the same power lifted it to 20 to 30. It is the difference between tapping a wine glass and singing its note: the tap reaches every frequency a little, the note one frequency a lot.
+
+**Why the choice adds little.** After its first 128 ticks a run makes eight choices, one every 64 ticks, among the world's twelve modes. Even drawn at random, eight choices reach most of the modes a push can reach, which leaves information little to choose (a guess, registered before the run from the test seed, not tested). Wynn's rule is also a rule for the whole scatter's log-determinant, not for its least-seen direction: at the quietest it left that direction at 22 noise variances, the random modes at 30.
+
+**Information has a price.** Pushes in time with the world make it swing more. Against the same run left quiet, they raised the swing's mean square by 6% to 15% (median, run by run), white pushes by 1% to 3%. A sentinel that must calm its world and also learn it trades one against the other; that is the balance expected free energy strikes between its epistemic and pragmatic parts (Friston et al. 2015), which is not written here.
+
+**What it assumes.** The bodies each push moves are known, every body is sensed, and the world is linear and undamped. The fit is S1's time-symmetric fit with the window's pushes as regressors, and the rule drives the fit's own modes, so it needs the fit's frequencies, which a run supplies after its first 128 ticks. Each score is one run's; the counts are over nine layouts and three runs each, per level. The pushes are compared at equal power, not at equal cost to a goal.
+
+**For the sentinel.** S8 learns from twenty runs of S3's white random pushes, as registered, and S7d does not change that: twenty runs from twenty starts already span what one free swing lacks (S1's addendum read every spring from twenty quiet runs). S7d matters for a sentinel that must learn from one run: it should push at its world's own frequencies, which its own fit supplies, and choosing among them by what they reveal added little here. An information term in the energy would have to beat resonance to earn its place.
+
+## Next
+
+- **S8** (the sentinel, all of it, on layouts no stage has used: running now), then S9b and S9c, the graph and the sentinel in a world with friction.
+
+## Log
+
+- **7 Dec, S7d**: all three seeds from the held checkout at `86d1486`, under two seconds each (1.3, 1.5 and 1.2 s): the fit is closed form, so a seed's eighteen runs under four conditions take about a second."""
 
 
 S7D_REPORT = r"""import numpy as np

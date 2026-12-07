@@ -607,3 +607,26 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   not 0.9 or below. Its gain is a few percent at every swing up to 16 ticks, largest at 4, and gone at 64; N1's
   trained ReLU networks left 0.60 to 0.72 at 16 steps. S8's world does not bend, so this does not touch S8. A later
   world that bends would want trained hinges (N1) rather than the default readout's fixed nonlinear block.
+- **7 Dec, S7 ran.** All four expectations hold. The graph's plan to the episode's end cost 1.0000 to 1.0001 times
+  LQG's (medians), 1.0003 in the worst of 144 settings, a hidden body included, as expected before the run (a
+  controller's cost is second order in its model's errors). Plans of 16 ticks kept 48% to 50% of LQG's gain over
+  doing nothing at the gentle push cost and 70% to 74% at the hard; plans of 64 ticks, 86% to 87% and 91% to 93%; the
+  graph's within 0.19 points of the true model's. The habit kept 94% to 96% at the gentle cost and 88% to 93% at the
+  hard (medians). Two inspections after the run. `experiments/s7_horizon_check.py`: with dear pushes the plan to the
+  end calms the world slowly (no mode falls by e in under 82 ticks), so a 16-tick plan sees little of what a push
+  buys, has a quarter of its gain and pushes a third as hard; with cheap pushes the plan stops the pushed bodies
+  within 11 to 13 ticks, which a 16-tick plan sees too. `experiments/s7_habit_check.py`: on seed 0's first layout at
+  the quietest level, every body sensed, hard push cost, the habit's loop was unstable (`hold`: 4.4 times LQG's cost,
+  doing nothing 1.9), its pushes growing 1.6 times every 57 ticks, on its own training episodes too. Its ridge was
+  chosen, as registered, by how well it copies the plan's commands on held-out episodes, which hardly varies over the
+  grid (0.148 to 0.162 of their variance left), while the loop runs from unstable to stable and 95% of the gain at the
+  strongest ridge. A habit should be chosen by the loop it closes. S8 has no habit.
+- **7 Dec, S7d ran.** All five expectations hold at both levels. One quiet run read the springs exactly in none of
+  27 runs at either level, its least-seen direction at 1.21 and 0.97 noise variances (median). At the same push power
+  (within 8.2%, run by run) the chosen pushes read them exactly in 26 of 27 runs at the main level and 21 at the
+  quietest, random pushes in 18 and 8; the chosen pushes' angle error was below random pushes' in 23 and 25 of 27
+  runs, and they left the least-seen direction 5.3 and 5.1 times random pushes'. Against resonant pushes of a mode
+  drawn at random they gained no exact reading (26 against 26, 21 against 21) and had the lower angle error in 16 and
+  13 of 27 runs: what helped was resonance, as the test seed had shown. Against the same run left quiet, pushes at
+  the world's frequencies raised the swing's mean square by 6% to 15% (median, run by run), white pushes by 1% to 3%.
+  S8 learns from S3's white pushes, as registered.
