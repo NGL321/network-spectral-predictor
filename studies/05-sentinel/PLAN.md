@@ -705,3 +705,19 @@ Over the nine layouts, at the main level:
   a median (S2b, S8), with S8's medians beside them. Criterion 3 is graded as in S8 and expected to fail on its first
   count; the same comparison at four runs is reported beside it. It queues after S9c, from a checkout held at the
   commit that adds it. Expectations above.
+- **7 Dec, S9b ran.** The graph carries the damped world: along the true axes its excess over the damped world's
+  exact filter is S0's at both frictions and both levels (main 0.69% at 0.1/s and 0.3/s, against 0.65%; quietest 4.4%
+  and 4.2%, against 4.3%). Of the twelve registered lines (three expectations, two frictions, two levels) nine hold.
+  At the main level at 0.3/s the learned graph predicts within 1.17 times the true axes' excess, but its edges sit
+  0.22° off, 22 times S0's against 12 registered; there the energy is lower at the learned edges than at the true
+  axes in 8 of 9 layouts, so the twenty runs pin the angles less tightly, not the search. At the quietest level at
+  0.3/s learning failed in 7 of 9 layouts (108% to 399% over the exact filter; the true axes 3.3% to 5.2%), and all
+  three expectations fail there. `experiments/s9b_start_check.py` (after the run; it reproduces every recorded start
+  energy) traces each failure to the start: the closed-form one-tick fit left 1 to 4 springs more than 20° off (the
+  worst 30° to 88°), and no edge turned more than 20° in its 60 Adam steps in any of the 54 settings; the energy at
+  the learned edges stayed 3% to 11% above the true axes' and was still falling at the last step. The two layouts that
+  held are the only two whose every spring started within reach. S9a's damped fit reads the same runs' springs to
+  0.073°, so the information is there; a start that survives heavy friction (that fit as the start, more steps, or
+  L-BFGS) is untested and not registered. The sentinel's last learning step is this learner, so the failure would
+  reach it in such a world; S9c runs at 0.1/s at the main level, where S9b holds. The smoke test's 5.99% (main level,
+  0.3/s, half the runs) did not carry to twenty runs (0.58%).

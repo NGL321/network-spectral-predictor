@@ -1695,6 +1695,11 @@ def s9b_excess(runs, runs_s0):
                         va="center", color=S9B_COLOR[arm])
         ax.set_xscale("log")
         _plain_log(ax)
+        x0, x1 = ax.get_xlim()
+        if x1 / x0 < 20:                            # less than a decade or so: label the 2s, 3s and 5s too
+            ticks = [t * 10.0**e for e in range(-3, 4) for t in (1, 2, 3, 5) if x0 <= t * 10.0**e <= x1]
+            ax.set_xticks(ticks)
+            ax.set_xticklabels([viz.fmt(t, 2) for t in ticks])
         ax.set_yticks(range(len(frs)))
         ax.set_yticklabels(["no friction (S0)" if g == 0 else f"{g:g}/s, every body" for g in frs], fontsize=9)
         ax.set_ylim(len(frs) - 0.45, -0.55)
@@ -1720,4 +1725,85 @@ def s9b_table(runs, runs_s0):
             ang = float(np.median([r["arms"]["crossfit"]["median_angle_deg"] for r in sel]))
             lines.append(f"| {level_name(runs, q)} | {'none (S0)' if g == 0 else f'{g:g}/s'} | {med('part1')} | "
                          f"{med('true')} | {med('crossfit')} | {viz.fmt(ratio, 3)} | {viz.fmt(ang, 3)} |")
+    return Markdown("\n".join(lines))
+
+
+def s9b_starts(runs, runs_s0, start, cfg):
+    """Every setting's closed-form start rebuilt (`start`: experiments/s9b_start_check.py's), beside the angles its
+    run learned from it: one record per setting, friction 0 from S0's runs."""
+    out = []
+    for g, src in [(0.0, runs_s0)] + [(f, runs) for f in s9b_frictions(runs)[1:]]:
+        for run in src:
+            for row in run["metrics"]["rows"]:
+                if g and float(row["friction"]) != g:
+                    continue
+                off, ratio, _ = start(cfg, seed_of(run), row["layout"], float(row["q"]), g)
+                out.append({"seed": seed_of(run), "layout": row["layout"], "q": float(row["q"]), "friction": g,
+                            "start": np.asarray(off), "learned": np.asarray(row["arms"]["crossfit"]["angle_deg"]),
+                            "ratio": np.asarray(ratio), "excess": s0_value(row, "crossfit"),
+                            "true": s0_value(row, "true")})
+    return out
+
+
+def _turn(a, b):
+    """Degrees between two edge directions, folded as edges are (an edge and its negative are the same)."""
+    return np.abs((np.asarray(a) - np.asarray(b) + 90.0) % 180.0 - 90.0)
+
+
+def s9b_start(starts, runs):
+    """Where each edge started and where its 60 Adam steps left it, every spring of every layout, per level, coloured
+    by friction. The diagonal is an edge that did not move; the dashed curve, the furthest any edge turned."""
+    qs = sorted({s["q"] for s in starts}, reverse=True)
+    reach = max(float(_turn(s["learned"], s["start"]).max()) for s in starts)
+    col = {0.0: C["muted"], 0.1: C["nominal"], 0.3: C["out"]}
+    fig, axes = plt.subplots(1, len(qs), figsize=(13.5, 5.4), sharey=True, squeeze=False)
+    lo, hi = 1e-4, 120.0
+    for ax, q in zip(axes[0], qs):
+        for g in sorted({s["friction"] for s in starts}):
+            sel = [s for s in starts if s["q"] == q and s["friction"] == g]
+            x = np.concatenate([np.abs(s["start"]) for s in sel])
+            y = np.concatenate([np.abs(s["learned"]) for s in sel])
+            ax.scatter(np.clip(x, lo, hi), np.clip(y, lo, hi), s=13, color=col.get(g, C["actual"]), alpha=0.75,
+                       label="no friction (S0)" if g == 0 else f"{g:g}/s")
+        xx = np.geomspace(lo, hi, 400)
+        ax.plot(xx, xx, color=C["actual"], lw=0.8, ls="-", alpha=0.5)
+        far = xx[xx > reach * 1.02]
+        ax.plot(far, far - reach, color=C["actual"], lw=1.0, ls="--", alpha=0.7)
+        ax.axvline(reach, color=C["muted"], lw=0.8, ls=":")
+        ax.text(reach * 0.88, lo * 1.6, f"{viz.fmt(reach, 2)}°: the furthest any edge turned", rotation=90, fontsize=7.5,
+                ha="right", va="bottom", color=C["actual"])
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(lo * 0.7, hi * 1.4)
+        ax.set_ylim(lo * 0.7, hi * 1.4)
+        _plain_log(ax)
+        _plain_log(ax, "y")
+        ax.set_title(f"{level_name(runs, q)} level · q = {q:.0e}", fontsize=10)
+        ax.set_xlabel("the start's angle error (°, log; one dot per spring)")
+    axes[0][0].set_ylabel("after 60 Adam steps (°, log)")
+    axes[0][0].legend(loc="upper left", fontsize=8.5, frameon=False, title="friction", title_fontsize=8.5)
+    fig.suptitle("Where each edge started, and where the learner left it", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def s9b_start_table(starts, runs):
+    """Per level and friction, over the layouts: the start's median angle error (median and worst layout), the springs
+    that started further off than any edge turned, how clearly the blocks name one direction, and the learned graph's
+    excess (median and worst)."""
+    reach = max(float(_turn(s["learned"], s["start"]).max()) for s in starts)
+    head = (f"| Level | Friction | Start: median angle error (°), median layout · worst | Springs starting more than "
+            f"{viz.fmt(reach, 2)}° off (of 8), per layout | Blocks' second ÷ first singular value (median) | "
+            "Learned: excess, median · worst |")
+    lines = [head, "|---" * 6 + "|"]
+    for q in sorted({s["q"] for s in starts}, reverse=True):
+        for g in sorted({s["friction"] for s in starts}):
+            sel = [s for s in starts if s["q"] == q and s["friction"] == g]
+            med = [float(np.median(np.abs(s["start"]))) for s in sel]
+            far = sorted(int((np.abs(s["start"]) > reach).sum()) for s in sel)
+            ex = [100 * s["excess"] for s in sel]
+            lines.append(f"| {level_name(runs, q)} | {'none (S0)' if g == 0 else f'{g:g}/s'} | "
+                         f"{viz.fmt(float(np.median(med)), 2)} · {viz.fmt(max(med), 2)} | {', '.join(map(str, far))} | "
+                         f"{viz.fmt(float(np.median([np.median(s['ratio']) for s in sel])), 2)} | "
+                         f"{viz.fmt(float(np.median(ex)), 3)}% · {viz.fmt(max(ex), 3)}% |")
     return Markdown("\n".join(lines))

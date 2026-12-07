@@ -1893,7 +1893,11 @@ The second part of Noah's damped world. S9a asked whether the springs can still 
         code("F.s9b_table(runs, runs_s0)"),
         md("## Inspection report", slide=True),
         code(S9B_REPORT),
-        md("<!-- S9B_SAYS -->"),
+        md(S9B_START, slide=True),
+        code('sys.path.insert(0, str(STUDY / "experiments"))\nimport s9b_start_check as sc\n'
+             "starts = F.s9b_starts(runs, runs_s0, sc.start, cfg)\nF.s9b_start(starts, runs);"),
+        code("F.s9b_start_table(starts, runs)"),
+        md(S9B_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -1919,6 +1923,56 @@ for q in F.row_levels(runs):
         rep.append({"characteristic": f"(3) Learned edges' angle error over S0's, {g:g}/s ({lv})", "nominal": f"≤ {amark}",
                     "actual": f"{an:.2f}", "tolerance": "—", "status": "in" if an <= amark else "out"})
 viz.inspection_report(rep, title="S9b against its registered expectations")"""
+
+
+S9B_START = r"""## Inspection after the run: the start or the steps?
+
+**Why look.** At the quietest level with friction at 0.3/s the learned graph failed in most layouts while the same graph along the true axes did not, so the graph can carry that world and its learning cannot. S0's learner has two parts. First a closed-form start: one least-squares fit predicts every body's next reading from its own reservoir and from its differences to each neighbour, through one $2\times 2$ block per pair,
+
+$$y_b(t+1)\;\approx\;R^\top f_b(t)\;+\;\sum_{a}\,M_{ba}\,\bigl(y_a(t)-y_b(t)\bigr),$$
+
+with $y_b(t)$ body $b$'s two sensed tilts at tick $t$, $f_b(t)$ its reservoir's state, $R$ the readout every body shares, and $M_{ba}$ the block for neighbour $a$. A spring pulls along its own axis only, so its block should be nearly rank one; each edge starts along its block's top singular vector. Then 60 Adam steps on the cross-fitted energy, each turning an edge by a fraction of a degree.
+
+**The check** (`experiments/s9b_start_check.py`) rebuilds every setting up to its start from the same named random streams, and sets the start beside the springs' true axes and beside the angles the run learned. It reproduces the start energy each run recorded, to within one part in $10^{11}$, in all 54 settings (S0's 18 and S9b's 36). The figure puts every spring of every layout at its start's angle error (across) and its learned angle error (up); a dot on the diagonal did not move, and a dot below it came closer. The dotted line marks 20°, the furthest any edge turned in its 60 steps in any of the 54 settings, and the dashed curve the closest a spring starting further out could have come back: a dot right of the dotted line started out of reach."""
+
+
+S9B_SAYS = r"""## What this says
+
+**The graph carries a world with friction; its learner fails at heavy friction in the quietest world.** Told its springs' axes, the graph predicts the damped world as well as the undamped one, at both levels and both frictions. Learning those axes holds at 0.1/s at both levels, and at 0.3/s at the main level for prediction, though not for the angles. At the quietest level with friction at 0.3/s it failed in 7 of 9 layouts, and the inspection traces every failure to the learner's start.
+
+| Expectation (registered) | Main, 0.1/s | Main, 0.3/s | Quietest, 0.1/s | Quietest, 0.3/s |
+|---|---|---|---|---|
+| (1) Learned excess ÷ S0's (≤ 2 at 0.1/s, ≤ 3 at 0.3/s) | holds: 1.03 | holds: 1.32 | holds: 1.02 | fails: 50 |
+| (2) Learned ÷ true axes, median (≤ 1.25) | holds: 1.10 | holds: 1.17 | holds: 1.11 | fails: 53 |
+| (3) Learned angle error ÷ S0's (≤ 4 at 0.1/s, ≤ 12 at 0.3/s) | holds: 3.9 | fails: 22 | holds: 2.7 | fails: about 1,000 |
+
+**Noah's question, for the graph told its axes: yes.** Each vertex's tank forgets on its own fixed schedule (`ring_decay`), whatever the world does, and that costs nothing measurable here. Along the true axes the graph's error over the damped world's exact filter is 0.69% at both frictions at the main level, against 0.65% without friction (S0), and 4.4% and 4.2% at the quietest, against 4.3%. Part 1's tank readout, given the sheaf, moves no more (main level: 0.60% without friction, 0.66% and 0.61% with).
+
+**At the main level, learning holds for prediction at both frictions.** The learned graph ends 0.72% over the exact filter at 0.1/s and 0.94% at 0.3/s (S0: 0.71%), 1.10 and 1.17 times the true axes' excess (S0: 1.09). Its edges sit 0.038° off their springs at 0.1/s and 0.22° at 0.3/s, against 0.0099° without friction. At 0.3/s that is 22 times S0's, past the 12 times registered, so expectation 3 fails there while prediction holds. The bound came from S9a's closed-form fits that allow for friction, which read the same runs to 0.064°. The search is not what falls short: in 8 of 9 layouts the energy is lower at the learned edges than at the true axes (by at most 0.02%). With heavy friction the twenty runs simply pin the angles less tightly, and a few tenths of a degree cost little (0.94% against the true axes' 0.69%).
+
+**At the quietest level with friction at 0.3/s, learning failed in 7 of 9 layouts.** Those seven ended 108% to 399% over the exact filter, while the same graph along the true axes stayed at 3.3% to 5.2%. Their edges sit 2.6° to 28° off in the median spring and 10° to 87° in the worst. The two that held (1·2 and 2·2) ended at 5.8% and 6.4%, within 1.12 times their true axes' excess. The energy is not what failed. In all seven it is 3.1% to 11% higher at the learned edges than at the true axes, so the true axes are still lower ground, and it was still falling at the 60th step. The search stopped short.
+
+**The start put them out of reach.** In each failing layout the closed-form start left 1 to 4 of the 8 springs more than 20° off, the worst 30° to 88°; 20° is the furthest any edge turned in its 60 steps in any of the 54 settings (about a third of a degree a step). The two layouts that held are the only two where every spring started within reach (their worst, 7.9° and 6.9°). The edges learn together, through one readout they share, and the far ones drag the rest: in three of the seven a spring that started within 1.2° of its axis ended 4.7° to 6.8° off (the dots above the diagonal). Without friction the start sits within 1.3° of every spring, at 0.1/s within 2.9°, and at the main level at 0.3/s within 16.5°, all within reach. Picture a walker set down on the far side of a broad, nearly level valley and allowed sixty short steps: the ground does slope the right way, but sixty steps do not cover the distance.
+
+**Why the start breaks, most likely.** It reads each spring from one tick's change, 0.05 s. Friction drains the swing (a run keeps 1 to 2% of it at 0.3/s), and at the quietest level the jolts sustain little motion, so a spring's pull over one tick barely stands out of the sense noise. The blocks stop naming one direction: a block's second singular value over its first (median over a layout's springs) is at most 0.014 without friction and 0.05 to 0.39 at 0.3/s at the quietest level. The main level, with ten times the jolts, sits between (0.06 to 0.15). The information is in the runs: S9a's damped fit, which compares readings eight ticks apart, reads the same twenty training runs' springs to 0.073° (median layout; 0.083° at worst) at 0.3/s at the quietest level. What fails is a start that looks one tick ahead.
+
+**A small check of that account.** The start check ran while seed 2's last settings were still running. From the start alone it showed layout 2·1 with springs out of reach and 2·2 with none; 2·1 then failed and 2·2 held. One layout each way, so this is consistency, not a test.
+
+**The smoke test misled on the level.** Before the run, seed 0's first layout at the main level and 0.3/s, with half the runs, ended 5.99% over the exact filter, and the plan expected expectations 1 to 3 to fail at 0.3/s. With all twenty runs the same layout ended at 0.58%. Halving the runs moved that setting from the side that holds to the side that fails, which fits a start limited by noise.
+
+**What this changes.** The sentinel's last learning step is this learner, started the same way on the runs its smoother completed (`s8_sentinel.py`, `learner.py`), so a heavily damped, quiet world would reach it too. S9c tests the sentinel at 0.1/s at the main level, where S9b holds. A start that survives heavy friction is untested; the candidates are S9a's damped fit as the start (it reads these runs to 0.073°), more steps, or S0's L-BFGS refinement, whose line search is not limited to small steps. None is registered.
+
+**The limit, up front.** Three seeds, nine layouts per level; two frictions, the same for every body; S0's learner only. The reach is measured, not derived: 20° at Adam's step of 0.003, and another step size or budget would move it.
+
+## Next
+
+- **S9c**, the sentinel in the damped world (0.1/s, S8's seeds), running now; then **S8r**.
+- **Possible, not registered:** S0's learner at 0.3/s at the quietest level, started from S9a's damped fit, to test the account above. Noah's call.
+
+## Log
+
+- **7 Dec, S9b**: seeds 0 to 2 from `7451f1c` (the S9 checkout), 26 to 29 minutes each; seed 2 resumed after a chunk restart at 14:06 with five of its twelve settings saved.
+- **7 Dec, after the run**: `experiments/s9b_start_check.py` rebuilt every setting's start (about five seconds each, beside S9c) and reproduced each recorded start energy; from the commit that adds it."""
 
 
 # --------------------------------------------------------------------------------------------------- S9c
