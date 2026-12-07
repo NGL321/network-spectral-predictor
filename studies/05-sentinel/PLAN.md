@@ -572,3 +572,22 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   quieter world reads more clearly, as in S1's addendum: the two-sided sum is exact for an undamped world left to
   itself, and the quietest level's kicks are a tenth of the main level's variance. The reading leans on one kind of
   pendulum, springs that pull along one axis and no friction; S8's world grants all three, and S9c adds friction.
+- **7 Dec, S6 ran; S8 keeps its learner.** Expectations 2 and 3 hold: with one body hidden at the main level the
+  structure was read exactly in 8 of 9 layouts, and the graph from scratch predicts at 1.016 times the exact partial
+  filter's error and 0.975 times the excess of S2b's graph told the structure (medians). Expectations 1 and 4 fail:
+  the count was right for two hidden in 7 of 9, and the graph from scratch beat the sensed bodies' own graph in 8 of 9.
+  The misses have one cause, read after the run off the true stiffness. The count needs two directions of pull per
+  hidden body, and each spring from a hidden body to a sensed one adds one. Seed 1's second layout hides a body with
+  two springs, at 45 and 58 degrees: its pull's second direction is 0.11 of its first and stood at 1.6 times the noise
+  (the threshold is 2). It was counted right, but its second tilt was not recovered; at the main level its springs
+  came out wrong and the graph predicted at 280% over the exact filter, against the sensed bodies' own graph's 174%.
+  Two layouts hide two bodies with three springs leaving them, one nearly along another's axis (the third direction
+  0.03 and 0.09 of the first); the count saw two directions and said one body. Several starts for S8's learner,
+  proposed in S2b's entry in case S6's learner stopped short as well, are not added. Read right, learning from the
+  completed fit started within 1.7 times its level's lowest objective in 15 of 17 settings and ended within 2% of it
+  in all 15 (S2b's learner, told the structure, on the same settings: 5 of 9 at the main level). At the main level it
+  stopped short only where the springs were already wrong, which several starts of the angles cannot repair, since
+  learning turns springs but neither adds nor removes one. Its one stop from a right reading came at the quietest
+  level (seed 1's first layout, from 18 times the lowest objective to 5.2), which S8 does not run. The cost would be
+  S8's learning several times over. Noah can reverse this before S8 runs; S9c runs S8 as it stands, so the same
+  holds there.

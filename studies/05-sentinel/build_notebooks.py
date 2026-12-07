@@ -975,9 +975,55 @@ The sentinel will not sense everything it has to model. Here it gets some bodies
         code('F.s2b_stops(runs, arm="scratch");'),
         md("## Inspection report", slide=True),
         code(S6_REPORT),
-        md("<!-- S6_SAYS -->"),
+        md(S6_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S6_SAYS = r"""## What this says
+
+**Through a narrow band, the graph from scratch predicts as well as the graph told the structure, wherever the band shows it what it is missing.** With one body hidden, the count, the completion and S5's reading found the structure exactly in 8 of 9 layouts at the main level (9 of 9 at the quietest). Learning through the filter then took the graph to 1.016 times the exact partial filter's error (median), 1.6% over it. The graph told the structure (S2b) left 2.4%, a black box 81%. Two of the four expectations hold. The misses have one cause: the count sees a hidden body only through its springs' pull on the bodies the graph senses, and it needs two directions of pull per hidden body, one per tilt.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | The number hidden read right in at least 8 of 9 layouts at the main level, for one and for two | fails: 9 of 9 for one, 7 of 9 for two |
+| 2 | One hidden, main level: the directions, the sensed bodies and the springs all read exactly in at least 8 of 9 | holds: 8 of 9 |
+| 3 | One hidden, main level: within 1.5 times the exact partial filter's error (median), and within 1.25 times the excess of the graph told the structure (median of the per-layout ratios) | holds: 1.016, and 0.975 |
+| 4 | One hidden, main level: it beats the sensed bodies' own graph in every layout | fails: 8 of 9 |
+
+**What the band cannot show.** Each spring pulls along one axis, so each spring from a hidden body to a sensed one adds one direction to the hidden tilts' pull on the sensed tilts, and springs along nearly the same axis add little. A hidden body needs two directions to be counted and completed; two hidden bodies need three for the count to say two (half the directions, rounded up). The pull's directions, read after the run off the true stiffness (the singular values of its block from the hidden tilts to the sensed ones, relative to the largest), show each miss:
+
+| Layout | Hidden | Springs leaving the hidden set | Their pull's directions | What the count saw, over the noise | What followed |
+| --- | --- | --- | --- | --- | --- |
+| seed 1's second | body 0 | two, at 45° and 58° | 1 and 0.11 | 8.8, then 1.6 | one body (right), but its second tilt not recovered. At the main level the springs came out wrong (seven pairs kept, five of them springs) and it predicted at 280% over the exact filter, the sensed bodies' own graph at 174%: expectation 4's miss |
+| seed 1's third | bodies 0 and 1 | three | 1, 0.71, 0.03 | 9.3, 5.1, then 1.07 | one body: expectation 1's first miss |
+| seed 2's first | bodies 1 and 5 | three | 1, 0.68, 0.09 | 9.9, 6.4, then 1.33 | one body: its second |
+
+Elsewhere the needed direction stood well clear of the count's threshold (twice the noise): the second at 3.3 to 7.6 times the noise with one hidden, the third at 3.2 to 6.2 with two (main level). Directions of noise alone never passed 1.15. Picture someone behind a curtain holding ropes tied to people you can see. You feel each step they take along a rope, but if both ropes run nearly the same way (45° and 58°), a step across them reaches no one. The band does carry that body: told its springs, S2b predicted that layout at 2.4%. What the band carries too faintly is the structure.
+
+**Given a right reading, learning ends where it should.** With one body hidden and its springs read right (17 settings, both levels), learning through the filter started within 1.7 times the lowest objective any setting reached at its level in 15, and all 15 ended within 2% of it. Starting from the completed fit is what S2b lacked: told the structure, its learner ended that close in 5 of 9 at the main level, and in the other four the graph from scratch left a fortieth of its excess or less (ratios 0.003 to 0.023). In the four layouts where both learners ended near the floor, the ratios are 0.98, 0.99, 1.03 and 2.2. Two settings started far above it, at 18 and 29 times. One came down to the floor. The other (seed 1's first layout, quietest level) swung between rounds and stopped at the round limit, 5.2 times above and 406% over the exact filter. At the main level the one setting that stopped above is expectation 4's miss, its springs wrong before learning began.
+
+| One hidden: excess over the exact partial filter, median of nine | Main level | Quietest |
+| --- | --- | --- |
+| black box: subspace identification | 81% | 313% |
+| the sensed bodies' own graph | 174% | 647% |
+| **from scratch** | **1.6%** | **10.2%** |
+| told the structure (S2b) | 2.4% | 288% |
+| S2a's graph, every body sensed in training (reported) | 1.1% | 8.1% |
+
+Against S2a's graph, which saw every body in training, the graph from scratch leaves 1.85 times its excess at the main level and 1.23 times at the quietest (medians of the per-layout ratios): near, not level. The black box fits a linear model of the sensed channels at the order the data support (24 or 25; the world's own is 24), so it could represent the world exactly; from twenty runs it lands at 81%. Assuming pendulums joined by springs, with one more body to recruit, turns the same runs into 1.6%. The same assumption without the recruit does worse than the black box (174%). With two hidden nothing here does well: the black box at 151%, the graph told the structure at 170% (medians), and the graph from scratch is not built for two.
+
+**What it assumes.** S5's three (one kind of pendulum, springs that pull along one axis, no friction), and two more: one hidden body, since completing two bodies' channels is not written, and a hidden body whose springs to the sensed bodies point at least two ways.
+
+**For the sentinel.** S8 reads as S6 does, at the main level with one body hidden and the pushes as regressors. Two things carry over. Its hidden body is drawn among the bodies not pushed, so whether that body's springs point two ways is left to the layout; where they do not, S8 will misread as S6 did. And S8's learner stays as registered, without several starts. S2b's entry proposed them in case S6's learner also stopped short. At the main level it stopped short only where the springs were already wrong, and learning turns springs but cannot add or remove one; its one stop from a right reading came at the quietest level, from a start 18 times above the floor. Several starts would multiply S8's learning for a failure seen once, at a level S8 does not run (`PLAN.md`, Changes, 7 Dec). Noah can reverse this before S8 runs.
+
+## Next
+
+- **S7a** (does the model run like the world: running now), then S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **7 Dec, S6**: all three seeds from the held checkout at `86d1486`. Seed 0 in 46 minutes (restarted from its first setting when the container restarted at midnight), seed 1 in 62, seed 2 in 48 across two of the queue's two-hour chunks (its first setting, finished in the first chunk, was kept)."""
 
 
 S6_REPORT = r"""import numpy as np
