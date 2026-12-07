@@ -71,7 +71,11 @@ On a new world with unknown bodies and springs, k of n bodies sensed and m pushe
    the linear-quadratic regulator, with the true model: optimal for quadratic goals in a linear world, by the
    separation principle). First registered as goal costs within 1.25 times LQG's; switched by Noah on 6 Dec, before
    S8 ran (see Changes);
-3. a new layout takes at most a third of the data that learning from scratch takes.
+3. a new layout takes at most a third of the data that learning from scratch takes. Registered as the runs each
+   learner needs to come within 1.25 times the scratch graph's excess on all twenty runs; adjusted by Noah on 6 Dec,
+   before S8 ran, to match S4a's data: graded as the runs scratch needs to match what the carried readout reaches
+   with its first two, at least six, the registered form reported beside it. This adjusts the test to the data; it
+   is not the test as first described, passed (see Changes, 6 Dec, for the trace).
 
 ## Registered expectations
 
@@ -514,3 +518,32 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   for Noah to decide before S8 runs: grade criterion 3 by what the carried readout is worth at S8's smallest count of
   runs (two), at least three times (scratch needs six or more runs to match it). The registered form would be
   reported beside it. S4a's main level would pass (10.2 runs for two) and its quietest would not (5.5).
+- **6 Dec, Noah's decision (evening): S8's criterion 3 adjusted to match the data, before S8 runs.** This is an
+  adjustment of the test to fit what S4a measured, not the test as first described, passed. The trace:
+  1. *Registered* (5 Dec, before Part 3 ran; "The sentinel's test", 3): a new layout takes at most a third of the data
+     learning from scratch takes. S8 measures it as the runs each learner needs to come within 1.25 times the scratch
+     graph's excess on all twenty runs (`reach`), the carried readout's over scratch's, at most a third (median).
+  2. *Observed* (S4a, 6 Dec; every body sensed, the springs given): a readout carried to a new layout is a head start
+     of a few runs, not a share. Scratch needs 4.0, 10.2, 9.6 and 13.4 runs to match the carried readout's first 1,
+     2, 4 and 8 (main level, medians; quietest 3.0, 5.5, 6.8, 8.9). The readout is what carries, and it saves the
+     runs that learning it would take. The angles belong to the new layout, and both learners learn them at the same
+     rate from about eight runs on.
+  3. *Why the registered form misreads it*: the reach line (1.25 times scratch's twenty-run excess, 0.46% to 1.34% in
+     S4a's layouts) sits inside the band where every learned graph ends after eight runs, so whether a layout gets
+     under it is close to chance. S4a's registered form failed at 0.50, and learning on from the carried readout did
+     not change that (`experiments/s4_finetune_check.py`: better than the frozen readout at 4 of 12 points, worse
+     at 3, the same at 5).
+  4. *The adjustment*: measure the saving where the curves are still steep, at the first count of runs. Graded: the
+     runs scratch needs to match what the carried readout reaches with its first two runs (S8's smallest count),
+     interpolated along scratch's curve, its twenty-run point included (`figures.match_runs`); at least six, that is
+     three times its runs (the threshold is two over `criteria.transfer`, so Noah's placeholder still sets it).
+     Median over the nine layouts. A layout where scratch never matches it counts as more than twenty. A layout
+     whose count failed at two runs, so that no carried readout was learned there, counts as a failure.
+  5. *Decided* by Noah on 6 Dec at 21:06, in his words: "Your recommendation sounds fine. Just make a note that we
+     are adjusting the test to match the data rather than passing the test as initially described. Include the
+     justification as a trace." S8 has not run. Its code, config and held checkout (`2b6d8d8`) are unchanged. Only the
+     report's grading moved (`S8_REPORT`, `s8_table`; S9c, S8 in the damped world, is graded the same way).
+  6. *What is known about the new form*: it was chosen after seeing S4a. On S4a it would pass at the main level (10.2
+     runs for two) and fail at the quietest (5.5), so it does not pass everything. S8's data were unseen when it was
+     chosen. The registered form stays in S8's report beside the graded one, with its own result ("would hold" or
+     "would fail").

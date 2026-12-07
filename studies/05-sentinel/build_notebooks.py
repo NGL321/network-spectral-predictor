@@ -659,7 +659,7 @@ Expectation 1 is decided where the two curves have levelled off. The reach line 
 
 **Learning on from the carried readout does not lower where it ends.** The carried readout is held fixed, so one might expect it to stop at its own floor. An inspection after the run (`experiments/s4_finetune_check.py`, on seed 0's three main-level layouts; it reproduces the saved transfer at all fifteen points) learned the readout on from the carried one: a ridge pulls it toward the carried readout rather than toward zero, its strength cross-fitted over the new layout's runs. Against the frozen readout it did better at 4 of the 12 points from two runs on (one of them by 0.002%), worse at 3, and the same at 5, where the cross-fit kept the carried readout as it was. With sixteen runs it ended at 0.605%, 0.647% and 0.687%, against 0.727%, 0.571% and 0.687% frozen. Where the learned graphs end at this level is set by what limits all of them, not by whose readout it is: chiefly the angles' precision, since at the main level a hundredth of a degree moves the excess by tens of percent (in S0, angles 0.025° off cost 1.53 times the true axes' excess and 0.0099° off 1.09 times), and the readouts' own noise.
 
-**For the sentinel.** S8's transfer test (its criterion 3) has expectation 1's form: the runs each learner needs to come within 1.25 times the scratch graph's excess on all twenty, at most a third. By S4a it will be decided where the curves have levelled off, and so close to chance. A form that matches what a carried readout does is what it is worth at S8's smallest count of runs (two): at least three times, meaning scratch needs at least six runs to match it. S4a's main level would pass that (10.2 runs for two) and its quietest would not (5.5). The choice is Noah's, before S8 runs.
+**For the sentinel.** S8's transfer test (its criterion 3) has expectation 1's form: the runs each learner needs to come within 1.25 times the scratch graph's excess on all twenty, at most a third. By S4a it will be decided where the curves have levelled off, and so close to chance. A form that matches what a carried readout does is what it is worth at S8's smallest count of runs (two): at least three times, meaning scratch needs at least six runs to match it. S4a's main level would pass that (10.2 runs for two) and its quietest would not (5.5). Noah chose this form on 6 Dec, before S8 ran. It adjusts S8's test to match these data rather than passing the test as first described, and S8's report keeps the registered form beside the graded one (`PLAN.md`, Changes).
 
 ## Next
 
@@ -1281,9 +1281,20 @@ with $x_v$ a vertex's state and $\hat x_v$ the graph's prediction of it, $\Pi_v$
 | --- | --- | --- |
 | 1 | prediction | the sensed channels' excess over the exact filter given the same band and pushes, within 1.25 times that of the same reading and learning told the structure (the bodies, the hidden body's place, the springs, the actuators) |
 | 2 | goals | S7's two goals at the gentle push cost, the graph planning with its own model and filter, keeps at least 90% of LQG's gain over doing nothing given the same band (median); the cost ratio to LQG beside it. First registered as a cost within 1.25 times LQG's; switched by Noah on 6 Dec, before S8 ran, because doing nothing already costs only 1.2 to 2.7 times LQG over an episode, so the ratio passed controllers that achieve nothing |
-| 3 | transfer | each layout learned from its first few runs, from scratch and with the seed's next layout's readout and tanks carried over: the carried readout needs at most a third of the runs scratch needs to come within 1.25 times the scratch graph's excess on all twenty |
+| 3 | transfer | each layout learned from its first 2, 4, 8 and 16 runs, from scratch and with the seed's next layout's readout and tanks carried over. **Graded since 6 Dec** (below): the runs scratch needs to match what the carried readout reaches with its first two, at least six (three times its runs). **As registered**, reported beside it: the carried readout needs at most a third of the runs scratch needs to come within 1.25 times the scratch graph's excess on all twenty |
 
-Each criterion is judged on the median over the nine layouts. Scratch on all twenty runs is within reach of itself by definition, so a scratch curve that has not reached by its last point needs more runs than that, and at most twenty; the transfer ratio is then reported as a bound."""
+Each criterion is judged on the median over the nine layouts.
+
+**Criterion 3 was adjusted to match the data, before S8 ran.** This changes the test to fit what S4a measured; it is not the test as first described, passed. The trace:
+
+1. *Registered* (5 Dec, before Part 3 ran): a new layout takes at most a third of the data learning from scratch takes, measured as the runs each learner needs to come within 1.25 times the scratch graph's excess on all twenty runs.
+2. *Observed* (S4a, 6 Dec, every body sensed and the springs given): a readout carried to a new layout is a head start of a few runs, not a share of the data. Scratch needs 4.0, 10.2, 9.6 and 13.4 runs to match the carried readout's first 1, 2, 4 and 8 (main level, medians).
+3. *Why the registered form misreads it*: the reach line sits where both learners level off. After eight runs every learned graph ends in a band of excess that holds the line, so whether a layout gets under it is close to chance. S4a's registered form failed at 0.50. Learning on from the carried readout did not change that (`experiments/s4_finetune_check.py`).
+4. *The adjustment*: measure the saving where the curves are still steep, at the first count of runs. The carried readout should be worth at least three times its runs: scratch needs six or more runs to match its first two. That is Noah's "a third of the data", put where it can be measured.
+5. *Decided* by Noah on 6 Dec (21:06), before S8 ran: "Your recommendation sounds fine. Just make a note that we are adjusting the test to match the data rather than passing the test as initially described." S8's code and its held checkout are unchanged; only the grading moved.
+6. *What it costs to know*: the new form was chosen after seeing S4a. On S4a it would pass at the main level (10.2 runs for two) and fail at the quietest (5.5), so it is not a form that passes everything. S8's own data were unseen when it was chosen.
+
+The registered form stays in the report, beside the graded one, with its own result. Scratch on all twenty runs is within reach of itself by definition, so a scratch curve that has not reached by its last point needs more runs than that, and at most twenty; that ratio is then reported as a bound."""
 
 
 def s8():
@@ -1337,6 +1348,28 @@ for goal in ("still", "hold"):              # graded by the share of LQG's gain 
                                   "cost ÷ LQG's",
                 "nominal": f"≥ {100 * crit['goals_share']:.0f}%", "actual": f"{100 * s2:.1f}%; {m2:.4f}" if sh else "—",
                 "tolerance": "—", "status": "in" if sh and len(sh) == n and s2 >= crit["goals_share"] else "out"})
+# (3) as graded since 6 Dec, before S8 ran: adjusted to match S4a's data (Noah's decision; PLAN.md, Changes). What
+# the carried readout is worth at the curve's first count m0: the runs scratch needs to match it, at least
+# m0 / crit["transfer"] (a third of the data: scratch needs three times the runs).
+m0 = min(c["runs"] for _, t in F.s8_transfers(runs) for c in t["curve"])
+mark = round(m0 / crit["transfer"], 1)
+worth, unmeasured, beyond = [], 0, 0
+for _, t in F.s8_transfers(runs):
+    v, exact = F.match_runs(t, "carried", m0, key="over_exact_partial", total=total)
+    if v is None:                                    # no carried readout at m0 (the count failed there): a failure
+        worth.append(0.0); unmeasured += 1
+    elif exact:
+        worth.append(v)
+    else:                                            # scratch never matched it, even with all its runs
+        worth.append(float("inf")); beyond += 1
+if worth:
+    mw = float(np.median(worth))
+    rep.append({"characteristic": f"(3) Transfer, as graded since 6 Dec (the test adjusted to S4a's data): runs "
+                                  f"scratch needs to match the carried readout's first {m0} (median)",
+                "nominal": f"≥ {mark:g}", "actual": (f"> {total}" if np.isinf(mw) else f"{mw:.1f}")
+                + f" ({len(worth)} layouts; scratch never matched it in {beyond}; not measured, counted as failures, "
+                  f"in {unmeasured})", "tolerance": "—", "status": "in" if len(worth) == n and mw >= mark else "out"})
+# (3) as registered: reported beside it, no longer graded
 lo, hi, bounds = [], [], 0
 for _, t in F.s8_transfers(runs):
     mc, _ = F.s8_need(t, "carried", total)
@@ -1349,14 +1382,17 @@ for _, t in F.s8_transfers(runs):
         lo.append(mc / total); hi.append(mc / ms); bounds += 1
 if lo:
     mlo, mhi = float(np.median(lo)), float(np.median(hi))
-    st3 = "in" if len(hi) == n and mhi <= crit["transfer"] else ("out" if mlo > crit["transfer"] else None)
+    would = "would hold" if len(hi) == n and mhi <= crit["transfer"] else ("would fail" if mlo > crit["transfer"]
+                                                                          else "undecided")
     shown = f"{mhi:.3f}" if mlo == mhi else f"between {mlo:.3f} and {mhi:.3f}"
-    rep.append({"characteristic": "(3) Transfer: runs the carried readout needs ÷ scratch's (median)",
+    rep.append({"characteristic": "(3) Transfer, as registered (reported, not graded since 6 Dec): runs the carried "
+                                  "readout needs ÷ scratch's to come within reach (median)",
                 "nominal": f"≤ {crit['transfer']:.3f}",
-                "actual": f"{shown} ({len(hi)} layouts" + (f"; scratch had not reached by its last point in {bounds}"
-                                                           if bounds else "") + ")",
-                "tolerance": "—", "status": st3})
-viz.inspection_report(rep, title="The sentinel's test (prediction and transfer thresholds: Noah's placeholders)")"""
+                "actual": f"{shown}: {would} ({len(hi)} layouts" + (f"; scratch had not reached by its last point in "
+                                                                    f"{bounds}" if bounds else "") + ")",
+                "tolerance": "—", "status": None})
+viz.inspection_report(rep, title="The sentinel's test (prediction and transfer thresholds: Noah's placeholders; "
+                                 "criterion 3 graded as adjusted on 6 Dec)")"""
 
 
 # --------------------------------------------------------------------------------------------------- S9a

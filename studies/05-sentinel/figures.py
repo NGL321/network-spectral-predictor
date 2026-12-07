@@ -702,12 +702,19 @@ def need_ratios(rows_, arm, total):
     return out
 
 
-def match_runs(t, arm, m):
-    """The runs scratch needs to match what `arm` reaches with m runs: the first place scratch's curve (its 20-run
+def match_runs(t, arm, m, key="over_exact", total=None):
+    """The runs scratch needs to match what `arm` reaches with m runs: the first place scratch's curve (its all-runs
     point included) comes down to that excess, interpolated in log runs and log excess between its points. Returns
-    (runs, exact?): (last point, False) when scratch never comes down to it, meaning more than that."""
-    target = next(c[arm]["over_exact"] for c in t["curve"] if c["runs"] == m) - 1
-    pts = [(c["runs"], c["scratch"]["over_exact"] - 1) for c in sorted(t["curve"], key=lambda c: c["runs"])]
+    (runs, exact?): (last point, False) when scratch never comes down to it, meaning more than that; (None, False)
+    when `arm` has no value at m. S4a's curve holds scratch's 20-run point; S8's records it apart (`full_scratch`,
+    pass `total`), score its runs by `over_exact_partial`, and may lack a point where its count failed."""
+    at = next((c for c in t["curve"] if c["runs"] == m), None)
+    if at is None or arm not in at:
+        return None, False
+    target = at[arm][key] - 1
+    pts = [(c["runs"], c["scratch"][key] - 1) for c in sorted(t["curve"], key=lambda c: c["runs"]) if "scratch" in c]
+    if total is not None and "full_scratch" in t:
+        pts.append((total, t["full_scratch"] - 1))
     if pts[0][1] <= target:
         return pts[0][0], True
     for (n0, e0), (n1, e1) in itertools.pairwise(pts):
@@ -1427,8 +1434,10 @@ def s8_table(runs):
     """Layout by layout: what was read, and the three criteria."""
     total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
     tr = {(sd, t["layout"]): t for sd, t in s8_transfers(runs)}
+    m0 = min((c["runs"] for _, t in s8_transfers(runs) for c in t["curve"]), default=2)
     lines = [("| Seed · layout | Count | Bodies, springs, actuators read | Scratch excess | Told excess | (1) ratio | "
-              "(2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) runs needed: scratch · carried |"), "|---" * 9 + "|"]
+              f"(2) still ÷ LQG (share) | (2) hold ÷ LQG (share) | (3) scratch's runs to match carried's first {m0} | "
+              "(3, as registered) runs needed: scratch · carried |"), "|---" * 10 + "|"]
     for sd, r in s8_rows(runs):
         st = r.get("structure", {})
         read = (f"{'✓' if st.get('bodies_right') else '✗'} {'✓' if st.get('exact_graph') else '✗'} "
@@ -1437,16 +1446,18 @@ def s8_table(runs):
         gl = lambda g, r=r: (f"{viz.fmt(r['goals'][g]['over_lqg'], 4)} ({viz.fmt(100 * r['goals'][g]['share_of_gain'], 3)}%)"
                              if "goals" in r else "—")
         t = tr.get((sd, r["layout"]))
-        need = "—"
+        need, worth = "—", "—"
         if t:
             parts = []
             for arm in ("scratch", "carried"):
                 m, exact = s8_need(t, arm, total)
                 parts.append("never" if m is None else (f"{m}" if exact else f"> {m}"))
             need = " · ".join(parts)
+            v, exact = match_runs(t, "carried", m0, key="over_exact_partial", total=total)
+            worth = "not measured" if v is None else (viz.fmt(v, 3) if exact else f"> {v}")
         ratio = f"{viz.fmt(r['criterion_prediction'], 3)}" if "criterion_prediction" in r else "—"
         lines.append(f"| {sd} · {r['layout']} | {r['count']['bodies']} | {read} | {ex('scratch')} | {ex('told')} | "
-                     f"{ratio} | {gl('still')} | {gl('hold')} | {need} |")
+                     f"{ratio} | {gl('still')} | {gl('hold')} | {worth} | {need} |")
     return Markdown("\n".join(lines))
 
 
