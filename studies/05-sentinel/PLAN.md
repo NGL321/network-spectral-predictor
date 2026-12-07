@@ -659,3 +659,19 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   It reads all nine of S8's layouts right, and all nine of seeds 9 to 11 (no stage uses them), where S5's reading gets
   six, its best pattern at least twice as good as the runner-up in all eighteen. It is not used in S8 or S9c; whether
   a rerun of S8 uses it (on seeds not yet seen, registered before it runs) is Noah's call.
+- **7 Dec, S8 ran.** Criteria 1 and 2 hold in the median, by one layout; criterion 3 fails in both its forms. The
+  reading came out right in 5 of 9 layouts (the directions in 5, the bodies and the springs in 7, the actuators in 6),
+  and the outcome follows it. Read right, scratch ends at the told graph's excess (ratio 1.000) and its plans keep
+  99.6% to 100% of LQG's gain. Misread, its error is 2.5 to 3.3 times the exact partial filter's (13 to 129 times the
+  told graph's excess) and its plans keep 71% to 87%. Every misread began with the directions. Where the estimate's
+  fourth least stiffness stayed at two thirds of the true fifth or below, three of three layouts read right; where it
+  came within a tenth of it or passed it, four of six misread, as the Davis-Kahan bound allows. Transfer: on two runs
+  (one fitted) the reading failed in 8 of 9 layouts, so the graded criterion fails on the reading, not on the readout;
+  the registered form fails too (within reach in 2 of 9). With more runs a carried readout helps only where both
+  layouts were read right and the source learned well (6·0: 0.93% at eight runs, scratch 4.0%); from a misread source
+  it stays at 210% to 280%. Even told the structure, the graph sat above 17% in three layouts (7·1, 8·0, 8·2), where
+  S2a and S3 alone cost 1.1% and 2.0%; why is not known. `experiments/s8_goals_check.py` replays the misread layouts'
+  goal episodes from S8's saved arrays (shares reproduced to the fifth digit): the sentinel pushes about as hard as
+  LQG, but 24% to 43% of its push power points away from LQG's pushes, and the share kept falls as that grows (87%,
+  87%, 79%, 71%). The stretch-based directions reading found after the first misread reads all nine layouts and seeds
+  9 to 11 right; it is not used in S8 or S9c, and S9c runs as registered.

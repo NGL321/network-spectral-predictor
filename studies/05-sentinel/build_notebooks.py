@@ -1590,9 +1590,87 @@ Everything Part 3 built, at once, in a world no stage has seen: a narrow band of
         code("F.s8_table(runs)"),
         md("## Inspection report", slide=True),
         code(S8_REPORT),
-        md("<!-- S8_SAYS -->"),
+        md(S8_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S8_SAYS = r"""## What this says
+
+**The sentinel works wherever it reads the world's structure right, and it read it right in 5 of 9 new layouts.** There it predicts exactly as the same learner told the structure does, and its plans keep 99.6% to 100% of LQG's gain over doing nothing. In the other four it misread the directions of motion, and with them the actuators in three; its error ran 2.5 to 3.3 times the exact filter's, and its plans kept 71% to 87%. So criteria 1 and 2 pass in the median, by one layout, and criterion 3 fails in both its forms.
+
+| # | Criterion (median of the nine layouts) | Result |
+| --- | --- | --- |
+| 1 | prediction: scratch's excess within 1.25 times that of the same learner told the structure | holds: 1.000 (the five read right at 1.000; the four misread at 13 to 129) |
+| 2 | goals: at least 90% of LQG's gain over doing nothing, both goals | holds: 99.6% for each goal (the four misread at 71% to 87%) |
+| 3 | transfer, graded since 6 Dec: scratch needs at least six runs to match what the carried readout reaches with its first two | fails: 0 (no graph at two runs in 8 of 9 layouts, counted as failures; 4.0 runs in the ninth) |
+| 3′ | transfer, as registered (reported, not graded): the carried readout needs at most a third of scratch's runs to come within 1.25 times scratch's excess on all twenty | would fail: the carried readout came within reach in 2 of 9 layouts (with half of scratch's runs and with as many), never in the other 7 |
+
+**The outcome splits, so the medians say little.** A median of nine is the fifth best. Five layouts were read right, so the median is the worst of them, and criteria 1 and 2 hold there; one more misread and both would have failed. As S2b's notebook said of its own split, a result this sharp is better registered as a count, and the misread layouts' cost beside it.
+
+**What it read.** It counted the one hidden body right in all nine layouts. The directions came out right in 5 of 9 layouts, the bodies and the springs in 7, and the actuators in 6. Every misread began with the directions. In 6·2 and 8·1 the bodies and springs came out right and only the directions were swapped, taking 8·1's actuators with them. In 7·2 and 8·0 the wrong directions took the bodies, the springs and the actuators too.
+
+**Why the directions failed.** The directions are which channels carry one direction of motion, call it east–west, and which the other. A shift of every body east stretches no spring, nor does a shift north, so their difference, $+1$ on the east channels and $-1$ on the north ones, is one of the world's free motions whatever the springs. S5's reading, which S8 uses, takes the four least-stiff motions of the estimated coupling $\hat C$ (the completed stiffness less its least eigenvalue) as the free ones, since six bodies on eight springs have exactly four (two shifts, the turn and one mechanism). It then picks, of the 126 ways to split the ten sensed channels into two halves of five, the one whose $\pm1$ pattern lies nearest their span.
+
+Picture the coupling as a landscape over the twelve tilts whose height is how far the springs stretch. The free motions are a flat floor four directions wide, and every other direction climbs. S5's reading first decides where the floor is, then asks which pattern lies on it. When a fifth motion is a gentle ramp, or the estimate is rough, the estimated floor's fourth direction tilts up the ramp; the true pattern no longer lies on it, and a wrong one can lie nearer. How far it can tilt is bounded by the estimate's error over the gap between the fourth and fifth stiffness, which is the fifth's own stiffness $\lambda_5$, because the first four are zero (Davis and Kahan 1970, in the form of Yu, Wang and Samworth 2015):
+
+$$\underbrace{\big\lVert\sin\Theta(\hat E,E)\big\rVert_F}_{\text{how far the estimated floor tilts}}\;\le\;\frac{2\,\min\!\big(2\,\lVert\hat C-C\rVert_{\mathrm{op}},\;\lVert\hat C-C\rVert_F\big)}{\underbrace{\lambda_5}_{\text{the gap}}},$$
+
+with $E$ and $\hat E$ the true and the estimated four least-stiff motions, $\Theta$ the angles between their spans, $C$ the true coupling, and $\lVert\cdot\rVert_{\mathrm{op}}$ and $\lVert\cdot\rVert_F$ the largest singular value and the root sum of squares. When the error reaches $\lambda_5$, the bound allows any tilt. The estimate's own fourth stiffness, which would be zero without error, shows how rough it is. The layouts, sorted by it over the true fifth (`experiments/s8_directions_check.py`, run on each seed as it finished):
+
+| Layout | Estimated 4th stiffness | True 5th stiffness | Directions |
+| --- | --- | --- | --- |
+| 6·0 | 0.081 | 0.24 | right |
+| 7·0 | 0.17 | 0.32 | right |
+| 8·2 | 0.19 | 0.28 | right |
+| 8·0 | 0.109 | 0.12 | misread |
+| 8·1 | 0.069 | 0.058 | misread |
+| 7·2 | 0.038 | 0.014 | misread |
+| 7·1 | 0.066 | 0.021 | right |
+| 6·1 | 0.035 | 0.00018 | right |
+| 6·2 | 0.036 | 0.000001 | misread |
+
+Where the estimate's fourth stayed at two thirds of the true fifth or below, all three layouts read right. Where it came within a tenth of it or passed it, four of six misread. In 6·2 three bodies lie almost on a line, joined along it, and the fifth motion is two millionths as stiff as the sixth. On the true coupling the reading is right in every layout, so the error is the estimate's.
+
+**A reading that weighs stiffness instead of cutting at four.** Score each pattern $v$ by its least stretch, $\min_h\lVert\hat C\,[v;h]\rVert/\lVert v\rVert$, with the hidden body's two channels $h$ free (S6 already turns the hidden body's frame by the same stretch). The true pattern $w$ stretches nothing in the true coupling, so its score is at most the estimate's error, $\lVert(\hat C-C)\,w\rVert\le\lVert\hat C-C\rVert_{\mathrm{op}}\lVert w\rVert$, with no gap in the bound. A wrong pattern pays for each stiff direction it leans into, in proportion to its stiffness. Run after S8's first misread, it reads the directions right in all nine of S8's layouts and in all nine of seeds 9 to 11, which no stage uses, its best pattern at least twice as good as the runner-up in all eighteen; S5's reading gets 5 of 9 and 6 of 9. It was found after seeing a failure, so it is a candidate to register and test on layouts not yet seen, not a result. S8 and S9c run unchanged.
+
+**Prediction.** Read right, scratch and told end at the same excess, as in S5 (the ratio is 1.000 to within $10^{-8}$). Misread, scratch's excess is 13 to 129 times the told graph's. That ratio magnifies small denominators: the same misreads put the error at 2.5 to 3.3 times the exact filter's. The told graph's own excess runs from 1.4% to 20% (median 2.6%), and above 17% in three layouts (7·1, 8·0, 8·2); alone, a hidden body cost it 1.1% (S2a) and its pushes 2.0% (S3), so the combination costs something neither showed, for a reason not yet known.
+
+**Goals.** Planning with its own model and filter, the sentinel keeps 99.6% to 100% of LQG's gain where it read the structure right, as S7 found. Where it misread, it keeps 71% to 87%. An inspection after the run (`experiments/s8_goals_check.py`) replays the goal episodes from what S8 saved and reproduces its shares to the fifth digit. In every misread layout the sentinel pushes about as hard as LQG, but part of its push power points elsewhere:
+
+| Layout | Share of LQG's gain kept | Push power off LQG's | LQG's own pushes, scaled as the graph's |
+| --- | --- | --- | --- |
+| 6·2 | 87.3% | 25% | 98.5% |
+| 7·2 | 87.3% | 24% | 98.7% |
+| 8·1 | 79.4% | 32% | 99.1% |
+| 8·0 | 70.9% | 43% | 94.5% |
+
+The scale costs little: LQG's own pushes shrunk to the graph's size keep 94.5% to 99.1%. The loss is the part that points the wrong way, and it grows with it; the two equal 87.3% shares were a coincidence. It is like a driver who brakes as hard as he should, but with the wheel turned a little.
+
+**Transfer.** Graded since 6 Dec, criterion 3 asks what the carried readout is worth at its first count, two runs. With two runs S8 fits one and holds the other out, and one run is too little for the reading: in 8 of 9 layouts it counted no hidden body or kept no spring, so there was no graph to carry a readout onto. Those count as failures, as registered for a wrong count. In the ninth, 6·1, scratch matched the carried readout with 4.0 runs. So the graded criterion fails on the reading, not on the readout. The registered form fails too: the carried readout came within reach of scratch's twenty-run excess in 2 of 9 layouts.
+
+With more runs, what carrying does depends on how both layouts were read:
+
+| Source and target | Layouts | The carried readout | Scratch |
+| --- | --- | --- | --- |
+| both read right, the source learned well | 6·0 | 0.93% over the exact filter with 8 runs | 4.0% with 8 runs |
+| both read right, the source at 20% (7·1) | 7·0 | 20.7% with 16 runs: the source's excess carried over | 2.6% with 16 runs |
+| the source misread | 6·1, 7·1, 8·2 | 210% to 280% with 16 runs | 2.2% and 22% with 16 runs (6·1, 7·1); in 8·2 its reading on sixteen runs misread too (153%) |
+| the target misread | 6·2, 7·2, 8·0, 8·1 | 340% to 69,000% with 16 runs | 129% to 240% with 16 runs |
+
+A carried readout is only as good as the readings of both layouts it joins. It is like moving a tuned instrument to a new hall: it plays well only if the old hall was measured right and the new one is too.
+
+**What it assumes.** A linear world without friction, one kind of pendulum, springs that pull along one axis, one hidden body, pushes the graph knows it made, and twenty runs of white random pushes to learn from. The yardsticks are the exact filter and LQG on the true model, given the same band and pushes. The thresholds are Noah's placeholders, and criterion 3 is graded as adjusted on 6 Dec.
+
+## Next
+
+- **S9b** (the graph in a damped world: running now), then **S9c** (this test, unchanged, with friction 0.1/s; registered 6 Dec). S9c's third expectation asks that each criterion S8 passes, S9c passes too; S8's criteria 1 and 2 pass by one layout.
+- **S8r** (registered 7 Dec, before it runs; Noah's call on the audit of 7 Dec: S8r first, ahead of building the network's own dynamics): this test with the stretch-based reading, on seeds 12 to 14, graded as counts with the medians beside them. It queues after S9c.
+
+## Log
+
+- **7 Dec, S8**: seed 6 first ran from the held checkout at `2b6d8d8` (from 05:30) and stopped at 06:16 in its first transfer, where the reading on one run kept no spring and the graph without edges raised an exception. The guard at `7451f1c` makes such a point fail as a wrong count does; nothing else changed. All three seeds then ran from `7451f1c`: seed 6 from 06:21 to 08:36, seed 7 to 10:46 and seed 8 to 12:59, across the queue's two-hour chunks (each restart resumes from the settings and transfers already saved). Seed 6's three settings, run at both commits, match to the bit: the rows apart from their timings, and every saved array.
+- **7 Dec, while S8 ran**: the report and the layout table gained the directions (no criterion changed), after seed 6's third layout read the bodies, springs and actuators right and the directions wrong. Two inspections, from the commits that add them: `experiments/s8_directions_check.py` (S8's reading replayed up to the directions, with the same code and random streams; seeds 9 to 11 for the stretch-based reading) and `experiments/s8_goals_check.py` (the goal episodes of 6·2, 7·2, 8·0 and 8·1 replayed from S8's saved arrays, about a minute each beside S8)."""
 
 
 S8_REPORT = r"""import numpy as np
@@ -1872,7 +1950,8 @@ def s9c():
 The last part of Noah's damped world: the sentinel's test, unchanged, on S8's layouts with friction in every pendulum. S8, the same draws without friction, is the baseline."""),
         headers("Part 3, S9 (the damped world), part c: S8's world, layouts, runs and band, with friction 0.1/s in "
                 "every body.",
-                PART2 + " S8: the sentinel's registered test on seeds 6 to 8, without friction.", SENTINEL,
+                PART2 + " S8, without friction: where it read the structure right (5 of 9 layouts) the sentinel "
+                "predicted and planned as if told; where it misread, it failed both; transfer failed.", SENTINEL,
                 "S8 as it stands against its registered test and against S8 itself, the same draws without friction."),
         setup_cell("s9c", IMPORTS),
         code('F.ledger("s9c")'),
