@@ -1,0 +1,868 @@
+{
+ "rows": [
+  {
+   "layout": 0,
+   "source": 1,
+   "q": 1e-08,
+   "springs": [
+    [
+     1,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "exact_clean": 0.043002782552476936,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 7.028386812818991,
+      "angle_deg": 2.9402382308854538,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.1795926679975375,
+      "angle_deg": 0.016661700814170788,
+      "start_angle_deg": 3.0984361714049995
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.2027112896915164,
+      "angle_deg": 0.016022488080778646,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0915102366038167,
+      "angle_deg": 0.0022714246715517233,
+      "start_angle_deg": 0.9343060704083682
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.1264074719708452,
+      "angle_deg": 0.015447825683570645,
+      "ridge": [
+       1e-09,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0798695296619907,
+      "angle_deg": 0.008335016335233139,
+      "start_angle_deg": 0.39558472526533905
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.0694459553833693,
+      "angle_deg": 0.00598168366882729,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0713196887508065,
+      "angle_deg": 0.005151986314037792,
+      "start_angle_deg": 0.3345338676281071
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.0559684467212533,
+      "angle_deg": 0.009835301195699803,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0707625329799497,
+      "angle_deg": 0.0017481313732089399,
+      "start_angle_deg": 0.3894079733010131
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.0492285784445186,
+      "angle_deg": 0.004126425069712959,
+      "ridge": [
+       1e-10,
+       "inf"
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.0492285784445186,
+   "runs_needed": {
+    "scratch": 16,
+    "transfer": null
+   }
+  },
+  {
+   "layout": 0,
+   "source": 1,
+   "q": 1e-07,
+   "springs": [
+    [
+     1,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "exact_clean": 0.12887205343045097,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 1.6510869772529784,
+      "angle_deg": 1.2182715726536628,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0232844701676092,
+      "angle_deg": 0.06721006994214726,
+      "start_angle_deg": 1.222377045318627
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.235204091174289,
+      "angle_deg": 0.21238530756117988,
+      "ridge": [
+       1e-06,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0104618336608266,
+      "angle_deg": 0.03450652944611532,
+      "start_angle_deg": 0.6077400553763147
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.0227505680751068,
+      "angle_deg": 0.027158619735412535,
+      "ridge": [
+       1e-08,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0085239267026227,
+      "angle_deg": 0.017667640362584967,
+      "start_angle_deg": 0.4610492537804372
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.009712918749241,
+      "angle_deg": 0.017851364311534425,
+      "ridge": [
+       1e-08,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0094955336158713,
+      "angle_deg": 0.019003493601438902,
+      "start_angle_deg": 0.4349093726142145
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.0059632839651382,
+      "angle_deg": 0.010956486878408268,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.008436072850717,
+      "angle_deg": 0.012034591157003248,
+      "start_angle_deg": 0.4767185249720459
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.007331291711881,
+      "angle_deg": 0.01839036307757486,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.007331291711881,
+   "runs_needed": {
+    "scratch": 16,
+    "transfer": 4
+   }
+  },
+  {
+   "layout": 1,
+   "source": 2,
+   "q": 1e-08,
+   "springs": [
+    [
+     1,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     4
+    ]
+   ],
+   "exact_clean": 0.04611015645787644,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 3.612727937193543,
+      "angle_deg": 0.7174816728535385,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0588807199069972,
+      "angle_deg": 0.019280790987526546,
+      "start_angle_deg": 0.7091602643122548
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.15042674238319,
+      "angle_deg": 0.02373491269569151,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0435828761825543,
+      "angle_deg": 0.025229001094798444,
+      "start_angle_deg": 0.5565596632701738
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.0813198190742335,
+      "angle_deg": 0.0226514504023791,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0496317330078988,
+      "angle_deg": 0.028832894521435077,
+      "start_angle_deg": 0.6454149580715469
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.0584239877319725,
+      "angle_deg": 0.011065127548371561,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0391446584262614,
+      "angle_deg": 0.008488075208643142,
+      "start_angle_deg": 0.5113409226588244
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.0505746117694572,
+      "angle_deg": 0.006862623161176563,
+      "ridge": [
+       1e-10,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0471709162878065,
+      "angle_deg": 0.009048338285018196,
+      "start_angle_deg": 0.36983001956752753
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.0467448974320617,
+      "angle_deg": 0.006841022800851356,
+      "ridge": [
+       1e-10,
+       "inf"
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.0467448974320617,
+   "runs_needed": {
+    "scratch": 8,
+    "transfer": 2
+   }
+  },
+  {
+   "layout": 1,
+   "source": 2,
+   "q": 1e-07,
+   "springs": [
+    [
+     1,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     4
+    ]
+   ],
+   "exact_clean": 0.12872714490927312,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 2.163772808645285,
+      "angle_deg": 0.717547950293228,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0111687108491725,
+      "angle_deg": 0.019010445870984254,
+      "start_angle_deg": 0.6802582604721981
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.1051928927253611,
+      "angle_deg": 0.11592534148618094,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0141830509771623,
+      "angle_deg": 0.04370371778540093,
+      "start_angle_deg": 0.47899866811315894
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.031476133005707,
+      "angle_deg": 0.0474058333798691,
+      "ridge": [
+       1e-08,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0145853508527702,
+      "angle_deg": 0.04971623325940574,
+      "start_angle_deg": 0.41183554322305693
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.0172660075245483,
+      "angle_deg": 0.031532022616020956,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0080249061123607,
+      "angle_deg": 0.02393647404750516,
+      "start_angle_deg": 0.3830371254512929
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.0122044181236962,
+      "angle_deg": 0.020154078202610403,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0058090010157497,
+      "angle_deg": 0.012147685960230718,
+      "start_angle_deg": 0.4014299744303439
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.007280360399789,
+      "angle_deg": 0.01635712172394553,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.007280360399789,
+   "runs_needed": {
+    "scratch": null,
+    "transfer": 8
+   }
+  },
+  {
+   "layout": 2,
+   "source": 0,
+   "q": 1e-08,
+   "springs": [
+    [
+     1,
+     3
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "exact_clean": 0.04376362610556166,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 4.7913574552681215,
+      "angle_deg": 0.9416316863485648,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.14747149745724,
+      "angle_deg": 0.04156968213890513,
+      "start_angle_deg": 0.8397603610013313
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.2081029437414794,
+      "angle_deg": 0.03077023300727904,
+      "ridge": [
+       1e-08,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.1037474317992946,
+      "angle_deg": 0.020713002318834266,
+      "start_angle_deg": 1.3107190322566264
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.0603620177868576,
+      "angle_deg": 0.009842123364166103,
+      "ridge": [
+       1e-09,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0607068121315182,
+      "angle_deg": 0.011859634167480228,
+      "start_angle_deg": 0.29964697704501864
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.0597310871736976,
+      "angle_deg": 0.013994959556627436,
+      "ridge": [
+       1e-09,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0578471288913136,
+      "angle_deg": 0.013044415537268334,
+      "start_angle_deg": 0.20858022339948462
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.048357913950158,
+      "angle_deg": 0.011280680651694639,
+      "ridge": [
+       1e-10,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0542984714611539,
+      "angle_deg": 0.009949648247946958,
+      "start_angle_deg": 0.13847297159903
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.0460881765103553,
+      "angle_deg": 0.007203996748607597,
+      "ridge": [
+       1e-10,
+       1.0
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.0460881765103553,
+   "runs_needed": {
+    "scratch": 16,
+    "transfer": 16
+   }
+  },
+  {
+   "layout": 2,
+   "source": 0,
+   "q": 1e-07,
+   "springs": [
+    [
+     1,
+     3
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "exact_clean": 0.12994018292755075,
+   "curve": [
+    {
+     "runs": 1,
+     "scratch": {
+      "over_exact": 2.2919397482207344,
+      "angle_deg": 0.518314581715881,
+      "ridge": [
+       1e-08,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0196245335425325,
+      "angle_deg": 0.06740338237383472,
+      "start_angle_deg": 0.5753195352868482
+     }
+    },
+    {
+     "runs": 2,
+     "scratch": {
+      "over_exact": 1.09529854449727,
+      "angle_deg": 0.12979039902561063,
+      "ridge": [
+       1e-07,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0109232380647843,
+      "angle_deg": 0.03542268438757055,
+      "start_angle_deg": 0.28116132812000855
+     }
+    },
+    {
+     "runs": 4,
+     "scratch": {
+      "over_exact": 1.0271320586773665,
+      "angle_deg": 0.0219008173596209,
+      "ridge": [
+       1e-07,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0085513304227105,
+      "angle_deg": 0.009945320745528593,
+      "start_angle_deg": 0.08445162595654421
+     }
+    },
+    {
+     "runs": 8,
+     "scratch": {
+      "over_exact": 1.0112132655973,
+      "angle_deg": 0.008158771033926648,
+      "ridge": [
+       1e-09,
+       1.0
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.0077372437074072,
+      "angle_deg": 0.007052309685173475,
+      "start_angle_deg": 0.2474103606898726
+     }
+    },
+    {
+     "runs": 16,
+     "scratch": {
+      "over_exact": 1.0056511461856688,
+      "angle_deg": 0.00926029765145878,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     },
+     "transfer": {
+      "over_exact": 1.007682604804706,
+      "angle_deg": 0.013234130188080739,
+      "start_angle_deg": 0.1027401389295939
+     }
+    },
+    {
+     "runs": 20,
+     "scratch": {
+      "over_exact": 1.0053684396440086,
+      "angle_deg": 0.00977393440735352,
+      "ridge": [
+       1e-09,
+       "inf"
+      ]
+     }
+    }
+   ],
+   "scratch_all": 1.0053684396440086,
+   "runs_needed": {
+    "scratch": 16,
+    "transfer": null
+   }
+  }
+ ],
+ "summary": {
+  "1e-08": {
+   "scratch/1": 4.7913574552681215,
+   "scratch/2": 1.2027112896915164,
+   "scratch/4": 1.0813198190742335,
+   "scratch/8": 1.0597310871736976,
+   "scratch/16": 1.0505746117694572,
+   "transfer/1": 1.14747149745724,
+   "transfer/2": 1.0915102366038167,
+   "transfer/4": 1.0607068121315182,
+   "transfer/8": 1.0578471288913136,
+   "transfer/16": 1.0542984714611539
+  },
+  "1e-07": {
+   "scratch/1": 2.163772808645285,
+   "scratch/2": 1.1051928927253611,
+   "scratch/4": 1.0271320586773665,
+   "scratch/8": 1.0112132655973,
+   "scratch/16": 1.0059632839651382,
+   "transfer/1": 1.0196245335425325,
+   "transfer/2": 1.0109232380647843,
+   "transfer/4": 1.0085513304227105,
+   "transfer/8": 1.0080249061123607,
+   "transfer/16": 1.007682604804706
+  }
+ },
+ "sigma": 0.001,
+ "assembled": {
+  "settings_reused": 5,
+  "settings_made_last": 1,
+  "stamp": {
+   "code": "86d1486",
+   "config": "0b11b765b224932b",
+   "threads": 2
+  }
+ }
+}
