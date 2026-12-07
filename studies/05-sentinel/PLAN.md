@@ -559,3 +559,16 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   the home costs 1.5 to 2.5 times more. Which part of the graph limits it there (linear readouts solved on three bodies'
   rows each, a wider spread of modes for the same three ringing modes) is not settled. S8's world has one kind, so it
   does not meet this floor.
+- **6 Dec, S5 ran.** Told nothing, the graph read the world exactly. Expectations 1 to 4 hold: in 9 of 9 layouts at
+  both levels the time-symmetric fit over the twelve unlabelled channels read the two directions, paired the channels
+  into the bodies and kept exactly the springs, and the learned graph's excess is 1.000 times that of the graph told
+  everything. That ratio is mechanical once the structure is read right: the two graphs are the same graph with their
+  slots in another order, the same learner from the same start, and they agree within 3 x 10^-7. So expectation 4 is
+  decided by the first three. No reading was close. The next split's residual was 101 to 362 times the right one's at
+  the main level and 264 to 491 times at the quietest. The next pairing's score was 38 to 1,445 times the right one's at
+  the main level, apart from one layout (seed 2's second) at 5 times, where two pairings fell within the factor of 10
+  and the learner's energy chose right (the other 12% higher); at the quietest, 54 to 6,577 times. Every spring ranked
+  above every other pair, and the energy at any other count of pairs was at least 12% above its value at eight. The
+  quieter world reads more clearly, as in S1's addendum: the two-sided sum is exact for an undamped world left to
+  itself, and the quietest level's kicks are a tenth of the main level's variance. The reading leans on one kind of
+  pendulum, springs that pull along one axis and no friction; S8's world grants all three, and S9c adds friction.

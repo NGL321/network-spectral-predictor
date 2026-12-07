@@ -853,9 +853,52 @@ Until now the graph was told which readings are which body. A new world will not
         code("F.s5_table(runs)"),
         md("## Inspection report", slide=True),
         code(S5_REPORT),
-        md("<!-- S5_SAYS -->"),
+        md(S5_SAYS),
         code("F.log(runs)"),
     ]
+
+
+S5_SAYS = r"""## What this says
+
+**Told nothing, the graph read the world exactly, and so learned exactly what it learns when told.** In all nine layouts at both levels, one time-symmetric fit over the twelve unlabelled channels found the world's two directions, paired the channels into the six bodies and kept exactly the eight springs. With the structure read right, the graph it learns is the graph told the bodies and springs, its slots in another order: the same learner from the same start, so the two end at the same excess, within $3\times10^{-7}$ of each other (relative). Expectation 4 is therefore decided by the first three. It could fail only through a misreading, and there was none.
+
+| # | Expectation | Result |
+| --- | --- | --- |
+| 1 | The two directions read right in all nine layouts, at both levels | holds: 9 of 9 at each |
+| 2 | The channels paired into the bodies right in at least 8 of 9 layouts, at each level | holds: 9 of 9 at each |
+| 3 | Exactly the springs kept in at least 8 of 9 layouts, at each level | holds: 9 of 9 at each |
+| 4 | The learned graph's excess within 1.1 times that of the graph told the bodies and springs (median), at each level | holds: 1.000 at each |
+
+**By how much.** How far the right reading stood from the next one, over the nine layouts:
+
+| | Main level | Quietest |
+| --- | --- | --- |
+| Directions: the next split's residual $\lVert C\,v\rVert$ ÷ the right split's | 101 to 362 (median 188) | 264 to 491 (376) |
+| Bodies: the next pairing's score ÷ the right pairing's | 5 to 1,445 (108) | 54 to 6,577 (625) |
+| Springs: every spring ranked above every other pair (AUROC) | 1.000 in 9 of 9 | 1.000 in 9 of 9 |
+| Springs: the learner's energy at the next-best count of pairs, above its value at eight | 13% to 18% (16%) | 12% to 23% (20%) |
+
+One layout came close on the bodies: seed 2's second, at the main level, where the next pairing scored only 5 times the right one. That put two pairings within the factor of 10 that hands the choice to the learner's energy, and the energy chose right (the other pairing's energy 12% higher). Everywhere else one pairing stood alone. Back to the gloves of the question: in one drawer a glove nearly fitted the wrong partner, and trying both on settled it.
+
+**The quieter world is the clearer one to read.** Its margins are twice as wide for the directions and six times for the bodies (medians). The two-sided sum $x(t+L)+x(t-L)=2\cos\!\big(\sqrt{K}\,L\,\Delta t\big)\,x(t)$ is exact for an undamped world left to itself. What it cannot explain is the random kicks between $t-L$ and $t+L$, and the quietest level's kicks have a tenth of the main level's variance. S1's addendum found the same for the springs alone (the weakest spring's block 530 to 840 times the strongest other pair's at the main level, 1,090 to 1,490 times at the quietest). Prediction runs the other way: told everything, the graph leaves 0.71% over the exact filter at the main level and 4.4% at the quietest (medians), the pattern S0 found.
+
+**What it assumes.** Each reading leans on something this world grants:
+
+- the directions, that every body is the same pendulum, so taking the lone pendulum's pull off ($C=K-\lambda_{\min}(K)\,I$) leaves only the springs, which a shift of every body alike does not stretch;
+- the bodies, that a spring pulls along one axis, so its $2\times2$ block between two bodies has rank one;
+- the springs, that the world is linear and undamped, so the two-sided sum is exact.
+
+S4b's world of two kinds of body would break the first, since the bodies' own pulls differ. Springs that pulled alike in every direction would take away the second's footing, every block then of rank two. Friction bends the third: S9a measured by how much, and S9c runs the sentinel with it. The fit read from all twenty training runs; how few would do was not asked here. None of this counts against S5, which asked about this world. It marks where the reading would need replacing.
+
+**For the sentinel.** S8 reads its new world from scratch as S6 does: one body never sensed, the others' tilts in an order drawn per layout. With every body sensed, S5 shows that the reading is decisive and that not being told then costs nothing. The failures seen so far came with a body hidden. Before S8 ran, its reading was checked on twelve layouts of other seeds and failed in two, once on the bodies' pairing and once on the directions (`PLAN.md`, Changes, 6 Dec). S6 measures that reading on its own.
+
+## Next
+
+- **S6** (from scratch through a narrow band: running now), then S7a, S7b, S7, S7d, S8, S9b and S9c.
+
+## Log
+
+- **6 Dec, S5**: all three seeds from the held checkout at `86d1486`. Seed 0 in 51 minutes (beside S4b's floor check), seed 1 in 27, seed 2 in 23 and 4 across two of the queue's two-hour chunks (the five settings finished in the first were kept)."""
 
 
 S5_REPORT = r"""import numpy as np
