@@ -28,6 +28,7 @@ Against the registered test:
                  the carried readout should need at most `criteria.transfer` of what scratch needs
 """
 
+import itertools
 import os
 import time
 
@@ -53,6 +54,25 @@ from nsp import control as ct
 from nsp import pgraph as pg
 from nsp import pgraph_ss as ss
 from nsp import reservoir as rs
+
+
+def directions_stretch(C: np.ndarray, c: int):
+    """S8r's directions (registered 7 Dec): the balanced +-1 pattern v on the c sensed channels whose shift stretches
+    least, the hidden channels h free: min over h of |C [v; h]| / |v|. The true pattern stretches nothing in the true
+    coupling, so its score is at most the estimate's error; a wrong one pays for each stiff direction it leans into.
+    S5's reading (`directions_completed`) instead cuts at the four least-stiff motions and fails where a fifth is
+    nearly as soft (S8). Returns (half a, half b, the score, the runner-up's)."""
+    A = C[:, c:]
+    scored = []
+    for rest in itertools.combinations(range(1, c), c // 2 - 1):
+        v = -np.ones(c)
+        v[[0, *rest]] = 1.0
+        b = C[:, :c] @ v
+        r = b + A @ np.linalg.lstsq(A, -b, rcond=None)[0]
+        scored.append((float(np.linalg.norm(r) / np.linalg.norm(v)), (0, *rest)))
+    scored.sort()
+    a = list(scored[0][1])
+    return a, [j for j in range(c) if j not in a], scored[0][0], scored[1][0]
 
 
 def residual(Y, U, M, H, lag):
@@ -97,7 +117,8 @@ def read_structure(p, Ych, Uact, fit, lag, dt, told=None):
     Mc, _, Hc = lagged(Yc[fit], lag, Uc[fit])
     K = stiffness(Mc, lag, dt)
     C = K - np.linalg.eigvalsh(K).min() * np.eye(c + 2)
-    ha, hb, d_res, d_next = directions_completed(C, c)
+    read_directions = directions_stretch if p.get("directions", "span") == "stretch" else directions_completed
+    ha, hb, d_res, d_next = read_directions(C, c)
     if told is not None:
         ha, hb = told[2]
     O, f_res = turn_hidden(C, c, ha, hb)

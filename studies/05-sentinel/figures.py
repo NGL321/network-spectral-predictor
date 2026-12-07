@@ -90,7 +90,8 @@ S = study.Study(STUDY, {"s0": "s0_edges", "s1": "s1_springs", "s1l": "s1l_lagged
                           "s2b": "s2b_learn_hidden", "s3": "s3_pushes", "s4": "s4_transfer", "s4b": "s4b_kinds",
                           "s5": "s5_scratch", "s6": "s6_narrow", "s7": "s7_goals", "s7a": "s7a_sampling",
                           "s7b": "s7b_horizons", "s7d": "s7d_seek", "s8": "s8_sentinel",
-                          "s9a": "s9a_fits", "s9b": "s9b_damped", "s9c": "s9c_sentinel"},
+                          "s9a": "s9a_fits", "s9b": "s9b_damped", "s9c": "s9c_sentinel",
+                          "s8r": "s8r_sentinel"},
                 DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say

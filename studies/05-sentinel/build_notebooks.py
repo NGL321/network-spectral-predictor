@@ -2000,10 +2000,99 @@ for key, name in (("prediction", "1, prediction: scratch's excess ÷ told's"),
 viz.inspection_report(rep, title="S9c against its registered expectations (S8, without friction, the baseline)")"""
 
 
+
+# --------------------------------------------------------------------------------------------------- S8r
+
+S8R_QUESTION = r"""## The question
+
+**S8's misreads began with the directions, so read them another way and run the test again on layouts never seen.** The directions say which channels carry one direction of motion and which the other. S5's reading, which S8 used, takes the estimated coupling's four least-stiff motions as the free ones (two shifts, the turn and one mechanism) and picks the balanced $\pm1$ pattern $v$ on the sensed channels nearest their span. Where a fifth motion is nearly as soft, the estimated four tilt toward it and a wrong pattern lies nearer: four of S8's nine layouts misread, and there the sentinel failed both prediction and goals.
+
+**The change: score each pattern by the stretch it causes.** With $\hat C$ the completed coupling (the stiffness less its least eigenvalue), $c$ the sensed channels and $h$ the hidden body's two channels, free,
+
+$$\operatorname{score}(v)\;=\;\min_{h}\;\frac{\big\lVert \hat C\,\big[\,v\,;\,h\,\big]\big\rVert}{\lVert v\rVert}.$$
+
+The true pattern stretches nothing in the true coupling, so its score is at most the estimate's error; a wrong pattern pays for each stiff direction it leans into, in proportion to its stiffness. No cut at four, so no gap in the bound. Replayed up to the directions on S8's nine layouts and on seeds 9 to 11, it read all eighteen right, its best pattern at least twice as good as the runner-up in each (`experiments/s8_directions_check.py`). Those layouts chose it, so it runs here on seeds 12 to 14, which no stage has used. Everything else is S8's.
+
+**Expectations, registered before the run** (`PLAN.md`, 7 Dec), over the nine layouts, graded as counts as the audit of 7 Dec recommends, with S8's medians beside them:
+
+1. The directions read right in at least 8 of 9 layouts, and the count, the bodies, the springs and the actuators all exactly in at least 7 of 9.
+2. Prediction: scratch's excess within 1.25 times the told graph's in at least 7 of 9 layouts.
+3. Goals: at least 90% of LQG's gain over doing nothing, for both goals, in at least 7 of 9 layouts.
+4. Transfer is graded as in S8 and is expected to fail as S8's did: on two runs (one fitted) the reading keeps no spring or counts no hidden body, whichever way the directions are read. Reported beside it: the runs scratch needs to match what the carried readout reaches with its first four."""
+
+
+def s8r():
+    return [
+        md(f"""# S8r · The sentinel, reading by stiffness
+{TAG}
+
+S8 again on layouts no stage has seen, with one change: the directions are read by the stretch each pattern causes, not by S5's cut at four motions, which misread four of S8's nine layouts."""),
+        headers("Part 3, S8 again: seeds 12 to 14, the directions read by the stretch they cause.",
+                PART2 + " S8: where it read the structure right (5 of 9 layouts) the sentinel predicted and planned as "
+                "if told; every misread began with the directions.", SENTINEL,
+                "S8's test on new layouts with the stretch-based reading, graded as counts with S8's medians beside "
+                "them."),
+        setup_cell("s8r", IMPORTS),
+        code('F.ledger("s8r")'),
+        md(S8R_QUESTION, slide=True),
+        code('runs = F.ensure_results("s8r")'),
+        md("## The test, layout by layout", slide=True),
+        code("F.s8_test(runs);"),
+        code("F.s8_table(runs)"),
+        md("## Inspection report", slide=True),
+        code(S8R_REPORT),
+        md("<!-- S8R_SAYS -->"),
+        code("F.log(runs)"),
+    ]
+
+
+S8R_REPORT = r"""import numpy as np
+crit = F.s8_criteria(runs)
+total = int(runs[0]["meta"]["config"][runs[0]["dir"].parent.name]["train_runs"])
+rows = [r for _, r in F.s8_rows(runs)]
+n = len(rows)
+rep = []
+st = lambda r: r.get("structure", {})
+dirs = sum(bool(st(r).get("directions_right")) for r in rows)
+allx = sum(r["count"]["bodies"] == 1 and all(st(r).get(k) for k in F.S8_PARTS.values()) for r in rows)
+rep.append({"characteristic": "(1) Directions read right; the count, directions, bodies, springs and actuators all exact",
+            "nominal": "≥ 8 of 9; ≥ 7 of 9", "actual": f"{dirs} of {n}; {allx} of {n}", "tolerance": "—",
+            "status": "in" if dirs >= 8 and allx >= 7 else "out"})
+pr = [r["criterion_prediction"] for r in rows if "criterion_prediction" in r]
+ok1 = sum(x <= crit["prediction"] for x in pr)
+err = [r["scratch"]["over_exact_partial"] for r in rows if "scratch" in r]
+rep.append({"characteristic": "(2) Prediction: layouts with scratch's excess within 1.25 × the told graph's (median; worst; "
+                              "error ÷ the exact partial filter)", "nominal": "≥ 7 of 9",
+            "actual": f"{ok1} of {n}" + (f" (median {np.median(pr):.3f}; worst {max(pr):.3g}; error {min(err):.3f} to "
+                                       f"{max(err):.3f})" if pr else ""), "tolerance": "—",
+            "status": "in" if ok1 >= 7 else "out"})
+both = [min(r["goals"][g]["share_of_gain"] for g in ("still", "hold")) for r in rows if "goals" in r]
+ok2 = sum(x >= crit["goals_share"] for x in both)
+rep.append({"characteristic": "(3) Goals: layouts keeping at least 90% of LQG's gain for both goals (worst)",
+            "nominal": "≥ 7 of 9", "actual": f"{ok2} of {n}" + (f" (worst {100 * min(both):.1f}%)" if both else ""),
+            "tolerance": "—", "status": "in" if ok2 >= 7 else "out"})
+v = F.s8_verdicts(runs)
+mark = round(min(c["runs"] for _, t in F.s8_transfers(runs) for c in t["curve"]) / crit["transfer"], 1)
+w4 = []
+for _, t in F.s8_transfers(runs):
+    x, exact = F.match_runs(t, "carried", 4, key="over_exact_partial", total=total)
+    w4.append(0.0 if x is None else (x if exact else float("inf")))
+m4 = float(np.median(w4)) if w4 else float("nan")
+show = lambda x: "> 20" if np.isinf(x) else f"{x:.1f}"
+rep.append({"characteristic": "(4) Transfer, graded as in S8 (expected to fail): runs scratch needs to match the carried "
+                              "readout's first 2 (median); beside it, its first 4", "nominal": f"≥ {mark:g} (reported)",
+            "actual": f"{show(v['transfer']['median'])}; first 4: {show(m4)}", "tolerance": "—", "status": None})
+rep.append({"characteristic": "The sentinel's test as S8 grades it (medians): prediction; goals, the lower goal",
+            "nominal": f"≤ {crit['prediction']}; ≥ {100 * crit['goals_share']:.0f}%",
+            "actual": f"{v['prediction']['median']:.3f} ({'holds' if v['prediction']['passes'] else 'fails'}); "
+                      f"{100 * v['goals']['median']:.1f}% ({'holds' if v['goals']['passes'] else 'fails'})",
+            "tolerance": "—", "status": None})
+viz.inspection_report(rep, title="S8r against its registered expectations (counts; S8's medians beside them)")"""
+
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
              "s7_goals": s7, "s7d_seek": s7d, "s8_sentinel": s8,
-             "s9a_fits": s9a, "s9b_damped": s9b, "s9c_sentinel": s9c}
+             "s9a_fits": s9a, "s9b_damped": s9b, "s9c_sentinel": s9c, "s8r_sentinel": s8r}
 
 
 if __name__ == "__main__":

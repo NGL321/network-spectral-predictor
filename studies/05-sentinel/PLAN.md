@@ -261,6 +261,26 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
    layouts, in multiples of the noise): friction takes the swing that carries its pull.
 3. Each of the sentinel's three criteria that S8 passes, S9c passes too.
 
+**S8r, the sentinel with a reading that weighs stiffness** (7 Dec, before the run; see Changes). S8 as it stands, its
+world, band, learner, test and grading included (criterion 2 by the share of LQG's gain, criterion 3 as adjusted on
+6 Dec), with one change: the directions are read by each balanced pattern's least stretch,
+$\min_h\lVert\hat C\,[v;h]\rVert/\lVert v\rVert$ with the hidden body's channels $h$ free, instead of the pattern's
+distance to the span of the four least-stiff motions. On seeds 12, 13 and 14, which no stage has used (seeds 9 to 11
+checked the reading after S8's first misread). Seen before registering: S8's nine layouts and seeds 9 to 11, replayed
+up to the directions (`experiments/s8_directions_check.py`), all eighteen read right, the best pattern at least twice
+as good as the runner-up in each. Graded as counts, as the audit of 7 Dec recommends, with S8's medians beside them.
+Over the nine layouts, at the main level:
+
+1. The directions read right in at least 8 of 9 layouts, and the count, the bodies, the springs and the actuators all
+   exactly in at least 7 of 9.
+2. Prediction: scratch's excess within 1.25 times the told graph's in at least 7 of 9 layouts. Beside it: the median as
+   S8 grades it, each layout's error over the exact partial filter, and the worst layout.
+3. Goals: at least 90% of LQG's gain over doing nothing, for both goals, in at least 7 of 9 layouts. Beside it: the
+   median as S8 grades it, and the worst layout.
+4. Transfer is graded as in S8 and is expected to fail as S8's did: on two runs (one fitted) the reading keeps no
+   spring or counts no hidden body, whichever way the directions are read. Beside it, reported only: the runs scratch
+   needs to match what the carried readout reaches with its first four.
+
 ## Changes
 
 - **5 Dec, S1, before it runs.** Axes from learned positions are left out of S1's main runs. The counting argument
@@ -675,3 +695,13 @@ seed 5 (no stage uses it), three layouts, the main level, at 0, 0.1 and 0.3/s (C
   LQG, but 24% to 43% of its push power points away from LQG's pushes, and the share kept falls as that grows (87%,
   87%, 79%, 71%). The stretch-based directions reading found after the first misread reads all nine layouts and seeds
   9 to 11 right; it is not used in S8 or S9c, and S9c runs as registered.
+- **7 Dec, S8r registered, before it runs.** Noah's call on the audit of 7 Dec: S8r first, ahead of building the
+  network's own dynamics. S8 as it stands, its directions read by the least stretch (`directions_stretch` in
+  `s8_sentinel.py`, the score `experiments/s8_directions_check.py` used), on seeds 12 to 14 (`s8r_sentinel.py`,
+  `configs/s8r.toml`, which differs from `s8.toml` only in its seeds, its section's name and the line `directions =
+  "stretch"`). A smoke test on seed 6's third layout, which S8 misread, picked a different split with the stretch
+  score (0.080, the runner-up 0.434; S5's reading 0.35 against 0.40); seeds 12 to 14 were not looked at. Graded as
+  counts, as the audit recommends: a split between layouts read right and misread is better counted than summed up by
+  a median (S2b, S8), with S8's medians beside them. Criterion 3 is graded as in S8 and expected to fail on its first
+  count; the same comparison at four runs is reported beside it. It queues after S9c, from a checkout held at the
+  commit that adds it. Expectations above.
