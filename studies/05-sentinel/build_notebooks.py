@@ -714,17 +714,19 @@ viz.inspection_report(rep, title="S4a against its registered expectations (main 
 
 S4B_QUESTION = r"""## The question
 
-**Until now every body was the same pendulum and every spring the same spring.** Here a layout mixes two kinds of body (lone frequencies 2.0 and 2.6 rad/s) and two stiffnesses of spring ($\kappa$ and $2\kappa$), drawn per body and per spring. The graph has met each kind of body before, alone: it stores a readout for each, learned on another layout of that kind from all 20 of its runs. In the mixed world each vertex chooses among the stored readouts with a gate and each edge scales its messages:
+**Until now every body was the same pendulum and every spring the same spring.** Here a layout mixes two kinds of body (lone frequencies 2.0 and 2.6 rad/s, three bodies of each) and two stiffnesses of spring ($\kappa$ and $2\kappa$, half the springs each), drawn per body and per spring. The graph has met both kinds before, on another mixed layout (the home, the seed's next layout) where every body's kind and every spring's stiffness were known. There it learned one readout per kind of body, both solved together from all 20 of the home's runs. A readout learned in a world of one kind alone did not carry: a smoke test found such readouts many times worse than learning from scratch even when told every kind (`PLAN.md`). In the new mixed layout each vertex chooses among the stored readouts with a gate and each edge scales its messages:
 
-$$\hat x_v(t{+}1)=\sum_{k}\underbrace{\pi_{vk}}_{\text{softmax}(a_v)_k}\,R_k^{\top} f_v(t),\qquad f_v\ \text{reading the edges' messages scaled by}\ s_e=e^{u_e},$$
+$$\hat x_v(t{+}1)=\sum_{k}\underbrace{\pi_{vk}}_{\text{softmax}(a_v)_k}\,R_k^{\top} f_v(t),\qquad s_e=4^{\tanh u_e},$$
 
-with $R_k$ the stored readouts, $\pi_v$ vertex $v$'s gate over them and $s_e$ edge $e$'s scale. Every graph shares one tank, tuned to the band of both kinds' runs.
+with $\hat x_v(t{+}1)$ vertex $v$'s prediction of its next reading, $f_v(t)$ its features (its tank, fed its reading and the edges' messages, each message scaled by its edge's $s_e$), $R_k$ the stored readout of kind $k$, $\pi_{vk}$ the weight vertex $v$'s gate puts on kind $k$ (from its free numbers $a_v$), and $s_e$ edge $e$'s scale (from its free number $u_e$, kept between a quarter and four; a spring of stiffness $\kappa$ wants $s_e=1$ and one of $2\kappa$ wants $s_e=2$). Every graph uses the home's tank, tuned to the home's runs, which hold both kinds.
 
 | Learner, from the mixed layout's first $n$ runs | |
 | --- | --- |
-| gated | the stored readouts held fixed; the angles, the gates and the scales by L-BFGS on the vertices' energy |
-| stored kinds, told which | each body's true kind and each spring's true scale; only the angles learned |
-| from scratch | S0's learner, one readout for every body |"""
+| gated | the stored readouts held fixed; the angles, the gates and the scales by L-BFGS on the vertices' energy, then each vertex held to the kind its gate chose (a choice, not a blend) while the angles and scales settle |
+| stored kinds, told which | each body's true kind and each spring's true scale; only the angles learned: the best the stored kinds allow |
+| from scratch | S0's learner, one readout for every body |
+
+**Expectations, registered before the run** (`PLAN.md`), over the nine layouts at the main level: (1) with 4 runs or more, the gates name every body's kind in at least 8 of 9 layouts; (2) with 4 runs, the gated graph is within 1.25 times the stored readouts told every kind (median); (3) with 4 runs, the gated graph beats learning from scratch (median). Excess here means error variance over the exact filter's, as in S4a."""
 
 
 def s4b():
