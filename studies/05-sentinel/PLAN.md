@@ -707,7 +707,7 @@ Over the nine layouts, at the main level:
   commit that adds it. Expectations above.
 - **7 Dec, S9b ran.** The graph carries the damped world: along the true axes its excess over the damped world's
   exact filter is S0's at both frictions and both levels (main 0.69% at 0.1/s and 0.3/s, against 0.65%; quietest 4.4%
-  and 4.2%, against 4.3%). Of the twelve registered lines (three expectations, two frictions, two levels) nine hold.
+  and 4.2%, against 4.3%). Of the twelve registered lines (three expectations, two frictions, two levels) eight hold.
   At the main level at 0.3/s the learned graph predicts within 1.17 times the true axes' excess, but its edges sit
   0.22° off, 22 times S0's against 12 registered; there the energy is lower at the learned edges than at the true
   axes in 8 of 9 layouts, so the twenty runs pin the angles less tightly, not the search. At the quietest level at
