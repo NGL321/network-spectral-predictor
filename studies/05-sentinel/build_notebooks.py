@@ -2022,7 +2022,7 @@ The last part of Noah's damped world: the sentinel's test, unchanged, on S8's la
         code('sys.path.insert(0, str(STUDY / "experiments"))\nimport s9c_reading_check as rc\n'
              "reading = rc.check(cfg)\nF.s9c_reading(reading, {way: label for way, (label, _) in rc.WAYS.items()});"),
         code("F.s9c_signal(reading)"),
-        md("<!-- S9C_SAYS -->"),
+        md(S9C_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -2077,6 +2077,47 @@ S9C_READING = r"""## Inspection after the run: where the reading breaks
 - *four times the runs*: 80 training runs instead of 20, from the same named streams.
 
 In the figure each cell is one layout read one way; the grey number is the pairing's margin, the true pairing's score over the best other pairing's (below 1 the true one wins). The table after it gives the hidden body's two residual directions over the noise, the signal the completion is built from."""
+
+
+S9C_SAYS = r"""## What this says
+
+**Friction costs the sentinel its reading of the structure, and with it the prediction test; its goals pass, in a world that stills itself.** At 0.1/s it read the structure right in 2 of 9 layouts, against S8's 5 on the same draws without friction. Where it read right it predicted exactly as the graph told the structure (1.000) and kept 99.5% to 100% of LQG's gain, as in S8; where it misread, its prediction failed. Two of the four graded lines hold:
+
+| Registered | S8, no friction | S9c, 0.1/s | |
+|---|---|---|---|
+| (1) Count, bodies, springs and actuators read exactly, in at least S8's count less one | 6 of 9 | 3 of 9 (5 needed) | fails |
+| (2) The hidden body's weaker residual direction at most half S8's (median, over the noise) | 6.32 | 2.77 (at most 3.16) | holds |
+| (3) Criterion 1, prediction: scratch's excess over told's, median (at most 1.25) | 1.000, passes | 34.4, fails | fails |
+| (3) Criterion 2, goals: share of LQG's gain, the lower goal's median (at least 90%) | 99.6%, passes | 94.8%, passes | holds |
+| (3) Criterion 3, transfer as graded | fails | fails | not required |
+
+**Told the structure, the graph carries the damped world.** Its excess over the damped world's exact filter, told the structure, is within 6.2% of S8's in every layout and lower in seven of nine (1.4% to 19.5%), as S9b found with every body sensed. Every failure here is in reading the structure.
+
+**Friction took the signal, as registered, and the count survived it.** The hidden body's two residual directions stand 3.81 and 2.77 times above the noise (medians), against 9.51 and 6.32 without friction: friction drains the swing that carries its pull. The count needs one direction above twice the noise, and it kept one hidden body in all nine layouts.
+
+**What broke was the pairing of channels into bodies.** In 3 of the 5 layouts S8 read right (6·0, 7·0, 8·2) the directions came out right and the bodies wrong, the true pairing scoring 2.6 to 4.4 times the winner; the springs and actuators, named by body, went with them. The directions failed where S8's failed (6·2, 7·2, 8·0, 8·1).
+
+**S8's directions failures were the completion's, and S8r's directions avoid them in both worlds.** Without friction, with the hidden body's own readings in place of its completion, S8's reading reads all nine layouts right, so its four misreads came from the completed channels. S8r's directions leave those channels free: they read all nine layouts right without friction (its registration checked the directions; here the bodies and actuators follow), and the directions right in all nine with friction.
+
+**With friction the pairing needs more evidence about the hidden body.** With S8r's directions the reading is right in 4 of 9 layouts at 0.1/s, and the bodies fail in the other five. Telling the fit friction lifts the hidden body's directions by a quarter (to 4.84 and 3.44) and narrows four of the five failing margins (6·0: 2.87 to 1.75), but turns none. Giving the hidden body turns three (7 of 9); both together read all nine. Four times the runs reads 8 of 9: the signal per tick barely moves (4.23 and 2.97), but its errors average down. Layout 7·0 stays wrong unless the fit is told friction and the hidden body is given. The likely mechanism: the completion rebuilds the hidden body from the tugs it gives the others. Friction quiets the hidden body, its tugs sink toward the noise, and the rebuilt body grows grainy. The fit that includes it then misplaces some of the pull between the sensed bodies, and the pairing starts to mistake neighbours. More runs are more recordings of the same faint tugs; averaged, they sharpen most of them.
+
+**A misread costs less in a world that stills itself.** Misread, the sentinel's prediction ran 95% to 139% over the exact filter (S8: 147% to 234%), and its plans cost 0.35% to 5.8% more than LQG's (S8: 6.5% to 19%), keeping 84% to 98% of LQG's gain over doing nothing (S8: 71% to 87%), so the goals pass with 7 of 9 layouts misread. Doing nothing costs only 1.33 to 1.48 times LQG's for stillness here, against 1.62 to 1.88 without friction: friction does part of the controller's work, and the criterion, set on S8's world, separates less in this one.
+
+**The look before registering misled on the rate.** On seed 5 at 0.1/s, the count, the bodies and the directions came out right in 3 of 3 layouts; on S8's own seeds friction cost 3 of the 5 layouts S8 read right. Three layouts cannot set a rate.
+
+**What this changes.** S8r runs next as registered, without friction, on layouts no stage has seen. On S8's layouts this check finds S8r's reading right in all nine without friction; with friction, from twenty runs, its pairing failed in five. Not registered, for Noah: in a damped world, more runs before reading (four times read 8 of 9) or pushes that keep the hidden body swinging (S7d's pushes in time with the world, aimed at its neighbours); S9a's damped fit in the reading, which narrows most margins but turns no layout alone; or a completion that uses the dynamics, smoothing the hidden body's path with the completed model and fitting again (untested). The goals criterion may need a form for a world that stills itself.
+
+**The limit, up front.** Three seeds, nine layouts, one friction (0.1/s, the same for every body), the main level. The check reads the structure only: the springs need the graph learned and are left out, so a reading it calls right is not yet a prediction. The fit told friction stands in for S9a's damped fit, which would have to fit its one more number; four times the runs was tried with S8r's directions only.
+
+## Next
+
+- **S8r**, the sentinel with S8r's directions on fresh layouts (seeds 12 to 14, no friction), started at 20:26 from the checkout held at `0ac5824`.
+- **Possible, not registered:** the sentinel in a damped world with S8r's directions and four times the runs, which the check reads right in 8 of 9 layouts. Noah's call.
+
+## Log
+
+- **7 Dec, S9c**: seeds 6 to 8 from `7451f1c` (the S9 checkout). Seeds 6 and 8 resumed after chunk restarts (15:31, with four of their six settings saved; 19:57, with five), and seed 7 after the container restarted at 16:59, with its first two layouts saved and reused. S9c ended at 20:26.
+- **7 Dec, after the run**: `experiments/s9c_reading_check.py` rebuilt every layout's reading nine ways (about half a minute in all) and reproduced both runs' records; from the commit that adds it."""
 
 
 

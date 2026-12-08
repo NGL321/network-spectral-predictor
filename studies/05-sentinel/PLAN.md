@@ -721,3 +721,17 @@ Over the nine layouts, at the main level:
   L-BFGS) is untested and not registered. The sentinel's last learning step is this learner, so the failure would
   reach it in such a world; S9c runs at 0.1/s at the main level, where S9b holds. The smoke test's 5.99% (main level,
   0.3/s, half the runs) did not carry to twenty runs (0.58%).
+- **7 Dec, S9c ran.** S8 as it stands, with friction at 0.1/s, read the structure right in 2 of 9 layouts (S8, the
+  same draws without friction: 5). Two of the four graded lines hold: the hidden body's weaker residual direction fell
+  to 2.77 times the noise (S8: 6.32; registered at most half), and the goals pass (94.8% of LQG's gain; S8: 99.6%).
+  Expectation 1 fails (the count, bodies, springs and actuators exactly in 3 of 9; registered at least 5), and so does
+  prediction (median ratio 34.4; S8: 1.000). Transfer fails as in S8. Told the structure, the graph's excess is S8's
+  within 6.2% in every layout. The count held in all nine; in 3 of the 5 layouts S8 read right the directions came out
+  right and the pairing of channels into bodies failed. `experiments/s9c_reading_check.py` (after the run; it
+  reproduces both runs' readings) reads each layout with one thing changed. Without friction, given the hidden body's
+  own readings, S8's reading reads 9 of 9, so S8's misreads came from the completion. S8r's directions read 9 of 9
+  without friction and 4 of 9 with it, the pairing failing in the other five: the fit told friction turns none of
+  them, the hidden body given turns three, both read 9 of 9, and four times the runs read 8 of 9. Misread, the plans
+  cost 0.35% to 5.8% over LQG's (S8: 6.5% to 19%), as doing nothing costs only 1.33 to 1.48 times LQG's (S8: 1.62 to
+  1.88): the goals criterion separates less in a world that stills itself. Not registered: the sentinel in a damped
+  world with S8r's directions and more runs.

@@ -21,6 +21,7 @@ C = viz.COLORS
 DESCRIBE = {
     "world.omega0": "a lone pendulum's frequency (rad/s)", "world.kappa": "spring stiffness ÷ inertia (1/s²)",
     "world.dt": "sampling step (s)", "world.d": "position coordinates per body (2 = spherical: two tilts)",
+    "world.gamma": "friction, the same for every body (1/s): at 0.1 a run keeps about a fifth of its swing",
     "run.seeds": "seeds run (each names three layouts)", "n": "bodies per layout",
     "chords": "extra springs across the ring", "box": "pivots are drawn in a box of this side (rod lengths)",
     "min_sep": "closest two pivots may be (rod lengths)", "layouts": "random layouts per seed (R1's first ones)",
@@ -1405,8 +1406,9 @@ def s8_test(runs):
         bad = s8_misread(r)
         wrong |= bool(bad)
         ax.scatter(x, y, s=30, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["out"] if bad else C["nominal"])
-        ax.annotate(f"{sd}·{r['layout']}" + (f" ({', '.join(bad)} misread)" if bad else ""), (x, y), fontsize=7.5,
-                    xytext=(3, 3), textcoords="offset points", color=C["out"] if bad else "black")
+        # the layout only: misread layouts cluster, and the table below names what each one misread
+        ax.annotate(f"{sd}·{r['layout']}", (x, y), fontsize=7.5, xytext=(3, 3), textcoords="offset points",
+                    color=C["out"] if bad else "black")
     # log axes: a misread layout's excess is a hundred times the others'
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -1420,7 +1422,7 @@ def s8_test(runs):
     _plain_log(ax, "x")
     _plain_log(ax, "y")
     if wrong:
-        ax.scatter([], [], s=30, color=C["out"], label="a part of the structure misread")
+        ax.scatter([], [], s=30, color=C["out"], label="a part of the structure misread (the table names it)")
     ax.set_xlabel("told the structure: excess over the exact filter (%)")
     ax.set_ylabel("from scratch: excess (%)")
     ax.set_title("(1) Prediction through the narrow band", fontsize=10)
