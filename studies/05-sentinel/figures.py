@@ -1560,6 +1560,79 @@ def s9c_table(runs, runs_s8):
     return Markdown("\n".join(lines))
 
 
+S9C_PARTS = (("directions", "dir."), ("bodies", "bodies"), ("actuators", "act."))
+
+
+def s9c_right(r):
+    """A reading from `s9c_reading_check`: one hidden body counted, and its directions, bodies and actuators right."""
+    return r["count"] == 1 and all(r[key] for key, _ in S9C_PARTS)
+
+
+def s9c_reading(res, labels):
+    """The reading check (`experiments/s9c_reading_check.py`): each layout (across) read each way (down), one thing
+    changed at a time from S9c's reading. Green where the directions, the bodies and the actuators all come out right,
+    red naming what does not; grey, the pairing's margin (the true pairing's score over the best other's)."""
+    ways = list(res)
+    cols = [f"{r['seed']}·{r['layout']}" for r in res[ways[0]]]
+    fig, ax = plt.subplots(figsize=(14, 0.62 * len(ways) + 1.4))
+    for i, way in enumerate(ways):
+        for j, r in enumerate(res[way]):
+            ok = s9c_right(r)
+            ax.add_patch(plt.Rectangle((j - 0.47, i - 0.43), 0.94, 0.86, color=C["in"] if ok else C["out"],
+                                       alpha=0.2 if ok else 0.25, lw=0))
+            if r["count"] != 1:
+                top = f"counts {r['count']}"
+            else:
+                wrong = [name for key, name in S9C_PARTS if not r[key]]
+                top = "right" if ok else ("all three" if len(wrong) == 3 else ", ".join(wrong))
+            ax.text(j, i - 0.12, top, ha="center", va="center", fontsize=7.5, color=C["actual"])
+            if r.get("margin") is not None:
+                ax.text(j, i + 0.2, f"{r['margin']:.2f}", ha="center", va="center", fontsize=7.5, color=C["muted"])
+        n_ok = sum(s9c_right(r) for r in res[way])
+        ax.text(len(cols) - 0.35, i, f"{n_ok} of {len(cols)}", ha="left", va="center", fontsize=9.5,
+                fontweight="bold")
+    split = sum(not _with_friction(w) for w in ways)
+    if 0 < split < len(ways):
+        ax.axhline(split - 0.5, color=C["actual"], lw=0.8)
+    ax.set_xlim(-0.55, len(cols) + 0.55)
+    ax.set_ylim(len(ways) - 0.5, -0.5)
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels(cols)
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(ways)))
+    ax.set_yticklabels([labels[w] for w in ways])
+    ax.tick_params(length=0)
+    ax.grid(False)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.set_title("Green: the directions, the bodies and the actuators all read right. Red: what was read wrong (dir. "
+                 "the directions, act. the actuators). Grey: the pairing's margin,\nthe true pairing's score ÷ the best "
+                 "other's (below 1 the true one wins; none where no pairing tried is the true one). Above the line, "
+                 "S8's world; below, S9c's.", fontsize=8.5, loc="left", pad=24, color=C["muted"])
+    fig.suptitle("Reading the structure, one thing changed at a time", x=0.01, ha="left", fontweight="bold")
+    fig.tight_layout()
+    return fig
+
+
+def _with_friction(way):
+    """Whether a way of the reading check reads S9c's world (with friction)."""
+    return not way.startswith("none")
+
+
+def s9c_signal(res, ways=(("none", "no friction (S8)"), ("friction", "friction (S9c)"),
+                           ("stretch_told", "friction, the fit told it"), ("stretch_more", "friction, four times the runs"))):
+    """The hidden body's two residual directions over the noise, layout by layout, as the reading check found them
+    (the count comes before the directions, so these do not depend on how the directions are read)."""
+    lines = ["| Seed · layout | " + " | ".join(name for _, name in ways) + " |", "|---" * (len(ways) + 1) + "|"]
+    for j, r0 in enumerate(res[ways[0][0]]):
+        cells = [f"{res[w][j]['sv'][0]:.2f} · {res[w][j]['sv'][1]:.2f}" for w, _ in ways]
+        lines.append(f"| {r0['seed']} · {r0['layout']} | " + " | ".join(cells) + " |")
+    med = [f"{np.median([r['sv'][0] for r in res[w]]):.2f} · {np.median([r['sv'][1] for r in res[w]]):.2f}"
+           for w, _ in ways]
+    lines.append("| **median** | " + " | ".join(f"**{m}**" for m in med) + " |")
+    return Markdown("\n".join(lines))
+
+
 # --------------------------------------------------------------------------------------------------- S9a
 
 S9A_FITS = {"time_symmetric": "time-symmetric (assumes no friction)", "damped": "damped time-symmetric (one more number)",

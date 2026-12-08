@@ -2018,6 +2018,10 @@ The last part of Noah's damped world: the sentinel's test, unchanged, on S8's la
         code("F.s9c_table(runs, runs_s8)"),
         md("## Inspection report", slide=True),
         code(S9C_REPORT),
+        md(S9C_READING, slide=True),
+        code('sys.path.insert(0, str(STUDY / "experiments"))\nimport s9c_reading_check as rc\n'
+             "reading = rc.check(cfg)\nF.s9c_reading(reading, {way: label for way, (label, _) in rc.WAYS.items()});"),
+        code("F.s9c_signal(reading)"),
         md("<!-- S9C_SAYS -->"),
         code("F.log(runs)"),
     ]
@@ -2052,6 +2056,27 @@ for key, name in (("prediction", "1, prediction: scratch's excess ÷ told's"),
                 "actual": f"{'passes' if p9 else 'fails'} ({show(v9)})", "tolerance": "—",
                 "status": ("in" if p9 else "out") if p8 else None})
 viz.inspection_report(rep, title="S9c against its registered expectations (S8, without friction, the baseline)")"""
+
+
+S9C_READING = r"""## Inspection after the run: where the reading breaks
+
+**Why look.** With friction the sentinel lost the structure in three of the five layouts S8 read right (6·0, 7·0 and 8·2), each the same way: one hidden body counted, the directions of swing right, the channels paired into the wrong bodies, and the springs and actuators wrong with them. The count, which the plan expected friction to threaten first, held in all nine.
+
+**The reading, in four steps** (S6's, with S8's pushes):
+
+1. *The fit.* The time-symmetric fit predicts the sum of each sensed channel's readings $L=8$ ticks (0.4 s) ahead and behind from the present ones, $x(t+L)+x(t-L)\approx M\,x(t)$, the pushes as regressors too. A world of pendulums and springs without friction obeys it exactly, noise aside.
+2. *The count and the completion.* What the fit cannot explain, its residual, carries the hidden body's pull in two directions, one per direction of its swing. The count keeps the residual directions standing more than twice above the noise. The completion builds the hidden body's two channels, tick by tick, from the residual's two leading directions.
+3. *The completed fit.* The fit again, over the sensed channels and the two completed ones, and from it the stiffness $K$.
+4. *The parts.* From $K$ the channels are split into the two directions of swing, then paired into bodies. A spring pulls along one axis, so the $2\times 2$ block of $K$ between two bodies it joins has rank one, and the reading keeps the pairing whose blocks come nearest that. Each actuator's channel is the one its pushes move most. Springs and actuators are named by body, so a wrong pairing takes both with it.
+
+**The check** (`experiments/s9c_reading_check.py`, after the run) rebuilds each layout from the same named random streams and reads it again with one thing changed at a time; all nine layouts, nine ways, take about half a minute. It reproduces both runs' readings, every mark and every residual direction, in all nine layouts. What it changes:
+
+- *S8r's directions*: the balanced pattern that stretches the springs least, the hidden body's channels left free (registered 7 Dec, queued after S9c), instead of S8's pattern nearest the four least-stiff motions;
+- *the fit told friction*: with friction $\gamma$ the same for every body, the readings are those of a world without friction shrunk by $e^{-\gamma t/2}$, so $a\,x(t+L)+x(t-L)/a\approx M'x(t)$ holds exactly with $a=e^{\gamma L\Delta t/2}$, $\Delta t$ the tick (0.05 s). This is S9a's damped fit with its one more number told. The friction-blind fit leaves $\tfrac12\,(a-1/a)\,[x(t+L)-x(t-L)]$ in its residual, about 2% of that two-sided difference, in every channel;
+- *the hidden body given*: its own readings, as noisy as any sensed body's, in place of the completion: an oracle, which no reading has;
+- *four times the runs*: 80 training runs instead of 20, from the same named streams.
+
+In the figure each cell is one layout read one way; the grey number is the pairing's margin, the true pairing's score over the best other pairing's (below 1 the true one wins). The table after it gives the hidden body's two residual directions over the noise, the signal the completion is built from."""
 
 
 
