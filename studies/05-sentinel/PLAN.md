@@ -748,3 +748,16 @@ Over the nine layouts, at the main level:
   learning from scratch through a narrow band may dissolve the question (a learned term for friction, or the agent's
   own pushes) or make it moot by changing the stack above it. To be taken up again when a narrow-band learner meets
   a damped world.
+- **7 Dec, night: Noah's call, after the discussion of a narrow band.** S8r runs to its end. What follows it is
+  basic predictive coding: the graph running its own dynamics (inference as relaxing error units, learning local and
+  made one tick at a time), on S8's band, each piece judged against the closed-form result on the same data. The road
+  to a narrow band is then sensor ablation (sensed bodies removed one at a time, each band against the exact filter
+  given it), not a jump to one sense. The design goes to Noah before anything is registered (research plan, Part 4,
+  proposed). A check toward it, after S2a and not registered (`experiments/s2a_relax_check.py`): told the true axes,
+  the graph inferring its hidden body by relaxing its energy over the last 128 ticks, ten steps a tick on the hidden
+  copies' error units, predicted the sensed bodies at 1.010 to 1.030 times the exact partial filter's error in four
+  layouts (seed 0's three and seed 1's first, main level), where its Kalman filter sits at 1.007 to 1.011. Without a
+  window (one-step temporal predictive coding) it sat at 72 times on the first layout: a hidden state enters no error
+  at its own tick, and its evidence reaches the sensed bodies through the springs over the ticks after. 64 ticks were
+  not enough in two of the four layouts (1.47 and 1.71), and relaxing the hidden states themselves, thirty steps a
+  tick, reached 1.03 to 1.45.
