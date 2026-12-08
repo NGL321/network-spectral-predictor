@@ -118,3 +118,18 @@ def test_detection_along_known_axes_is_exact_on_clean_data():
     g = nnls(G.reshape(-1, len(pairs)), r.reshape(-1))[0]
     truth = np.array([1.0 if tuple(sorted(p)) in {tuple(sorted(e)) for e in edges} else 0.0 for p in pairs])
     assert np.array_equal(g > 0.5, truth > 0.5)
+
+
+def test_bodies_of_different_kinds_swing_at_their_own_frequencies():
+    """`omegas` gives each body its own lone frequency: equal ones are the default world; without springs each body's
+    eigenvalues are +-i omega_v."""
+    from nsp import config
+    rng = np.random.default_rng(31)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    assert np.allclose(sheaf.generator(w, P, edges, omegas=[2.0] * 4), sheaf.generator(w, P, edges))
+    omegas = [1.5, 2.0, 2.5, 3.0]
+    ev = np.linalg.eigvals(sheaf.generator(w, P, edges, gates=np.zeros(len(edges)), omegas=omegas))
+    assert np.allclose(np.sort(np.abs(ev.imag)), np.sort(np.repeat(omegas, 4)))
+

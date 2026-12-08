@@ -1,0 +1,27 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # G4's and S0's nine layouts
+
+[s9a]
+# Reading the springs in a damped world (s9a_fits.py): S1's world, layouts and training runs, every body sensed
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+main_q = 1e-7
+steps = 656
+train_runs = 20
+lag = 8                              # ticks, as S1L
+frictions = [0.1, 0.3]               # 1/s, the same for every body: a run keeps about a fifth, then 2%, of its swing
+per_body_max = 0.2                   # each body its own friction, drawn from [0, this] per layout
+run_counts = [1, 2, 4, 8, 16, 20]    # each fit reads the first m runs

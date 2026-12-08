@@ -273,3 +273,316 @@ def test_difference_edges_share_one_map_and_along_the_springs_send_half_the_shea
     assert np.allclose(M[0], 0.5 * (L @ y[0].reshape(10, 4)).reshape(5, 2, 4), atol=1e-12)
     g = pg.Graph.make(spec, 5, 2, 20, rng, tank_mus=rs.Tank.with_ringing(2, [10.0], 5.0).mus + (0j,))
     assert pg.count_parameters(g)["gradient"] == spec.m * 2
+
+
+def _spring_runs(rng, P, edges, runs, T):
+    """Small-swing runs of pendulums on springs with sense noise, as the G experiments draw them: (runs, n, 2, T)."""
+    from nsp import config, sphere
+    n = len(P)
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi = sheaf.exact_step(w, P, edges)
+    X = rs.simulate_noisy(Phi, sphere.initial_states(n, runs, 0.1, rng, w.omega0), T - 1, 1e-7, rng)
+    Y = X[..., rs.position_index(n)].reshape(runs, T, n, 2) + rng.normal(0.0, 1e-3, (runs, T, n, 2))
+    return torch.from_numpy(Y.transpose(0, 2, 3, 1).copy())
+
+
+def test_crossfitting_with_one_part_held_out_is_the_ordinary_held_out_energy():
+    """The parts' normal equations are the whole set's minus their own: holding out one part gives `energy` back, and
+    every part held out in turn averages the energies of the five fits."""
+    rng = np.random.default_rng(15)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    T, burn = 120, 20
+    Y = _spring_runs(rng, P, edges, 10, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(4, [tuple(sorted(e)) for e in edges], "diff")
+    g = pg.Graph.make(spec, 4, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=1.0)
+    folds = pg.parts(10, 5)
+    assert [list(f) for f in folds] == [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]
+    with torch.no_grad():
+        held = float(pg.energy(Y, g.forward(Y, slice(0, 8), burn)["yhat"], slice(8, 10), burn))
+        one = float(pg.crossfit_energy(g, Y, folds[-1:], burn))
+        assert one == pytest.approx(held, rel=1e-8)
+        each = [float(pg.energy(Y, g.forward(Y, np.setdiff1d(np.arange(10), f), burn)["yhat"], f, burn)) for f in folds]
+        assert float(pg.crossfit_energy(g, Y, folds, burn)) == pytest.approx(np.mean(each), rel=1e-8)
+
+
+def test_refining_difference_edges_lowers_their_energy_and_finds_the_axes():
+    """Difference edges turned 3 degrees off their springs: L-BFGS over one angle per edge lowers the cross-fitted
+    energy and brings every edge back near its spring's axis."""
+    rng = np.random.default_rng(16)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    T, burn = 200, 30
+    Y = _spring_runs(rng, P, edges, 10, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(4, edges, "diff")
+    g = pg.Graph.make(spec, 4, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    true = torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0]))
+    g.params = pg.at_angles(g.params, true + math.radians(3.0) * torch.tensor([1.0, -1.0, 1.0, -1.0, 1.0])[:spec.m])
+    folds = pg.parts(10, 5)
+    out = pg.refine(g, lambda p: pg.crossfit_energy(g, Y, folds, burn, p), iterations=25)
+    assert out["best"] < out["start"]
+    off = np.degrees(np.abs(pg.wrap(pg.angles(g.params).numpy() - true.numpy())))
+    assert off.max() < 1.0
+    assert np.allclose(pg.wrap(np.array([np.pi - 0.1, -np.pi / 2 - 0.2, 0.3])), [-0.1, np.pi / 2 - 0.2, 0.3])
+
+
+def _linear_g4(rng, n=4, T=160, runs=5, hops=2):
+    """A small graph in G4's design with linear readouts, on pendulums on springs, with its readout solved."""
+    from nsp import pgraph_ss as ss  # noqa: F401
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    Y = _spring_runs(rng, P, edges, runs, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(n, edges, "diff")
+    g = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True, hops=hops, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    g.params = pg.at_angles(g.params, torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0])) + 0.01)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20)
+    return g, Y, out
+
+
+def test_the_linear_state_space_form_is_the_teacher_forced_pass():
+    """Written out as matrices (tanks, edges' K and K^2 a tick late, the shared readout), the graph predicts what its
+    FFT-filtered teacher-forced pass predicts, for one hop and for two."""
+    from nsp import pgraph_ss as ss
+    for hops in (1, 2):
+        g, Y, out = _linear_g4(np.random.default_rng(17), hops=hops)
+        lg = ss.linear_graph(g, out["Rv"])
+        X = Y.numpy().reshape(Y.shape[0], -1, Y.shape[-1])
+        pred = ss.teacher_forced(lg, X)
+        assert np.allclose(pred, out["yhat"].numpy().reshape(pred.shape), atol=1e-11)
+
+
+def test_the_graphs_own_kalman_filter_with_every_copy_sensed_is_the_teacher_forced_pass():
+    from nsp import pgraph_ss as ss
+    g, Y, out = _linear_g4(np.random.default_rng(18))
+    lg = ss.linear_graph(g, out["Rv"])
+    X = Y.numpy().reshape(Y.shape[0], -1, Y.shape[-1])
+    pred, est = ss.kalman(lg, X, np.ones(lg.Q, bool), 1e-6, 1e-2)
+    assert np.allclose(pred, ss.teacher_forced(lg, X), atol=1e-11)
+    assert np.allclose(est, X, atol=1e-12)
+
+
+def test_on_its_own_model_the_filter_tracks_a_hidden_body_and_predicts_as_well_as_it_claims():
+    """Runs drawn from the graph's own generative model (each next state its prediction plus N(0, sigma^2)) with one
+    body hidden: the sensed copies' prediction errors have the variance the filter claims, the hidden body's estimate
+    is better than knowing nothing about it (here the hidden body is only partly visible through its springs), and
+    hiding it costs the sensed predictions something but not much."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(19)
+    g, _, out = _linear_g4(rng, T=400, runs=6)
+    lg = ss.linear_graph(g, out["Rv"])
+    Phi, kappa, Gamma = ss.model(lg)
+    sigma2, runs, T = 1e-6, 40, 400
+    xi = np.zeros((runs, Phi.shape[0]))
+    X = np.empty((runs, lg.Q, T))
+    for t in range(T):
+        xi = xi @ Phi.T + kappa + rng.normal(0.0, np.sqrt(sigma2), (runs, lg.Q)) @ Gamma.T
+        X[:, :, t] = xi[:, lg.S:]
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False                                    # body 1's two directions
+    pred, est = ss.kalman(lg, X, sensed, sigma2, 1e-2)
+    b = 100
+    err = (X[:, sensed, b + 1:] - pred[:, sensed, b:-1]) ** 2
+    full, _ = ss.kalman(lg, X, np.ones(lg.Q, bool), sigma2, 1e-2)
+    err_full = (X[:, sensed, b + 1:] - full[:, sensed, b:-1]) ** 2
+    assert err_full.mean() == pytest.approx(sigma2, rel=0.05)
+    assert sigma2 < err.mean() < 1.5 * sigma2
+    hidden_err = ((est[:, ~sensed, b:] - X[:, ~sensed, b:]) ** 2).mean()
+    assert hidden_err < 0.75 * X[:, ~sensed, b:].var()
+
+
+def test_on_the_worlds_runs_the_filter_needs_the_innovations_measured_tick_by_tick():
+    """While the tanks fill, the graph predicts far worse than once they are full. A filter that took those early
+    errors at the later precision credits them to the hidden body and then trusts what it concluded: its estimate is
+    far off for the rest of the run. Given the innovations' variance tick by tick (`innovations`), it tracks the
+    hidden body, and the sensed copies are predicted nearly as well as with every body read."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(21)
+    n, T, runs, b = 4, 240, 8, 40
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    Y = _spring_runs(rng, P, edges, runs, T)
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    spec = pg.Spec.build(n, edges, "diff")
+    g = pg.Graph.make(spec, n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+    n_ax = sheaf.axes(P, [tuple(e) for e in spec.ends])
+    g.params = pg.at_angles(g.params, torch.from_numpy(np.arctan2(n_ax[:, 1], n_ax[:, 0])))
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs - 2), b)
+    lg = ss.linear_graph(g, out["Rv"])
+    fit = slice(0, runs - 2)
+    prof = ss.innovations(Y[fit], out["yhat"][fit], b)
+    assert prof[1] > 50 * prof[-1]                         # the tanks' first ticks
+    X = Y[runs - 2:].numpy().reshape(2, 2 * n, T)
+    hidden = np.flatnonzero(np.bincount(np.ravel(edges)) == np.bincount(np.ravel(edges)).max())[0]
+    sensed = np.ones(2 * n, bool)
+    sensed[2 * hidden:2 * hidden + 2] = False
+    tf = out["yhat"][runs - 2:].numpy().reshape(2, 2 * n, T)
+    err = lambda pr: float(((X[:, sensed, b + 1:] - pr[:, sensed, b:-1]) ** 2).mean())
+    hid = lambda est: float(((X[:, ~sensed, b:] - est[:, ~sensed, b:]) ** 2).mean())
+    _, est_flat = ss.kalman(lg, X, sensed, prof[-1], 1e-2)
+    pred, est = ss.kalman(lg, X, sensed, prof, 1e-2)
+    assert hid(est) < 0.1 * hid(est_flat)
+    assert err(pred) < 1.5 * err(tf)
+
+
+def test_the_graphs_own_smoother_knows_the_hidden_body_better_than_its_filter():
+    """On runs drawn from the graph's own model with one body hidden, the smoother's estimates of the hidden copies
+    (every sensed reading, before and after) beat the filter's (only before), and with every copy sensed both are the
+    readings."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(22)
+    g, _, out = _linear_g4(rng, T=300, runs=6)
+    lg = ss.linear_graph(g, out["Rv"])
+    Phi, kappa, Gamma = ss.model(lg)
+    sigma2, runs, T = 1e-6, 20, 300
+    xi = np.zeros((runs, Phi.shape[0]))
+    X = np.empty((runs, lg.Q, T))
+    for t in range(T):
+        xi = xi @ Phi.T + kappa + rng.normal(0.0, np.sqrt(sigma2), (runs, lg.Q)) @ Gamma.T
+        X[:, :, t] = xi[:, lg.S:]
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False
+    _, est = ss.kalman(lg, X, sensed, sigma2, 1e-2)
+    sm = ss.smooth(lg, X, sensed, sigma2, 1e-2)
+    b = 50
+    filt = ((est[:, ~sensed, b:-b] - X[:, ~sensed, b:-b]) ** 2).mean()
+    back = ((sm[:, ~sensed, b:-b] - X[:, ~sensed, b:-b]) ** 2).mean()
+    assert back < 0.8 * filt
+    assert np.allclose(ss.smooth(lg, X, np.ones(lg.Q, bool), sigma2, 1e-2), X, atol=1e-12)
+
+
+def test_the_sensed_error_through_the_filter_is_the_filters_and_has_a_gradient():
+    """`sensed_error`, written on the tanks' block structure for speed, is the sensed copies' error of the graph's own
+    filter (`kalman`, its gains from `gains`), and its gradient in the angles is the one through the whole matrices
+    (`torch_model`)."""
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(23)
+    g, Y, out = _linear_g4(rng, T=200, runs=4)
+    lg = ss.linear_graph(g, out["Rv"])
+    X = Y.numpy().reshape(4, -1, 200)
+    sensed = np.ones(lg.Q, bool)
+    sensed[2:4] = False
+    prof = ss.innovations(Y, out["yhat"], 20)
+    pred, _ = ss.kalman(lg, X, sensed, prof, 1e-2)
+    obs = np.flatnonzero(sensed)
+    ref = ((X[:, obs, 21:] - pred[:, obs, 20:-1]) ** 2).mean()
+    G = ss.gains(lg, sensed, prof, 1e-2, 200)
+    r, r0 = torch.as_tensor(lg.R[0, :lg.C * lg.N]), torch.tensor(lg.r0, dtype=torch.float64)
+    theta = pg.angles(g.params).detach().clone().requires_grad_(True)
+    loss = ss.sensed_error(g, theta, r, r0, torch.as_tensor(X), sensed, G, 20)
+    assert float(loss.detach()) == pytest.approx(ref, rel=1e-12)
+    loss.backward()
+    Phi, kappa, _, S = ss.torch_model(g, pg.angles(g.params).detach(), r, r0)
+    assert np.allclose(Phi.numpy(), ss.model(lg)[0], atol=1e-13)
+    th = pg.angles(g.params).detach().clone().requires_grad_(True)
+    Phi, kappa, B1, S = ss.torch_model(g, th, r, r0)
+    m = torch.cat([torch.ones(4, lg.Q, dtype=torch.float64) @ B1.T * r0, torch.ones(4, lg.Q, dtype=torch.float64) * r0], 1)
+    Xt, total, count = torch.as_tensor(X), 0.0, 0
+    for t in range(200):
+        if t > 0:
+            m = m @ Phi.T + kappa
+        e = Xt[:, obs, t] - m[:, S + obs]
+        if t > 20:
+            total, count = total + (e ** 2).sum(), count + e.numel()
+        m = m + e @ torch.as_tensor(G[min(t, len(G) - 1)]).T
+    (total / count).backward()
+    assert np.allclose(theta.grad.numpy(), th.grad.numpy(), rtol=1e-9, atol=1e-20)
+
+
+def test_a_readout_given_predicts_what_the_solved_one_did_and_lets_the_edges_learn():
+    """`predict_with` the readout `forward` solved gives `forward`'s predictions; `train_with` that readout held fixed
+    lowers the energy from a start turned off the springs."""
+    rng = np.random.default_rng(24)
+    g, Y, out = _linear_g4(rng, T=200, runs=4)
+    with torch.no_grad():
+        again = pg.predict_with(g, Y, 20, out["Rv"])
+    assert torch.allclose(again, out["yhat"], atol=1e-12)
+    th = pg.angles(g.params).detach()
+    g.params = pg.at_angles(g.params, th + 0.05)
+    with torch.no_grad():
+        e0 = float(pg.energy(Y, pg.predict_with(g, Y, 20, out["Rv"]), slice(0, 4), 20))
+    res = pg.train_with(g, Y, slice(0, 4), 20, out["Rv"], steps=30, lr=0.01)
+    assert res["best"] < 0.9 * e0
+
+
+def test_a_graph_that_reads_its_pushes_is_the_same_linear_model_with_a_known_input():
+    """Pushes on two bodies (zero-order hold, exact) enter the pushed vertices as one more channel. Written out as
+    matrices, the graph with that channel predicts what its teacher-forced pass predicts, and its own Kalman filter,
+    every copy sensed, is that pass too."""
+    from nsp import config, sphere
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(20)
+    n, T, runs = 4, 160, 5
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi, Gam = sheaf.exact_step_driven(w, P, edges, [0, 2])
+    assert np.allclose(Phi, sheaf.exact_step(w, P, edges), atol=1e-14)
+    Ucmd = rng.normal(0.0, 0.05, (runs, T - 1, 4))
+    X = rs.simulate_driven(Phi, Gam, sphere.initial_states(n, runs, 0.1, rng, w.omega0), Ucmd, 1e-7, rng)
+    Y = torch.from_numpy((X[..., rs.position_index(n)].reshape(runs, T, n, 2)
+                          + rng.normal(0.0, 1e-3, (runs, T, n, 2))).transpose(0, 2, 3, 1).copy())
+    U = torch.zeros(runs, n, 2, T)
+    U[:, 0, :, :-1] = torch.from_numpy(Ucmd[:, :, 0:2].transpose(0, 2, 1))   # u(t), acting over the tick after t
+    U[:, 2, :, :-1] = torch.from_numpy(Ucmd[:, :, 2:4].transpose(0, 2, 1))
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    g = pg.Graph.make(pg.Spec.build(n, edges, "diff"), n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now",
+                      mu=math.inf, commands=True)
+    g.params = pg.granger_init(g, Y, slice(0, runs), 20, rng, U)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20, U=U)
+        plain = pg.Graph.make(g.spec, n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now", mu=math.inf)
+        plain.params = g.params
+        out0 = plain.forward(Y, slice(0, runs), 20)
+    lg = ss.linear_graph(g, out["Rv"])
+    Xq, Uq = Y.numpy().reshape(runs, 2 * n, T), U.numpy().reshape(runs, 2 * n, T)
+    assert np.allclose(ss.teacher_forced(lg, Xq, Uq), out["yhat"].numpy().reshape(runs, 2 * n, T), atol=1e-11)
+    pred, _ = ss.kalman(lg, Xq, np.ones(2 * n, bool), 1e-6, 1e-2, U=Uq)
+    assert np.allclose(pred, ss.teacher_forced(lg, Xq, Uq), atol=1e-11)
+    err = lambda yhat: float(((Y[..., 21:] - yhat[..., 20:-1]) ** 2).mean())
+    assert err(out["yhat"]) < 0.95 * err(out0["yhat"])         # knowing its pushes, the graph predicts better
+
+
+def test_the_sensed_error_through_the_filter_reads_known_commands_as_the_filter_does():
+    """With commands (pushes the graph knows it made), `sensed_error` is still the sensed copies' error of the graph's
+    own filter, `kalman` given the same commands, one body hidden."""
+    from nsp import config, sphere
+    from nsp import pgraph_ss as ss
+    rng = np.random.default_rng(24)
+    n, T, runs = 4, 200, 4
+    P = sheaf.layout(n, rng, 2.0, 0.45)
+    edges = [tuple(sorted(e)) for e in sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)]
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi, Gam = sheaf.exact_step_driven(w, P, edges, [0, 2])
+    Ucmd = rng.normal(0.0, 0.05, (runs, T - 1, 4))
+    X = rs.simulate_driven(Phi, Gam, sphere.initial_states(n, runs, 0.1, rng, w.omega0), Ucmd, 1e-7, rng)
+    Y = torch.from_numpy((X[..., rs.position_index(n)].reshape(runs, T, n, 2)
+                          + rng.normal(0.0, 1e-3, (runs, T, n, 2))).transpose(0, 2, 3, 1).copy())
+    U = torch.zeros(runs, n, 2, T, dtype=torch.float64)
+    U[:, 0, :, :-1] = torch.from_numpy(Ucmd[:, :, 0:2].transpose(0, 2, 1))
+    U[:, 2, :, :-1] = torch.from_numpy(Ucmd[:, :, 2:4].transpose(0, 2, 1))
+    mus = rs.Tank.with_ringing(3, [40.0], 20.0).mus + (0j,)
+    g = pg.Graph.make(pg.Spec.build(n, edges, "diff"), n, 2, T, rng, tank_mus=mus, split=True, hops=2, send="now",
+                      mu=math.inf, commands=True)
+    g.params = pg.granger_init(g, Y, slice(0, runs), 20, rng, U)
+    with torch.no_grad():
+        out = g.forward(Y, slice(0, runs), 20, U=U)
+    lg = ss.linear_graph(g, out["Rv"])
+    Xq, Uq = Y.numpy().reshape(runs, 2 * n, T), U.numpy().reshape(runs, 2 * n, T)
+    sensed = np.ones(2 * n, bool)
+    sensed[2:4] = False
+    prof = ss.innovations(Y, out["yhat"], 20)
+    pred, _ = ss.kalman(lg, Xq, sensed, prof, 1e-2, U=Uq)
+    obs = np.flatnonzero(sensed)
+    ref = ((Xq[:, obs, 21:] - pred[:, obs, 20:-1]) ** 2).mean()
+    G = ss.gains(lg, sensed, prof, 1e-2, T)
+    r, r0 = torch.as_tensor(lg.R[0, :lg.C * lg.N]), torch.tensor(lg.r0, dtype=torch.float64)
+    loss = ss.sensed_error(g, pg.angles(g.params).detach(), r, r0, torch.as_tensor(Xq), sensed, G, 20,
+                           U=torch.as_tensor(Uq))
+    assert float(loss) == pytest.approx(ref, rel=1e-12)

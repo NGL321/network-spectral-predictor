@@ -253,6 +253,18 @@ def simulate_noisy(Phi: np.ndarray, x0: np.ndarray, steps: int, q: float, rng) -
     return X
 
 
+def simulate_driven(Phi: np.ndarray, Gamma: np.ndarray, x0: np.ndarray, U: np.ndarray, q: float, rng) -> np.ndarray:
+    """`simulate_noisy` with known pushes: x(t+1) = Phi x(t) + Gamma u(t) + w(t). U (R, steps, inputs)."""
+    R_, D = x0.shape
+    vel = rate_index(D // 4)
+    X = np.empty((R_, U.shape[1] + 1, D))
+    X[:, 0] = x0
+    for t in range(U.shape[1]):
+        X[:, t + 1] = X[:, t] @ Phi.T + U[:, t] @ Gamma.T
+        X[:, t + 1, vel] += rng.normal(0.0, np.sqrt(q), (R_, len(vel)))
+    return X
+
+
 def _observe_and_jolt(D: int, q: float):
     """C (the tilts are measured) and Q (rate noise q per step) for a state of D = 4n numbers."""
     n = D // 4
@@ -291,6 +303,38 @@ def kalman_exact(Phi: np.ndarray, q: float, s2: float, P0: np.ndarray, Y: np.nda
         x, P = x @ Phi.T, Phi @ P @ Phi.T + Q        # x(t+1|t), P(t+1|t)
         pred[:, t] = x @ C.T
         clean_mse[t] = np.trace(C @ P @ C.T) / m
+    return Xf, pred, clean_mse
+
+
+def kalman_partial(Phi: np.ndarray, q: float, s2: float, P0: np.ndarray, Y: np.ndarray, observed: np.ndarray,
+                   Gamma: np.ndarray | None = None, U: np.ndarray | None = None, Q_extra: np.ndarray | None = None):
+    """`kalman_exact` when only some tilts are sensed (Part 3's hidden bodies): the same filter with the observation
+    restricted to the tilts marked in `observed` (2n,), the others' columns of Y ignored. With known pushes (Gamma,
+    U (R, T, inputs): u(t) acts over the tick after t) each prediction adds Gamma u(t); pushes it does not know are
+    more noise, `Q_extra` (D, D) each tick (s_u^2 Gamma Gamma^T for torques of variance s_u^2). Returns the filtered
+    states, the predictions of every tilt's next value (R, T, 2n: sensed and hidden alike) and the expected squared
+    error of each sensed prediction against its clean next tilt, per tilt (T,). With every tilt sensed it is
+    `kalman_exact`."""
+    R_, T, m = Y.shape
+    D = Phi.shape[0]
+    C_all, Q = _observe_and_jolt(D, q)
+    if Q_extra is not None:
+        Q = Q + Q_extra
+    obs = np.flatnonzero(observed)
+    C = C_all[obs]
+    x, P = np.zeros((R_, D)), P0.copy()
+    Xf, pred, clean_mse = np.empty((R_, T, D)), np.empty((R_, T, m)), np.empty(T)
+    for t in range(T):
+        S = C @ P @ C.T + s2 * np.eye(len(obs))
+        K = P @ C.T @ np.linalg.inv(S)
+        x = x + (Y[:, t, obs] - x @ C.T) @ K.T
+        P = (np.eye(D) - K @ C) @ P
+        Xf[:, t] = x
+        x, P = x @ Phi.T, Phi @ P @ Phi.T + Q
+        if U is not None:
+            x = x + U[:, t] @ Gamma.T
+        pred[:, t] = x @ C_all.T
+        clean_mse[t] = np.trace(C @ P @ C.T) / len(obs)
     return Xf, pred, clean_mse
 
 

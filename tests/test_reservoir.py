@@ -131,3 +131,26 @@ def test_gaussian_te_is_half_the_log_variance_ratio():
     a = rng.normal(size=(20000, 1)) * 2.0
     b = rng.normal(size=(20000, 1))
     assert np.isclose(rs.gaussian_te(a, b), 0.5 * np.log(4.0), atol=0.02)
+
+
+def test_the_partial_kalman_filter_with_every_tilt_sensed_is_the_exact_one_and_hiding_a_body_costs():
+    from nsp import config, sheaf, sphere
+    rng = np.random.default_rng(31)
+    P = sheaf.layout(4, rng, 2.0, 0.45)
+    edges = sheaf.add_chords(P, sheaf.angular_ring(P), 1, rng)
+    w = config.world_from({"world": {"omega0": 2.0, "kappa": 1.0, "dt": 0.05, "d": 2}})
+    Phi = sheaf.exact_step(w, P, edges)
+    P0 = rs.initial_covariance(4, 0.1, w.omega0)
+    X = rs.simulate_noisy(Phi, sphere.initial_states(4, 6, 0.1, rng, w.omega0), 299, 1e-7, rng)
+    Y = X[..., rs.position_index(4)] + rng.normal(0.0, 1e-3, X[..., rs.position_index(4)].shape)
+    full = rs.kalman_exact(Phi, 1e-7, 1e-6, P0, Y)
+    part = rs.kalman_partial(Phi, 1e-7, 1e-6, P0, Y, np.ones(8, bool))
+    for a, b in zip(full, part):
+        assert np.allclose(a, b, atol=1e-14)
+    sensed = np.ones(8, bool)
+    sensed[2:4] = False                                    # body 1's two tilts
+    _, pred, mse = rs.kalman_partial(Phi, 1e-7, 1e-6, P0, Y, sensed)
+    assert mse[-1] > full[2][-1]                           # hiding a body costs the sensed predictions
+    clean = X[:, 1:, rs.position_index(4)]
+    err_hidden = ((pred[:, 100:-1, ~sensed] - clean[:, 100:, ~sensed]) ** 2).mean()
+    assert err_hidden < 0.5 * clean[:, 100:, ~sensed].var()   # and the hidden body is tracked through its springs

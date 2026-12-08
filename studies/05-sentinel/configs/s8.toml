@@ -1,0 +1,62 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [6, 7, 8]   # layouts no stage has used (seed 5 was every stage's test seed)
+
+[s8]
+# A new world: this world's physics on new layouts; one body hidden, two pushed, the sensed channels in an order drawn
+# per layout, nothing else told
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-7]                      # the main level
+main_q = 1e-7
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # G4's held-out part: the last 4 training runs
+test_runs = 10
+g1_variants = ["vertex", "free", "pair", "tied", "free_bilinear", "free_allpairs", "free_leaky", "free_local"]
+split = true
+reservoir = "tank"
+share = true
+r = 1
+adam_steps = 60                      # G4's learning: Adam, G3's ridge grid while training
+learning_rate = 0.003
+stride = 2
+traces = 7                           # R1w's ringing tank, as G3 and G4
+ring_decay = 32.0
+ring_scale = 1.0
+# The learner, from S0's verdict
+objective = "crossfit"               # the energy edges learn from: "crossfit" (all 20 runs) or "holdout" (the last 4)
+refine = false                       # then L-BFGS over the angles
+refine_iterations = 40
+folds = 5
+# The band
+pushed = 2                           # bodies pushed (S3's pushes: N(0, push^2) per direction each tick), drawn per layout
+push = 0.05
+slots = 8                            # the pool
+# Reading the structure (S6's)
+lag = 8
+rank_factor = 2.0
+starts = 6
+# Learning through the filter (S2b's)
+filter_rounds = 12
+settled_deg = 0.005
+filter_iterations = 15
+# Goals (S7's gentle push cost)
+rho = 1.0
+# The registered test (PLAN.md; the numbers are placeholders for Noah to set)
+criteria = {prediction = 1.25, goals_share = 0.90, transfer = 0.3333}   # goals: the share of LQG's gain over
+                                     # doing nothing (Noah, 6 Dec; first registered as cost within 1.25 x LQG's)
+reach = 1.25                         # transfer: 'reached' = excess within this many times scratch's on all its runs
+curve_runs = [2, 4, 8, 16]           # transfer: the target layout's first runs
