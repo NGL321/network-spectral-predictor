@@ -735,3 +735,16 @@ Over the nine layouts, at the main level:
   cost 0.35% to 5.8% over LQG's (S8: 6.5% to 19%), as doing nothing costs only 1.33 to 1.48 times LQG's (S8: 1.62 to
   1.88): the goals criterion separates less in a world that stills itself. Not registered: the sentinel in a damped
   world with S8r's directions and more runs.
+- **7 Dec, evening: friction, an open problem logged at Noah's request.** Worlds with friction that settle are not
+  yet handled, and the failures so far are of two kinds. In S9b (0.3/s, the quietest level) learning failed in 7 of 9
+  layouts from its start: the closed-form one-tick fit left springs more than 20° off, while S9a's damped fit reads
+  the same runs' springs to 0.073°. There the information is in the runs and the method loses it. In S9c (0.1/s, the
+  main level) the reading paired channels into bodies wrongly: with S8r's directions it read 4 of 9 layouts, and of the
+  other five, telling the fit about friction repaired none, the hidden body's own readings three and four times the
+  runs four (`experiments/s9c_reading_check.py`). There the runs carry too little: the hidden body's weaker direction
+  stood at 2.77 times the noise, against 6.32 without friction. A world that loses energy says less per run unless
+  something keeps it moving. Not tried: S9b with a start that survives heavy friction; pushes chosen for information
+  (S7d's) in a damped world; a form of the goals criterion for a world where doing nothing costs little. Noah's view:
+  learning from scratch through a narrow band may dissolve the question (a learned term for friction, or the agent's
+  own pushes) or make it moot by changing the stack above it. To be taken up again when a narrow-band learner meets
+  a damped world.
