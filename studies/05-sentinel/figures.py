@@ -1570,9 +1570,9 @@ def s9c_right(r):
     return r["count"] == 1 and all(r[key] for key, _ in S9C_PARTS)
 
 
-def s9c_reading(res, labels):
-    """The reading check (`experiments/s9c_reading_check.py`): each layout (across) read each way (down), one thing
-    changed at a time from S9c's reading. Green where the directions, the bodies and the actuators all come out right,
+def s9c_reading(res, labels, note=None):
+    """The reading check (`experiments/s9c_reading_check.py`, and S8r's `s8r_reading_check.py`): each layout (across)
+    read each way (down), one thing changed at a time from the run's reading. Green where the directions, the bodies and the actuators all come out right,
     red naming what does not; grey, the pairing's margin (the true pairing's score over the best other's)."""
     ways = list(res)
     cols = [f"{r['seed']}·{r['layout']}" for r in res[ways[0]]]
@@ -1607,10 +1607,11 @@ def s9c_reading(res, labels):
     ax.grid(False)
     for s in ax.spines.values():
         s.set_visible(False)
-    ax.set_title("Green: the directions, the bodies and the actuators all read right. Red: what was read wrong (dir. "
-                 "the directions, act. the actuators). Grey: the pairing's margin,\nthe true pairing's score ÷ the best "
-                 "other's (below 1 the true one wins; none where no pairing tried is the true one). Above the line, "
-                 "S8's world; below, S9c's.", fontsize=8.5, loc="left", pad=24, color=C["muted"])
+    key = ("Green: the directions, the bodies and the actuators all read right. Red: what was read wrong (dir. the "
+           "directions, act. the actuators). Grey: the pairing's margin,\nthe true pairing's score ÷ the best other's "
+           "(below 1 the true one wins; none where no pairing tried is the true one).")
+    ax.set_title(key + (" Above the line, S8's world; below, S9c's." if note is None else f" {note}"), fontsize=8.5,
+                 loc="left", pad=24, color=C["muted"])
     fig.suptitle("Reading the structure, one thing changed at a time", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     return fig
