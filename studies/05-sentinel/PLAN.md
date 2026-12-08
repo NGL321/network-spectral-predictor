@@ -761,3 +761,14 @@ Over the nine layouts, at the main level:
   at its own tick, and its evidence reaches the sensed bodies through the springs over the ticks after. 64 ticks were
   not enough in two of the four layouts (1.47 and 1.71), and relaxing the hidden states themselves, thirty steps a
   tick, reached 1.03 to 1.45.
+- **8 Dec, S8r ran.** All three graded expectations hold, two by the narrowest margin the counts allow; transfer fails,
+  as registered. On seeds 12 to 14 the directions read right in 9 of 9 layouts (S8: 5), and the count, the bodies, the
+  springs and the actuators all exactly in 7 of 9 (S8: 5); prediction within 1.25 times the told graph's excess in 7
+  of 9; goals at least 90% of LQG's gain for both goals in 9 of 9 (worst 94.6%). S8's medians beside them: 1.000 and
+  99.99% (S8: 1.000 and 99.6%). The misses moved to the pairing of channels into bodies (12·1, 13·2), with two causes
+  (`experiments/s8r_reading_check.py`, after the run; it reproduces the run's marks): 13·2 turns when the hidden body's
+  own readings replace its completion (the true pairing's margin 1.05 to 0.12), 12·1 is a near tie that four times the
+  runs settles (1.11 to 0.92) and the hidden body does not; both together read all nine. Misread, the sentinel kept
+  94.6% and 96.1% of LQG's gain (S8's misreads: 71% to 87%). Told the structure, the graph sat 18.5% and 16.1% above
+  the exact partial filter in 12·1 and 14·2, as in three of S8's layouts; why is not known. Transfer: on two runs the
+  reading failed in 6 of 9 layouts, and with four runs scratch needs a median of 4 to match the carried readout.

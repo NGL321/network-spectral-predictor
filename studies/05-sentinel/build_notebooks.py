@@ -2161,7 +2161,11 @@ S8 again on layouts no stage has seen, with one change: the directions are read 
         code("F.s8_table(runs)"),
         md("## Inspection report", slide=True),
         code(S8R_REPORT),
-        md("<!-- S8R_SAYS -->"),
+        md(S8R_READING, slide=True),
+        code('sys.path.insert(0, str(STUDY / "experiments"))\nimport s8r_reading_check as rc8\n'
+             'reading = rc8.check()\nF.s9c_reading(reading, rc8.LABELS, note="Every row reads S8r\'s world (no '
+             'friction) on its own layouts.");'),
+        md(S8R_SAYS),
         code("F.log(runs)"),
     ]
 
@@ -2208,6 +2212,54 @@ rep.append({"characteristic": "The sentinel's test as S8 grades it (medians): pr
                       f"{100 * v['goals']['median']:.1f}% ({'holds' if v['goals']['passes'] else 'fails'})",
             "tolerance": "—", "status": None})
 viz.inspection_report(rep, title="S8r against its registered expectations (counts; S8's medians beside them)")"""
+
+S8R_READING = r"""## Inspection after the run: what turns each miss
+
+**The directions read right in all nine layouts; in two, the channels were paired into the wrong bodies.** The reading has four steps (set out in `experiments/s9c_reading_check.py`): the time-symmetric fit; the hidden body counted and completed from what the fit leaves unexplained; the fit again over the completed channels; and the parts read off its stiffness, first the split of the channels into the two directions of swing, then their pairing into bodies. S8r changed only the split. In 12·1 and 13·2 the split came out right and the pairing wrong, and the springs, named by body, went with it; in 13·2 one actuator did too.
+
+`experiments/s8r_reading_check.py` rebuilds each layout from the same named random streams and reads it as S8r did, then with one thing changed: the hidden body's own readings (noisy as any sensed body's) in place of its completion, an oracle no reading has, which isolates the completion; four times the runs (80 training runs drawn afresh from the same streams, not S8r's twenty and sixty more); and both together. It reproduces the run's marks and residual directions in all nine layouts."""
+
+S8R_SAYS = r"""## What this says
+
+**With its directions read by stiffness, the sentinel passes its three graded expectations, two of them by the narrowest margin the counts allow.** On nine layouts no stage had seen, it read the directions right in all nine (S8: 5 of 9) and the whole structure in 7 (S8: 5). Where it read right, it predicted exactly as the graph told the structure (ratio 1.000) and kept 99.9% to 100% of LQG's gain. Transfer fails, as registered.
+
+| Registered | Needed | S8r | |
+|---|---|---|---|
+| (1) Directions right; the count, bodies, springs and actuators all exact | ≥ 8 of 9; ≥ 7 of 9 | 9 of 9; 7 of 9 | holds |
+| (2) Prediction: scratch's excess within 1.25 times the told graph's | ≥ 7 of 9 | 7 of 9 | holds |
+| (3) Goals: at least 90% of LQG's gain for both goals | ≥ 7 of 9 | 9 of 9 (worst 94.6%) | holds |
+| (4) Transfer, graded as in S8 | expected to fail | fails (median 0 runs; at least 6 to pass) | as expected |
+
+S8's medians, beside them: prediction 1.000 (S8: 1.000) and goals 99.99% for the lower goal (S8: 99.6%), both holding as in S8.
+
+**The new reading fixed what it was built to fix.** Every misread in S8 began with the directions; here none did. The bodies came out right in 7 of 9, the springs in 7 and the actuators in 8, and the count held at one hidden body in all nine.
+
+**The misses moved one step down the reading, to the pairing, and they have two different causes** (the check above):
+
+- **13·2 is the completion's.** It reads right when the hidden body's own readings replace its completion: the true pairing's margin goes from 1.05 to 0.12 (below 1 the true pairing wins). S8's misreads came from the completion too (S9c's check). Its hidden body's weaker residual direction is the lowest of the nine, 4.93 times the noise.
+- **12·1 is a near tie that more evidence settles.** Given the hidden body, it stays at 1.11. With four times the runs it turns, barely, at 0.92.
+
+Both changes together read all nine layouts. Each alone reads 8 of 9; with four times the runs, 13·2's margin grows to 1.66.
+
+**Misread, the sentinel still plans well.** In the two misread layouts it predicted at 2.41 and 2.20 times the exact partial filter's error (S8's misreads: 2.5 to 3.3 times) and kept 94.6% and 96.1% of LQG's gain (S8's: 71% to 87%).
+
+**Told the structure, the graph sometimes predicts less well than it should.** In 12·1 and 14·2 the graph told the structure sat 18.5% and 16.1% above the exact partial filter, as it did in three of S8's layouts (above 17%; there S2a and S3 alone cost 1.1% and 2.0%). Why is still not known.
+
+**Transfer fails as registered.** On two runs (one fitted), the reading counted no hidden body or kept no spring in 6 of 9 layouts. In the other three, the carried readout's error was 7.3 to 5,800 times the exact partial filter's. With four runs, scratch needs a median of 4 to match what the carried readout reaches, so carrying the readout saves nothing.
+
+**What this changes.** The reading is now right wherever S8's directions failed. The next weak link is the pairing, and S8r's check names what turns it: a better completion of the hidden body (13·2) or more evidence (12·1). The same two levers turned S9c's pairing failures with friction. Nothing is registered for them: by Noah's call of 7 Dec, what follows S8r is basic predictive coding (the research plan's Part 4, proposed for his review).
+
+**The limit, up front.** Three seeds, nine layouts, one noise level. 7 of 9 is the narrowest pass the counts allow, so one layout either way changes the verdict on (1) and (2). The check reads the structure only: the springs need the graph learned and are left out. Its four times the runs were drawn afresh rather than S8r's twenty plus sixty more.
+
+## Next
+
+- **Part 4 (proposed): the network runs itself.** Basic predictive coding on S8's band, then sensor ablation toward a narrow band. The design is in the research plan for Noah's review; `experiments/s2a_relax_check.py` checked its inference step on S2a's setting.
+- **Possible, not registered:** the pairing's two levers, a completion that uses the dynamics and more runs before reading.
+
+## Log
+
+- **7 to 8 Dec, S8r**: seeds 12 to 14 from `0ac5824` (the S8r checkout), started at 20:26 on 7 Dec after S9c ended. Chunk restarts at 21:30, 23:04 and 00:33 each resumed from the settings already saved. S8r ended at 01:32 on 8 Dec.
+- **8 Dec, after the run**: `experiments/s8r_reading_check.py` read every layout four ways (about twenty seconds) and reproduced the run's marks; from the commit that adds it."""
 
 NOTEBOOKS = {"s0_edges": s0, "s1_springs": s1, "s2_hidden": s2, "s2b_learn_hidden": s2b, "s3_pushes": s3,
              "s4_transfer": s4, "s4b_kinds": s4b, "s5_scratch": s5, "s6_narrow": s6, "s7a_sampling": s7a, "s7b_horizons": s7b,
