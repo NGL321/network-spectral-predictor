@@ -97,11 +97,60 @@ P0_SAYS = r"""## What this says
 
 **The tank holds its past, and that is what a centered path needs.** Read backward, the tank recovers the clean tilt one tick back at 0.97 to 1.00 of the sense noise (no better than the reading) and eight ticks back at 0.15 to 0.17, the same in every layout and at both levels: later readings denoise an earlier tilt about sixfold. A readout that learns from the path has the information to do so; on a fixed, well-specified model it has nothing to correct.
 
-**What this changes.** P1 learns no readout and goes ahead. Before P2 (readouts relearned with inference in the loop), the readouts' local learner is Noah's call: (a) recursive least squares at each vertex (exact in one pass; a lateral matrix per vertex), (b) a reservoir whose states are decorrelated by construction (changes the tank), or (c) a local whitening layer learned by anti-Hebbian lateral weights feeding the delta rule (the classic local answer; slower, approximate). The path's value moves to where the model is wrong: P2, with readouts that must absorb what inference gets wrong, and P3, with the restriction maps learned.
+**What this changes.** P1 learns no readout and goes ahead. Before the readouts are relearned with inference in the loop (P1b, with sensor edges of finite precision), their local learner is Noah's call: (a) recursive least squares at each vertex (exact in one pass; a lateral matrix per vertex), (b) a reservoir whose states are decorrelated by construction (changes the tank), or (c) a local whitening layer learned by anti-Hebbian lateral weights feeding the delta rule (the classic local answer; slower, approximate). The path's value moves to where the model is wrong: P1b, with readouts that must absorb what inference gets wrong, and P2, with the restriction maps learned.
 
 **The limit, up front.** Three seeds, nine layouts, the true axes told and every body sensed: the easiest setting there is. The delta rule's step was set on one development layout (0.3, the best of 0.01 to 1 after five passes); a schedule that anneals it was not tried. The tied path ran from the closed form, not from scratch, so it says the closed form is a fixed point of the path, not that the path would find it."""
 
-NOTEBOOKS = {"p0_readouts": p0}
+
+
+def p1():
+    return [
+        md(f"""# P1a · The states run themselves
+{TAG}
+
+Told its structure and readouts, can the graph infer a body it never senses by relaxing its own energy over a window of recent ticks, as its Kalman filter does in closed form? And how short can the window be, and how few steps of relaxation will do?"""),
+        headers("Part 4's second stage: inference by relaxation, one or two bodies hidden, the model and readout told.",
+                PART3, GOAL,
+                "Each window and form of relaxation against the graph's own Kalman filter, on S2's nine layouts at "
+                "S2's three settings."),
+        setup_cell("p1", IMPORTS),
+        code('F.ledger("p1")'),
+        md(P1_QUESTION, slide=True),
+        code('runs = F.ensure_results("p1")'),
+        md("## The window", slide=True),
+        code("F.p1_windows(runs);"),
+        md("## Relaxing in K steps, and the hidden body's own estimate", slide=True),
+        code("F.p1_relaxation(runs);"),
+        md("## Inspection report", slide=True),
+        code('viz.inspection_report(F.p1_expectations(runs), "P1a against its registered expectations")'),
+        md(P1_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+P1_QUESTION = r"""## The question
+
+A hidden copy has no reading. Its state $x_h(\tau)$ is a value unit, free to move; every copy's prediction is a fixed linear function of the states before it (the tanks and readouts are linear), so the graph's energy over the last $L+1$ ticks,
+
+$$
+E \;=\; \sum_{t=T-L}^{T}\;\sum_{q}\; \underbrace{w(t)}_{1/\text{innovations' variance}}\,\big(\underbrace{x_q(t) - \hat x_q(t)}_{\varepsilon_q(t),\ \text{the error unit}}\big)^2,
+$$
+
+is a quadratic in the hidden states. A hidden state at $\tau$ moves copy $q$'s prediction at $\tau+1+k$ by $H_{qh}[k]$, the graph's impulse response; so its gradient is its own error and every later error it caused, returned along the edges and back through the tanks' memory:
+
+$$
+\frac{\partial E}{\partial x_h(\tau)} \;=\; 2w(\tau)\,\varepsilon_h(\tau) \;-\; 2\sum_{k\ge 0}\sum_q w(\tau+1+k)\,H_{qh}[k]\,\varepsilon_q(\tau+1+k).
+$$
+
+- **The window's minimum** (solved): the best any relaxation over $L$ ticks can do. As $L$ grows it becomes the Kalman filter's estimate; $L = 0$ is one-step temporal predictive coding (Millidge et al. 2024), in which the newest hidden state enters no error but its own and stays at its prediction.
+- **Error units, $K$ steps**: descend on the hidden copies' own errors, the states following. The same minimum, much better conditioned.
+- **Value units, $K$ steps**: descend on the states directly.
+
+Sensed copies' sensor edges have infinite precision here: a sensed copy's state is its reading. Finite precision waits for P1b, where the readouts are relearned with inference in the loop (they were fitted to readings)."""
+
+P1_SAYS = r"""<!-- P1_SAYS -->"""
+
+NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1}
 
 
 if __name__ == "__main__":

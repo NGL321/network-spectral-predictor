@@ -3,6 +3,7 @@ computed from the results when the notebook runs."""
 
 from __future__ import annotations
 
+import itertools
 import warnings
 from pathlib import Path
 
@@ -34,8 +35,10 @@ DESCRIBE = {
     "start_every": "rollouts start every this many ticks after the burn",
     "tied_stride": "the tied path's starts: every this many ticks", "tied_iterations": "L-BFGS iterations on the "
     "tied path's energy",
+    "settings": "(level, bodies unsensed): S2's three", "arms": "(window L, form, steps K): L = 0 is one-step "
+    "temporal predictive coding",
 }
-S = study.Study(STUDY, {"p0": "p0_readouts"}, DESCRIBE)
+S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 SEED_MARKERS = ("o", "s", "^", "D", "v")
@@ -207,4 +210,175 @@ def p0_expectations(runs):
                     "nominal": "≥ 7 of 9", "actual": f"{k7} of {n} (energy fell to median "
                     f"{np.median([r['tied']['energy']['end'] for r in rs_]):.5f} of its start)",
                     "status": status(k7, 7)})
+    return out
+
+
+# --------------------------------------------------------------------------------------------------- P1
+
+def p1_settings(runs):
+    """The settings run, as (level, bodies hidden): the main level with one hidden first."""
+    keys = {(float(row["q"]), int(row["hidden_count"])) for _, row in rows(runs)}
+    return sorted(keys, key=lambda k: (k[1], -k[0] if k[0] == 1e-7 else 1))
+
+
+def p1_rows(runs, q, hc):
+    return [(sd, row) for sd, row in rows(runs, q) if int(row["hidden_count"]) == hc]
+
+
+def p1_name(q, hc):
+    return f"{level_name(q)}, {hc} hidden"
+
+
+def p1_arm(row, form, L, K=0):
+    return row["arms"][f"{form}_{L}_{K}"]
+
+
+def p1_windows(runs):
+    """The window's minimum against its length L (L = 0: one-step temporal predictive coding), each layout's error over
+    the exact partial filter's, with the graph's own Kalman filter as the line it approaches. One panel per setting."""
+    sets = p1_settings(runs)
+    Ls = sorted({int(a.split("_")[1]) for _, row in rows(runs) for a in row["arms"] if a.startswith("exact_")})
+    pos = {L: i for i, L in enumerate(Ls)}
+    seeds = sorted({sd for sd, _ in rows(runs)})
+    fig, axes = plt.subplots(1, len(sets), figsize=(4.6 * len(sets), 4.2), sharey=True)
+    for ax, (q, hc) in zip(np.atleast_1d(axes), sets):
+        rs_ = p1_rows(runs, q, hc)
+        for i, sd in enumerate(seeds):
+            for j, row in enumerate(r for s, r in rs_ if s == sd):
+                x = [pos[L] + (i - 1) * 0.06 for L in Ls]
+                v = [p1_arm(row, "exact", L)["ratio"] for L in Ls]
+                ax.plot(x, v, "-", color=C["muted"], lw=0.6, alpha=0.6)
+                ax.scatter(x, v, marker=SEED_MARKERS[i], s=18, color=C["in"], zorder=3,
+                           label=f"seed {sd}" if j == 0 else None)
+        med = [np.median([p1_arm(r, "exact", L)["ratio"] for _, r in rs_]) for L in Ls]
+        for L, m in zip(Ls, med):
+            ax.text(pos[L] + 0.12, m, f"{m:.3f}" if m < 10 else f"{m:.0f}", fontsize=8, color=C["actual"],
+                    va="center")
+        kal = np.median([r["kalman"]["ratio"] for _, r in rs_])
+        ax.axhline(kal, color=C["nominal"], lw=1.2, ls="--", label=f"the graph's Kalman filter (median {kal:.3f})")
+        ax.set_yscale("log")
+        ax.set_xticks(range(len(Ls)), [f"{L}" if L else "0\n(one step)" for L in Ls])
+        ax.set_xlabel("window L (ticks back)")
+        ax.set_title(p1_name(q, hc), loc="left", fontsize=10)
+        ax.legend(fontsize=7.5, loc="upper right")
+    np.atleast_1d(axes)[0].set_ylabel("one-tick error ÷ the exact partial filter's (log)")
+    fig.suptitle("Relaxing the energy over a longer window approaches the graph's own Kalman filter; one step does not "
+                 "see the hidden body", x=0.01, ha="left", fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
+def p1_relaxation(runs):
+    """Left: K steps of relaxation against the window's minimum at the same L (error units, value units), each layout's
+    ratio. Right: the hidden copies' latest estimate, over the sense noise, against the Kalman filter's."""
+    sets = p1_settings(runs)
+    names = [a.split("_") for a in rows(runs)[0][1]["arms"]]
+    arms = [(f, int(L), int(K)) for f, L, K in names if f == "errors"] + \
+        [(f, int(L), int(K)) for f, L, K in names if f == "states"]
+    fig, axes = plt.subplots(1, 2, figsize=(14, 0.55 * len(arms) * len(sets) + 2))
+    ylabels, y = [], 0
+    for q, hc in sets:
+        rs_ = [r for _, r in p1_rows(runs, q, hc)]
+        for form, L, K in arms:
+            v = [p1_arm(r, form, L, K)["ratio"] / p1_arm(r, "exact", L)["ratio"] for r in rs_]
+            col = C["in"] if form == "errors" else C["out"]
+            axes[0].scatter(v, np.full(len(v), y), s=18, color=col, alpha=0.8, zorder=3)
+            axes[0].plot([np.median(v)] * 2, [y - 0.35, y + 0.35], color=C["actual"], lw=1.6)
+            axes[0].text(np.median(v), y + 0.38, f"{np.median(v):.4f}", fontsize=7.5, ha="center", va="top")
+            ylabels.append(f"{p1_name(q, hc)} · {'error' if form == 'errors' else 'value'} units, L {L}, K {K}")
+            y += 1
+    axes[0].set_yticks(range(len(ylabels)), ylabels, fontsize=8)
+    axes[0].invert_yaxis()
+    axes[0].set_xscale("log")
+    axes[0].axvline(1.0, color=C["muted"], lw=0.8, ls=":")
+    axes[0].set_xlabel("error ÷ the window's minimum at the same L (log)")
+    axes[0].set_title("K steps of relaxation against the window's minimum", loc="left", fontsize=10)
+    Ls = sorted({int(a.split("_")[1]) for _, row in rows(runs) for a in row["arms"] if a.startswith("exact_")})
+    for (q, hc), mk in zip(sets, SEED_MARKERS):
+        rs_ = [r for _, r in p1_rows(runs, q, hc)]
+        med = [np.median([p1_arm(r, "exact", L)["hidden"] / r["kalman"]["hidden"] for r in rs_]) for L in Ls]
+        line, = axes[1].plot(range(len(Ls)), med, "-", marker=mk, ms=5, label=f"{p1_name(q, hc)}: window's minimum")
+        eL = [(L, K) for f, L, K in arms if f == "errors"]
+        emed = [np.median([p1_arm(r, "errors", L, K)["hidden"] / r["kalman"]["hidden"] for r in rs_]) for L, K in eL]
+        axes[1].plot([Ls.index(L) for L, _ in eL], emed, "--", marker=mk, ms=5, mfc="none", color=line.get_color(),
+                     label=f"{p1_name(q, hc)}: error units, K {eL[0][1]}")
+    axes[1].set_yscale("log")
+    axes[1].axhline(1.0, color=C["muted"], lw=0.8, ls=":")
+    axes[1].set_xticks(range(len(Ls)), [str(L) for L in Ls])
+    axes[1].set_xlabel("window L")
+    axes[1].set_ylabel("hidden copies' estimate error ÷ the Kalman filter's (median)")
+    axes[1].set_title("The hidden body's own estimate", loc="left", fontsize=10)
+    axes[1].legend(fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+# The registered bounds (PLAN.md, P1a)
+P1_ONE_STEP = 10.0                  # (1) one step at least this many times the exact partial filter
+P1_KALMAN = {(1e-7, 1): 0.01, (1e-8, 1): 0.02, (1e-7, 2): 0.10}   # (3) L = 256 within this of the Kalman filter
+P1_RELAX = 0.01                     # (4) error units within this of their window's minimum
+P1_HIDDEN = {(1e-7, 1): 1.1, (1e-8, 1): 1.1, (1e-7, 2): 3.0}      # (6) hidden estimate at L = 256 within this factor
+P1_SLOW = 2.0                       # (7) error units' hidden estimate at the longest L at least this factor worse
+
+
+def p1_expectations(runs):
+    """The registered expectations, counted per setting: rows for `viz.inspection_report`."""
+    out = []
+    Ls = sorted({int(a.split("_")[1]) for _, row in rows(runs) for a in row["arms"] if a.startswith("exact_")})
+    long, mids = max(Ls), [L for L in Ls if L > 0]
+    for q, hc in p1_settings(runs):
+        rs_ = [r for _, r in p1_rows(runs, q, hc)]
+        n, nm = len(rs_), p1_name(q, hc)
+
+        def status(k, need):
+            return "in" if k >= need else "out"
+
+        one = [p1_arm(r, "exact", 0)["ratio"] for r in rs_]
+        k1 = sum(v >= P1_ONE_STEP for v in one)
+        out.append({"characteristic": f"(1) {nm}: one step (L = 0) at least {P1_ONE_STEP:g}× the exact partial filter",
+                    "nominal": f"{n} of {n}", "actual": f"{k1} of {n} (median {np.median(one):.0f}×)",
+                    "status": status(k1, n)})
+        k2 = sum(all(p1_arm(r, "exact", a)["ratio"] > p1_arm(r, "exact", b)["ratio"] for a, b in itertools.pairwise(mids))
+                 for r in rs_)
+        out.append({"characteristic": f"(2) {nm}: the window's minimum falls as L grows ({', '.join(map(str, mids))})",
+                    "nominal": "≥ 8 of 9", "actual": f"{k2} of {n}", "status": status(k2, 8)})
+        tol = P1_KALMAN[(q, hc)]
+        gap = [p1_arm(r, "exact", long)["ratio"] / r["kalman"]["ratio"] - 1 for r in rs_]
+        k3 = sum(g <= tol for g in gap)
+        out.append({"characteristic": f"(3) {nm}: at L = {long}, within {tol:.0%} of the graph's Kalman filter",
+                    "nominal": "≥ 7 of 9", "actual": f"{k3} of {n} (median {np.median(gap):+.2%}, worst "
+                    f"{max(gap):+.2%})", "status": status(k3, 7)})
+        eL = sorted(int(a.split("_")[1]) for a in rs_[0]["arms"] if a.startswith("errors_"))
+        eK = {int(a.split("_")[1]): int(a.split("_")[2]) for a in rs_[0]["arms"] if a.startswith("errors_")}
+        rel = {L: [p1_arm(r, "errors", L, eK[L])["ratio"] / p1_arm(r, "exact", L)["ratio"] - 1 for r in rs_]
+               for L in eL}
+        if hc == 1:      # within the bound at every L
+            k4 = sum(all(rel[L][i] <= P1_RELAX for L in eL) for i in range(n))
+            what = f"within {P1_RELAX:.0%} of their window's minimum at L = {', '.join(map(str, eL))}"
+        else:            # within it at the shorter L, short of it at the longest
+            k4 = sum(all(rel[L][i] <= P1_RELAX for L in eL[:-1]) and rel[eL[-1]][i] > P1_RELAX for i in range(n))
+            what = (f"within {P1_RELAX:.0%} of their window's minimum at L = {', '.join(map(str, eL[:-1]))}, "
+                    f"more than {P1_RELAX:.0%} short at L = {eL[-1]}")
+        out.append({"characteristic": f"(4) {nm}: error units, {eK[eL[0]]} steps a tick, {what}",
+                    "nominal": "≥ 7 of 9", "actual": f"{k4} of {n} (medians " + ", ".join(
+                        f"L {L}: {np.median(rel[L]):+.2%}" for L in eL) + ")", "status": status(k4, 7)})
+        sa = next(a for a in rs_[0]["arms"] if a.startswith("states_"))
+        _, sL, sK = sa.split("_")
+        k5 = sum(r["arms"][sa]["ratio"] > p1_arm(r, "errors", int(sL), eK[int(sL)])["ratio"] for r in rs_)
+        out.append({"characteristic": f"(5) {nm}: value units ({sK} steps) worse than error units ({eK[int(sL)]}) "
+                    f"at L = {sL}", "nominal": "≥ 7 of 9",
+                    "actual": f"{k5} of {n} (value units' median {np.median([r['arms'][sa]['ratio'] for r in rs_]):.3f})",
+                    "status": status(k5, 7)})
+        hid = [p1_arm(r, "exact", long)["hidden"] / r["kalman"]["hidden"] for r in rs_]
+        f6 = P1_HIDDEN[(q, hc)]
+        k6 = sum(h <= f6 for h in hid)
+        out.append({"characteristic": f"(6) {nm}: the hidden copies' estimate at L = {long} within {f6:g} times the "
+                    "Kalman filter's error", "nominal": "≥ 7 of 9",
+                    "actual": f"{k6} of {n} (median {np.median(hid):.3f}×, Kalman's median "
+                    f"{np.median([r['kalman']['hidden'] for r in rs_]):.2f} σ²)", "status": status(k6, 7)})
+        slow = [p1_arm(r, "errors", eL[-1], eK[eL[-1]])["hidden"] / p1_arm(r, "exact", eL[-1])["hidden"] for r in rs_]
+        k7 = sum(v >= P1_SLOW for v in slow)
+        out.append({"characteristic": f"(7) {nm}: error units' hidden estimate at L = {eL[-1]} at least {P1_SLOW:g} "
+                    "times their window minimum's", "nominal": "≥ 7 of 9",
+                    "actual": f"{k7} of {n} (median {np.median(slow):.1f}×)", "status": status(k7, 7)})
     return out

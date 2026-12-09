@@ -30,7 +30,8 @@ expectations are registered here before it runs.
 | Stage | Question | Measured against |
 |---|---|---|
 | P0 · the readouts | With every body sensed and the maps told, do local rules learn the readouts? What does a path give? | the closed-form readout; the exact filter |
-| P1 · the states | One body hidden, the model told: does relaxation track it, and with sensor edges of finite precision? | the graph's own Kalman filter; the exact partial filter |
+| P1a · the states | One or two bodies hidden, the model and readout told: does relaxing the energy track them? | the graph's own Kalman filter; the exact partial filter |
+| P1b · sensor edges | Sensor edges of finite precision, the readouts relearned with inference in the loop | P1a; the exact partial filter |
 | P2 · the restriction maps | Learned causally (time-lagged), through the energy | S0's angles learned by Adam; the true axes |
 | P3 · sensor ablation | Sensed bodies removed one at a time | the exact filter given each band |
 
@@ -97,10 +98,70 @@ within 5 × 10⁻⁶ main, 2 × 10⁻⁵ quietest). Untied forward readouts with
 of the sense noise one tick back, 0.15 to 0.17 eight back, everywhere. Tied path: energy to 0.99997 of its start; the
 one-tick ratio moved −0.07% to +0.33% (the one miss: 0·0 quietest), the 64-tick rolled ratio −0.16% to +0.11%.
 
-Decision for Noah before P2: the readouts' local learner (recursive least squares per vertex, a decorrelated reservoir,
+Decision for Noah before P1b (the readouts relearned with inference in the loop): the readouts' local learner (recursive least squares per vertex, a decorrelated reservoir,
 or local whitening by anti-Hebbian lateral weights). Notebook `notebooks/p0_readouts.ipynb`.
+
+## P1a · the states (registered 9 December, before the run)
+
+**What runs.** S2's setting: S0's world, layouts and runs (seeds 0 to 2, nine layouts), the graph told the true axes
+with its closed-form readout (P0: recursive least squares, local to the vertex, reaches it in one pass), and S2's three
+settings: one body unsensed at the main and the quietest level, two at the main (drawn per layout from S2's stream;
+the two include the one). Sensor edges at infinite precision, so a sensed copy's state is its reading.
+`experiments/p1_states.py` (S2a's check of 7 December, `05-sentinel/experiments/s2a_relax_check.py`, with the tanks run
+in their block form); `configs/p1.toml`.
+
+Each tick, warm-started from the last, the hidden copies' states over the last L + 1 ticks move down the graph's
+energy (each tick's errors weighed by the inverse of the innovations' variance, as the Kalman filter weighs them):
+
+- **the window's minimum**, solved, at L = 0 (one-step temporal predictive coding), 64, 128 and 256;
+- **error units**, 10 steps a tick, at L = 128 and 256 (the hidden copies' own errors descend; the states follow);
+- **value units**, 30 steps a tick, at L = 128 (the states descend directly).
+
+Scored as S2: the sensed copies' one-tick error on the clean next tilt over the exact partial filter's, and the hidden
+copies' latest estimate over the sense noise; the graph's own Kalman filter is the reference.
+
+**Why finite precision waits for P1b (a correction to what Noah was told on 9 December).** The readout was fitted to
+predict readings from tanks fed by readings. Give the sensor edges finite precision and the sensed copies' states
+become denoised readings: the tanks are fed something the readout was not fitted for, and the comparison would grade
+the mismatch rather than the inference. So P1a clamps the sensed copies (the limit of infinite precision), and P1b
+gives the sensor edges finite precision with the readouts relearned with inference in the loop, which needs the
+readouts' local learner P0 left open.
+
+**A pilot on development seed 99 (layout 0, main level; not graded)** set the bounds below. With one body hidden,
+the graph's Kalman filter sat at 1.023 times the exact partial filter; the window's minimum at 110 (one step), 1.266
+(L = 64), 1.051 (128) and 1.024 (256); error units, 10 steps, 0.18% and 0.44% above their window's minimum at 128 and
+256; value units, 30 steps, 1.22. With two hidden, everything is harder: Kalman 1.105; the window 219, 18.8, 1.89,
+1.155 (4.5% above Kalman at 256); error units 0.3% below their window's minimum at 128 (warm starts carry the earlier
+windows) but 10% above at 256; value units 3.91. One finding the pilot added: error units at L = 256 predict the sensed
+bodies within 0.44% of their window's minimum yet estimate the hidden body itself 26 times worse (2.5 times with two
+hidden). The window's slow directions barely move the next tick's sensed prediction but carry the hidden state, and
+ten steps a tick do not reach them. The hidden bodies are far less certain with two hidden: the Kalman filter's own
+estimate has a mean squared error 68 times the sense noise's variance (1.5 with one), and the window at 256 has 2.3
+times that.
+
+**Expectations** (seeds 0 to 2, nine layouts, in each of the three settings unless named):
+
+1. One step (L = 0) at least 10 times the exact partial filter's error in 9 of 9: the newest hidden state enters no
+   error but its own.
+2. The window's minimum falls as L grows (64, 128, 256) in at least 8 of 9.
+3. At L = 256 the window's minimum is within 1% of the graph's Kalman filter in at least 7 of 9 (main, one hidden);
+   within 2% at the quietest level (its filter remembers longer, so a fixed window cuts off more); within 10% with two
+   hidden.
+4. Error units, 10 steps a tick, within 1% of their window's minimum at both L = 128 and 256 in at least 7 of 9 with
+   one hidden; with two, within 1% at 128 and more than 1% short at 256 in at least 7 of 9.
+5. Value units (30 steps) worse than error units (10 steps) at L = 128 in at least 7 of 9.
+6. The hidden copies' estimate at L = 256 within 1.1 times the Kalman filter's error in at least 7 of 9 with one hidden;
+   within 3 times with two.
+7. Error units' hidden estimate at L = 256 at least twice their window minimum's in at least 7 of 9 (the slow
+   directions, from the pilot's one layout).
+
+What P1a decides: the window and the form P1b and the stages after it use: the shortest L that meets (3), and whether
+ten steps of error units are enough or the relaxation needs more steps (or a preconditioner) where the hidden state
+itself is read, as it will be when the readouts learn from it.
 
 ## Changes
 
+- **9 Dec, P1a registered** (above). P1 split into P1a (sensor edges clamped) and P1b (finite precision, the readouts
+  relearned with inference in the loop); the reason is under P1a.
 - **9 Dec, P0 ran** (above): 18 settings, about five minutes.
 - **9 Dec, P0 registered** (above), on the branch `part4-pc` from `part3-sentinel` at `203b2ed`.

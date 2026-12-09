@@ -1,0 +1,40 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # S0's and S2's nine layouts
+
+[p1]
+# S2's setting: S0's world, layouts, runs and graph (the same named random streams), difference edges along the true
+# axes, split vertices, two hops, R1w's ringing tank, the closed-form readout (P0: recursive least squares reaches it);
+# one or two bodies unsensed, drawn per layout from S2's stream (the 2 include the 1). Sensor edges at infinite
+# precision: a sensed copy's state is its reading
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # ridges chosen on the last 4 training runs, then solved on all 20
+test_runs = 10
+split = true
+reservoir = "tank"
+share = true
+r = 1
+traces = 7                           # R1w's ringing tank
+ring_decay = 32.0
+ring_scale = 1.0
+# New in P1
+settings = [[1e-8, 1], [1e-7, 1], [1e-7, 2]]   # (level, bodies unsensed): S2's three
+# arms: (window L, form, steps K). L = 0 is one-step temporal predictive coding; "exact" the window's minimum;
+# "errors" K steps on the hidden copies' error units; "states" K steps on their value units
+arms = [[0, "exact", 0], [64, "exact", 0], [128, "exact", 0], [256, "exact", 0],
+        [128, "errors", 10], [256, "errors", 10], [128, "states", 30]]
