@@ -24,6 +24,9 @@ expectations are registered here before it runs.
   its sensor edge. (Noah is flexible on this.)
 - **The narrow band by sensor ablation,** once predictive coding works (7 December).
 - **Parked:** a Hermitian (magnetic) Laplacian for directed graphs (MagNet), until the other learning has been tried.
+- **The readouts' local learner (after P0): recursive least squares first,** each vertex keeping the inverse of its
+  inputs' covariance. A tank whose states are decorrelated by construction, and a local whitening learned by
+  anti-Hebbian lateral weights feeding the delta rule, are held in reserve.
 
 ## Stages
 
@@ -98,8 +101,8 @@ within 5 × 10⁻⁶ main, 2 × 10⁻⁵ quietest). Untied forward readouts with
 of the sense noise one tick back, 0.15 to 0.17 eight back, everywhere. Tied path: energy to 0.99997 of its start; the
 one-tick ratio moved −0.07% to +0.33% (the one miss: 0·0 quietest), the 64-tick rolled ratio −0.16% to +0.11%.
 
-Decision for Noah before P1b (the readouts relearned with inference in the loop): the readouts' local learner (recursive least squares per vertex, a decorrelated reservoir,
-or local whitening by anti-Hebbian lateral weights). Notebook `notebooks/p0_readouts.ipynb`.
+Noah's call (9 Dec): recursive least squares first for P1b; the decorrelated tank and lateral whitening held in
+reserve. Notebook `notebooks/p0_readouts.ipynb`.
 
 ## P1a · the states (registered 9 December, before the run)
 
@@ -161,6 +164,7 @@ itself is read, as it will be when the readouts learn from it.
 
 ## Changes
 
+- **9 Dec, Noah's call on the readouts' learner:** recursive least squares first; the other two in reserve.
 - **9 Dec, P1a registered** (above). P1 split into P1a (sensor edges clamped) and P1b (finite precision, the readouts
   relearned with inference in the loop); the reason is under P1a.
 - **9 Dec, P0 ran** (above): 18 settings, about five minutes.
