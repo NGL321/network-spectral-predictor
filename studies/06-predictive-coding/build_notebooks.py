@@ -1,0 +1,113 @@
+"""Build the P series' presentation notebooks (Part 4: the network runs itself), then execute and export.
+
+    python build_notebooks.py                     # write the .ipynb files
+    python build_notebooks.py --execute --html    # ... run them and export code-free HTML to notebooks/html/
+    python build_notebooks.py p0 --execute --html # one notebook
+
+Notebooks only display and trigger: the machinery is in `nsp`, the experiment scripts and `figures.py`.
+Every number in a finding is computed from the results when the notebook runs.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from nsp.study import build, code, headers, md, setup_cell
+
+STUDY = Path(__file__).resolve().parent
+TAG = ("*P series of network-spectral-predictor · Part 4, the network runs itself: predictive coding's own dynamics "
+       "in place of each closed-form piece, one learner at a time · actual = generated world, nominal = prediction*")
+IMPORTS = "from nsp import config, viz"
+PART3 = ("Part 3 built every piece of the sentinel in closed form: inference is a Kalman filter, learning a solved "
+         "readout plus Adam over a batch of twenty runs, planning a linear-quadratic solve. Given the structure, the "
+         "graph predicts within about 1% of the best possible and plans as the best controller does; read from "
+         "scratch, the structure came out right in 7 of 9 fresh layouts (S8r).")
+GOAL = ("A network that runs itself: three learners on three clocks (the states relaxing every tick, the readouts "
+        "learning by local rules online, the restriction maps learning at the graph's level), each judged against the "
+        "closed form it replaces (`PLAN.md`).")
+
+
+def p0():
+    return [
+        md(f"""# P0 · The readouts run themselves
+{TAG}
+
+With every body sensed and the restriction maps told, can the vertices' readouts be learned by local rules, one tick at a time, as well as in closed form? And what does predicting a path, rather than the next tick, give a readout on a fixed reservoir?"""),
+        headers("Part 4's first stage: the readouts alone, every body sensed, the maps told (S0's true axes).",
+                PART3, GOAL,
+                "Each way of learning the readout against the closed form on S0's nine layouts, and the path's "
+                "columns (forward, backward, tied) against the one-step readout rolled forward."),
+        setup_cell("p0", IMPORTS),
+        code('F.ledger("p0")'),
+        md(P0_QUESTION, slide=True),
+        code('runs = F.ensure_results("p0")'),
+        md("## Learning the readout one tick at a time", slide=True),
+        code("F.p0_learning(runs);"),
+        md("## The path", slide=True),
+        code("F.p0_horizons(runs);"),
+        md("## Inspection report", slide=True),
+        code('viz.inspection_report(F.p0_expectations(runs), "P0 against its registered expectations")'),
+        md(P0_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+P0_QUESTION = r"""## The question
+
+Every copy $q$ (one body's tilt in one direction) runs a fixed tank on three inputs, its own reading and two hops of its neighbours' messages, and a readout predicts its next reading:
+
+$$
+\underbrace{\mathbf z_q(t)}_{\text{tank state, fixed dynamics}} = \mathbf W\,\mathbf z_q(t-1) + \mathbf u\,\big(\text{input}_q(t)\big),
+\qquad
+\hat x_q(t+1) = \underbrace{\mathbf r}_{\text{readout, learned}}\cdot\mathbf z_q(t) + r_0
+$$
+
+With every body sensed (its sensor edge at infinite precision), the tank states do not depend on the readout, so learning the readout is one regression, solved here five ways:
+
+- **closed form**: S0's ridge readout, the reference;
+- **delta rule**: after each tick, $\mathbf r \leftarrow \mathbf r + \eta\, e_q\,\mathbf z_q/\lVert\mathbf z\rVert^2$, with $e_q = x_q(t+1) - \hat x_q(t+1)$ the copy's error. This is predictive coding's update, local to the synapse. It runs shared across vertices or per vertex, and scaled (each input divided by its running RMS);
+- **recursive least squares**: the delta rule preconditioned by the inverse of the inputs' covariance, kept by each vertex (an anti-Hebbian lateral matrix). After one pass it is the closed form.
+
+And the path, each column its own readout, or one readout learning from its own path:
+
+- **forward**: $x(t+k)$ read from $\mathbf z(t)$ for $k = 1 \dots 8$;
+- **backward**: $x(t-k)$, how much of its own past the tank holds;
+- **tied**: one readout learned from the errors of each vertex's own 8-tick path, its neighbours pinned to their readings."""
+
+P0_SAYS = r"""## What this says
+
+**All seven expectations hold at both levels: learned one tick at a time, the predictive-coding update stalls far above the closed form, and the vertex-local second-order rule is the closed form.** On S0's nine layouts:
+
+| Registered | Needed | Main | Quietest | |
+|---|---|---|---|---|
+| (1) The rebuilt tanks reproduce the graph | 9 of 9 | 9 | 9 | holds |
+| (2) Recursive least squares, one pass, is the closed form | 9 of 9 | 9 (weights within 5 × 10⁻⁶) | 9 (2 × 10⁻⁵) | holds |
+| (3) The delta rule stalls; condition number above 10¹⁰ | ≥ 7 each; 9 | 9, 9, 9; 9 | 9, 9, 9; 9 | holds |
+| (4) Per vertex worse than shared, closed form | ≥ 7 of 9 | 9 | 9 | holds |
+| (5) Untied forward readouts within 1% of one step rolled (k = 1, 2, 4, 8) | ≥ 7 of 9 | 9 | 9 | holds |
+| (6) The past recovered better with the lag, below 0.3 σ² at 8 | ≥ 7 of 9 | 9 | 9 | holds |
+| (7) The tied path moves the readout by less than 0.2% / 0.5% | ≥ 7 of 9 | 9 | 8 | holds |
+
+**The update is right; the geometry is wrong for it.** After five passes through the twenty training runs, the delta rule sat at 2.76 to 3.05 times the exact filter's error at the main level (closed form: 1.003 to 1.008) and 7.9 to 8.8 times at the quietest (closed form: 1.024 to 1.060). Its fault is not the rule but the 43 inputs it reads: their second-moment matrix has a condition number of 2.6 × 10¹² to 1.0 × 10¹³, and 2.4 × 10¹¹ to 6.2 × 10¹¹ with every input scaled to unit RMS. A rule that steps along the error's gradient resolves the directions of small variance at a rate set by that ratio, so it would need on the order of 10¹² ticks; a pass is twenty runs of 656. Scaling each input by its own running RMS does not fix it (main: 1.9 to 11 times; quietest: 8.4 to 139), because the tank's channels are collinear with each other, not merely of unequal size. Per vertex, each readout sees a twelfth of the data and does worse still (main median 12.4 times).
+
+**Recursive least squares divides the collinearity out and lands on the closed form in one pass,** to within 5 × 10⁻⁶ of its weights at the main level. It is local to the vertex, not to the synapse: each vertex keeps a 43 × 43 matrix, the inverse of its inputs' covariance, which an anti-Hebbian lateral rule can maintain. That is the price of a reservoir whose states are nearly collinear.
+
+**On a fixed reservoir, the path adds nothing to the readout.** Untied, a readout for each tick ahead does as well as the one-step readout rolled forward (within 0.77% at the main level and 0.88% at the quietest, where they fall a little behind as k grows; S7b found them far worse 64 ticks ahead). The registration said every k from 1 to 8; the rolled readout was scored at 1, 2, 4 and 8 only, so those four are graded. Tied, one readout learning from each vertex's own 8-tick path left the energy at 0.99997 of where it began and the readout where it was: the one-tick ratio moved by −0.07% to +0.33%, the 64-tick rolled ratio by −0.16% to +0.11%. The one miss of the 0.2% bound (0·0, quietest, +0.33%) sits inside the counts. A model this close to the world's form already predicts its path as well as it predicts one tick.
+
+**The tank holds its past, and that is what a centered path needs.** Read backward, the tank recovers the clean tilt one tick back at 0.97 to 1.00 of the sense noise (no better than the reading) and eight ticks back at 0.15 to 0.17, the same in every layout and at both levels: later readings denoise an earlier tilt about sixfold. A readout that learns from the path has the information to do so; on a fixed, well-specified model it has nothing to correct.
+
+**What this changes.** P1 learns no readout and goes ahead. Before P2 (readouts relearned with inference in the loop), the readouts' local learner is Noah's call: (a) recursive least squares at each vertex (exact in one pass; a lateral matrix per vertex), (b) a reservoir whose states are decorrelated by construction (changes the tank), or (c) a local whitening layer learned by anti-Hebbian lateral weights feeding the delta rule (the classic local answer; slower, approximate). The path's value moves to where the model is wrong: P2, with readouts that must absorb what inference gets wrong, and P3, with the restriction maps learned.
+
+**The limit, up front.** Three seeds, nine layouts, the true axes told and every body sensed: the easiest setting there is. The delta rule's step was set on one development layout (0.3, the best of 0.01 to 1 after five passes); a schedule that anneals it was not tried. The tied path ran from the closed form, not from scratch, so it says the closed form is a fixed point of the path, not that the path would find it."""
+
+NOTEBOOKS = {"p0_readouts": p0}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("names", nargs="*", help="notebooks to build (default: all)")
+    ap.add_argument("--execute", action="store_true")
+    ap.add_argument("--html", action="store_true")
+    a = ap.parse_args()
+    build(STUDY, NOTEBOOKS, a.names, a.execute, a.html)

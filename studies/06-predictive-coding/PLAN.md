@@ -86,6 +86,21 @@ What P0 decides: if the delta rule stalls as expected, the readouts' local learn
 P2 (a vertex-local second-order rule, a reservoir whose states are decorrelated, or a local whitening learned by
 anti-Hebbian lateral weights). P1 does not wait on it: it learns no readout.
 
+## P0 ran (9 December)
+
+All seven expectations hold at both levels (the tied path's at the quietest, 8 of 9). The delta rule after five passes:
+2.76 to 3.05 times the exact filter (main; closed form 1.003 to 1.008), 7.9 to 8.8 (quietest; 1.024 to 1.060); the
+inputs' condition number 2.6 × 10¹² to 1.0 × 10¹³ raw, 2.4 × 10¹¹ to 6.2 × 10¹¹ scaled; scaling by running RMS does
+not help (main 1.9 to 11, quietest 8.4 to 139). Recursive least squares after one pass is the closed form (weights
+within 5 × 10⁻⁶ main, 2 × 10⁻⁵ quietest). Untied forward readouts within 0.88% of the one-step readout rolled
+(graded at k = 1, 2, 4, 8, where both were scored; the registration said every k from 1 to 8). Backward: 0.97 to 1.00
+of the sense noise one tick back, 0.15 to 0.17 eight back, everywhere. Tied path: energy to 0.99997 of its start; the
+one-tick ratio moved −0.07% to +0.33% (the one miss: 0·0 quietest), the 64-tick rolled ratio −0.16% to +0.11%.
+
+Decision for Noah before P2: the readouts' local learner (recursive least squares per vertex, a decorrelated reservoir,
+or local whitening by anti-Hebbian lateral weights). Notebook `notebooks/p0_readouts.ipynb`.
+
 ## Changes
 
+- **9 Dec, P0 ran** (above): 18 settings, about five minutes.
 - **9 Dec, P0 registered** (above), on the branch `part4-pc` from `part3-sentinel` at `203b2ed`.
