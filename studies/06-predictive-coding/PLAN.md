@@ -24,6 +24,19 @@ expectations are registered here before it runs.
   its sensor edge. (Noah is flexible on this.)
 - **The narrow band by sensor ablation,** once predictive coding works (7 December).
 - **Parked:** a Hermitian (magnetic) Laplacian for directed graphs (MagNet), until the other learning has been tried.
+- **The frame (9 Dec, evening): hierarchical, dynamic mean field.** One free energy over trajectories, and a ladder of
+  factors separated by timescale: states, readouts, restriction maps, precisions, structure. Each factor is a Gaussian
+  process over its level's trajectory (a mean path and a two-time covariance), not a single Gaussian; the factors are
+  independent across rungs, and each is kept joint across time within its rung (P1a: one-step inference, which also
+  factorizes across time, cannot track a hidden body). Every local rule is named as its factor's update with the
+  covariance terms it drops, and each dropped term is tested.
+- **Covariance terms computed exactly, and non-locally, for now:** from the window's inverse curvature. Sampling
+  (Monte Carlo predictive coding) and approximating each unit's curvature are held as the local options; which comes
+  first is left to Claude, and waits until both are measured against the exact terms (worked example, 9 Dec: in a slow
+  AR(1) seen through noisy readings, learning the dynamics' variance from point errors collapses to zero; adding each
+  tick's own posterior variance overshoots about tenfold and runs away upward; each unit's own curvature lands within
+  5% per step but has no fixed point at the truth and creeps upward; only the full two-time covariance keeps the truth
+  as a fixed point).
 - **The readouts' local learner (after P0): recursive least squares first,** each vertex keeping the inverse of its
   inputs' covariance. A tank whose states are decorrelated by construction, and a local whitening learned by
   anti-Hebbian lateral weights feeding the delta rule, are held in reserve.
@@ -237,6 +250,8 @@ learning needs the posterior's variance (or a contrastive form) before it is tri
 
 ## Changes
 
+- **9 Dec, evening: Noah's frame** (hierarchical, dynamic mean field) **and the covariance terms exact for now** (decisions,
+  above).
 - **9 Dec, P1a ran** (above): 27 settings, about 75 minutes.
 - **9 Dec, P1b registered** (above): every body sensed; hidden bodies with finite precision wait for a solver that
   scales (the reason is under P1b).
