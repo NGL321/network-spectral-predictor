@@ -8,6 +8,7 @@ import warnings
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import numpy as np
 
 from nsp import study, viz
@@ -30,15 +31,19 @@ DESCRIBE = {
     "ring_scale": "tank periods relative to the spectral peak",
     "step": "the delta rule's normalized step (set on development seed 99)",
     "step_scaled": "the scaled delta rule's step (the same)",
-    "passes": "passes through the training runs, one tick at a time",
+    "passes": "passes through the training runs (P0: one tick at a time; P1b: of learning in the loop)",
     "path": "path readouts: ticks ahead and behind", "rolled": "horizons the whole graph is rolled forward",
     "start_every": "rollouts start every this many ticks after the burn",
     "tied_stride": "the tied path's starts: every this many ticks", "tied_iterations": "L-BFGS iterations on the "
     "tied path's energy",
+    "check_L": "the check's window (ticks)", "check_precision": "the check's sensor precision, times 1/σ²",
+    "live": "(window L, dynamics' variance as a multiple of the clamped graph's): the arms learned in the loop",
+    "contrast_L": "the contrasts' window (ticks)",
+    "contrast_passes": "the contrasts' passes",
     "settings": "(level, bodies unsensed): S2's three", "arms": "(window L, form, steps K): L = 0 is one-step "
     "temporal predictive coding",
 }
-S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states"}, DESCRIBE)
+S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states", "p1b": "p1b_sensors"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 SEED_MARKERS = ("o", "s", "^", "D", "v")
@@ -382,3 +387,101 @@ def p1_expectations(runs):
                     "times their window minimum's", "nominal": "≥ 7 of 9",
                     "actual": f"{k7} of {n} (median {np.median(slow):.1f}×)", "status": status(k7, 7)})
     return out
+
+
+# --------------------------------------------------------------------------------------------------- P1b
+
+P1B_ARMS = {"live_32_1": ("learned in the loop, L 32, c 1", C["in"], "-"),
+            "live_32_0.6": ("learned in the loop, L 32, c 0.6", C["nominal"], "-"),
+            "live_16_1": ("learned in the loop, L 16, c 1", C["near"], "-"),
+            "committed": ("learned from the committed states", C["out"], "--"),
+            "measured": ("precision re-measured from point errors", C["train"], "--")}
+
+
+def p1b_passes(runs):
+    """Each arm's one-tick error over the exact filter's, pass by pass (pass 0: inference alone), medians over the
+    layouts with their range; the clamped graph's median as the line to beat. One panel per level."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(13, 4.6))
+    for ax, q in zip(np.atleast_1d(axes), qs):
+        rs_ = [r for _, r in rows(runs, q)]
+        for arm, (lab, col, ls) in P1B_ARMS.items():
+            if arm not in rs_[0]["arms"]:
+                continue
+            V = np.array([r["arms"][arm]["ratios"] for r in rs_])
+            x = np.arange(V.shape[1])
+            ax.plot(x, np.median(V, 0), ls, color=col, marker="o", ms=4, label=lab)
+            ax.fill_between(x, V.min(0), V.max(0), color=col, alpha=0.10, lw=0)
+        cl = np.median([r["clamped"] for r in rs_])
+        ax.axhline(cl, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl:.4f})")
+        ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.2f"))
+        ax.yaxis.set_minor_formatter(mticker.FormatStrFormatter("%.2f"))
+        ax.set_xticks(range(max(len(r["arms"][a]["ratios"]) for r in rs_ for a in r["arms"])))
+        ax.set_xlabel("pass (0: inference alone, the readout fitted to readings)")
+        ax.set_title(f"{level_name(q)} level", loc="left", fontsize=10)
+        ax.legend(fontsize=7.5, loc="upper left")
+    np.atleast_1d(axes)[0].set_ylabel("one-tick error ÷ the exact filter's (log)")
+    fig.suptitle("Sensor edges of finite precision: the readout relearned in the loop, pass by pass", x=0.01, ha="left",
+                 fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
+def p1b_expectations(runs):
+    """The registered expectations, counted per level: rows for `viz.inspection_report`."""
+    out = []
+    qs = levels(runs)
+    by = {q: [r for _, r in rows(runs, q)] for q in qs}
+    lives = [a for a in by[qs[0]][0]["arms"] if a.startswith("live_")]
+
+    def status(k, need):
+        return "in" if k >= need else "out"
+
+    for q in qs:
+        rs_, lv = by[q], level_name(q)
+        n = len(rs_)
+        dev = [abs(r["arms"]["check"]["ratios"][-1] / r["clamped"] - 1) for r in rs_]
+        k1 = sum(d < 1e-3 for d in dev)
+        out.append({"characteristic": f"(1) {lv}: the check (π_s = 10⁴/σ²) reproduces the clamped graph within 0.1%",
+                    "nominal": f"{n} of {n}", "actual": f"{k1} of {n} (worst {max(dev):.2%})", "status": status(k1, n)})
+        k2 = sum(all(r["arms"][a]["ratios"][0] > r["clamped"] for a in lives) for r in rs_)
+        out.append({"characteristic": f"(2) {lv}: inference alone is worse than the clamped graph",
+                    "nominal": f"{n} of {n}", "actual": f"{k2} of {n} (median pass 0, L 32 c 1: "
+                    f"{np.median([r['arms'][lives[0]]['ratios'][0] for r in rs_]):.3f})", "status": status(k2, n)})
+        conv = sum(all(abs(r["arms"][a]["ratios"][-1] / r["arms"][a]["ratios"][-2] - 1) < 2e-3 for a in lives)
+                   for r in rs_)
+        out.append({"characteristic": f"(5) {lv}: converged, the last two passes within 0.2%, every live arm",
+                    "nominal": "≥ 7 of 9", "actual": f"{conv} of {n}", "status": status(conv, 7)})
+    quiet, mainq = min(qs), max(qs)
+    rs_ = by[quiet]
+    n = len(rs_)
+    beat = {a: sum(r["arms"][a]["ratios"][-1] < r["clamped"] for r in rs_) for a in lives}
+    out.append({"characteristic": "(3a) quietest: learning in the loop beats the clamped graph, at each (L, c)",
+                "nominal": "≥ 7 of 9 each", "actual": ", ".join(f"{a.replace('live_', '')}: {k}" for a, k in beat.items()),
+                "status": "in" if min(beat.values()) >= 7 else "out"})
+    frac = [(r["arms"]["live_32_0.6"]["ratios"][-1] - 1) / (r["clamped"] - 1) for r in rs_]
+    k3 = sum(f <= 0.75 for f in frac)
+    out.append({"characteristic": "(3b) quietest: at (32, 0.6), the excess at most three quarters of the clamped graph's",
+                "nominal": "≥ 7 of 9", "actual": f"{k3} of {n} (median share {np.median(frac):.0%}; "
+                f"{np.median([r['arms']['live_32_0.6']['ratios'][-1] for r in rs_]):.4f} against "
+                f"{np.median([r['clamped'] for r in rs_]):.4f})", "status": status(k3, 7)})
+    rm = by[mainq]
+    d4 = [r["arms"]["live_32_1"]["ratios"][-1] / r["clamped"] - 1 for r in rm]
+    k4 = sum(abs(d) <= 5e-3 for d in d4)
+    out.append({"characteristic": "(4) main: learning in the loop at (32, 1) within 0.5% of the clamped graph",
+                "nominal": "≥ 7 of 9", "actual": f"{k4} of {len(rm)} (median {np.median(d4):+.2%})",
+                "status": status(k4, 7)})
+    k6 = sum(r["arms"]["committed"]["ratios"][3] > r["arms"]["live_16_1"]["ratios"][3] for r in rs_)
+    out.append({"characteristic": "(6) quietest: learning from the committed states worse than from the live tank "
+                "states after three passes", "nominal": "≥ 7 of 9", "actual": f"{k6} of {n} (median "
+                f"{np.median([r['arms']['committed']['ratios'][3] for r in rs_]):.3f} against "
+                f"{np.median([r['arms']['live_16_1']['ratios'][3] for r in rs_]):.3f})", "status": status(k6, 7)})
+    k7 = sum(all(b < a for a, b in itertools.pairwise(r["arms"]["measured"]["dyn_var"]))
+             and r["arms"]["measured"]["ratios"][3] >= 2 * r["arms"]["live_16_1"]["ratios"][3] for r in rs_)
+    out.append({"characteristic": "(7) quietest: precision re-measured from point errors runs away (its variance falls "
+                "every pass; after three, at least twice the live arm)", "nominal": "≥ 7 of 9",
+                "actual": f"{k7} of {n} (median after three passes "
+                f"{np.median([r['arms']['measured']['ratios'][3] for r in rs_]):.2f})", "status": status(k7, 7)})
+    order = ["(1)", "(2)", "(3a)", "(3b)", "(4)", "(5)", "(6)", "(7)"]
+    return sorted(out, key=lambda r: order.index(r["characteristic"].split()[0]))

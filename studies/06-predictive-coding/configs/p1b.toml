@@ -1,0 +1,40 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # S0's nine layouts
+
+[p1b]
+# P0's setting: S0's world, layouts, runs and graph (the same named random streams), every body sensed, difference
+# edges along the true axes (the restriction maps told), split vertices, two hops, R1w's ringing tank; readouts linear
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # ridges chosen on the last 4 training runs, then solved on all 20
+test_runs = 10
+split = true
+reservoir = "tank"
+share = true
+r = 1
+traces = 7                           # R1w's ringing tank, as G3, G4 and S0
+ring_decay = 32.0
+ring_scale = 1.0
+# New in P1b: sensor edges of finite precision, the readout relearned with inference in the loop
+check_L = 16                         # the check: precision 10^4 / sigma^2 must reproduce the clamped graph
+check_precision = 1e4
+live = [[32, 1.0], [32, 0.6], [16, 1.0]]   # (window L, dynamics' variance as a multiple of the clamped graph's)
+passes = 6                           # passes of learning in the loop (set on development seed 99, before the run)
+contrast_L = 16                      # the two contrasts: learning from the committed states; precision re-measured
+contrast_passes = 3

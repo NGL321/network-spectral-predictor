@@ -150,7 +150,48 @@ Sensed copies' sensor edges have infinite precision here: a sensed copy's state 
 
 P1_SAYS = r"""<!-- P1_SAYS -->"""
 
-NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1}
+
+
+def p1b():
+    return [
+        md(f"""# P1b · Sensor edges of finite precision
+{TAG}
+
+With every body sensed, give each sense a sensor edge of finite precision instead of clamping its vertex to the reading, and relearn the readout with inference in the loop. Does the graph then predict better where the clamped graph sits furthest from the best possible, the quietest level?"""),
+        headers("Part 4's third stage: the senses as sensor edges of finite precision, every body sensed, the readout "
+                "relearned in the loop by recursive least squares.",
+                PART3, GOAL,
+                "Learning in the loop at three windows and precisions against the clamped graph, with two ways of "
+                "learning the pilot found unstable kept as contrasts."),
+        setup_cell("p1b", IMPORTS),
+        code('F.ledger("p1b")'),
+        md(P1B_QUESTION, slide=True),
+        code('runs = F.ensure_results("p1b")'),
+        md("## Pass by pass", slide=True),
+        code("F.p1b_passes(runs);"),
+        md("## Inspection report", slide=True),
+        code('viz.inspection_report(F.p1b_expectations(runs), "P1b against its registered expectations")'),
+        md(P1B_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+P1B_QUESTION = r"""## The question
+
+Clamped, a sensed copy's state is its reading $y_q$. With a sensor edge of precision $\pi_s$ it becomes a value unit, pulled toward the reading and toward the graph's prediction:
+
+$$
+E \;=\; \sum_{\tau=T-L}^{T}\sum_q\;\underbrace{\pi_{\text{dyn}}(\tau)\,\big(x_q(\tau)-\hat x_q(\tau)\big)^2}_{\text{the dynamics' error unit}} \;+\; \underbrace{\pi_s\,\big(y_q(\tau)-x_q(\tau)\big)^2}_{\text{the sensor edge's error unit}},
+\qquad \pi_s = \frac{1}{\sigma^2}\ \text{(the sense noise, told)}
+$$
+
+and the tanks run on the states. A tank fed noisy readings must average them over a long memory to filter; fed states the graph has already denoised, it needs only the dynamics' short memory. At the quietest level, where the filter's memory is longest, the clamped graph sits 4% over the best possible.
+
+The readout was fitted to readings, so it is relearned in the loop by recursive least squares (Noah's call after P0), pass by pass: each pair is the tank state a prediction was read from and the committed state it predicted. The precisions stay fixed ($\pi_{\text{dyn}}$: the clamped graph's innovations, its variance scaled by $c$); the pilot showed why precision cannot yet be learned from point errors."""
+
+P1B_SAYS = r"""<!-- P1B_SAYS -->"""
+
+NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b}
 
 
 if __name__ == "__main__":

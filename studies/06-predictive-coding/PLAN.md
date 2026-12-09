@@ -34,7 +34,7 @@ expectations are registered here before it runs.
 |---|---|---|
 | P0 · the readouts | With every body sensed and the maps told, do local rules learn the readouts? What does a path give? | the closed-form readout; the exact filter |
 | P1a · the states | One or two bodies hidden, the model and readout told: does relaxing the energy track them? | the graph's own Kalman filter; the exact partial filter |
-| P1b · sensor edges | Sensor edges of finite precision, the readouts relearned with inference in the loop | P1a; the exact partial filter |
+| P1b · sensor edges | Every body sensed through sensor edges of finite precision, the readout relearned with inference in the loop | the clamped graph; the exact filter |
 | P2 · the restriction maps | Learned causally (time-lagged), through the energy | S0's angles learned by Adam; the true axes |
 | P3 · sensor ablation | Sensed bodies removed one at a time | the exact filter given each band |
 
@@ -162,8 +162,68 @@ What P1a decides: the window and the form P1b and the stages after it use: the s
 ten steps of error units are enough or the relaxation needs more steps (or a preconditioner) where the hidden state
 itself is read, as it will be when the readouts learn from it.
 
+## P1b · sensor edges (registered 9 December, before the run)
+
+**What runs.** P0's setting (S0's world, layouts and runs; seeds 0 to 2, nine layouts; the main and the quietest
+level), every body sensed, the graph told the true axes. Each sensed copy gets a sensor edge of finite precision
+instead of being clamped to its reading: its state is a value unit, the sensor edge adds π_s (y_q − x_q)² to the
+energy, and the tanks run on the states. Over the last L + 1 ticks the window's energy is minimized each tick (solved:
+the ceiling of any relaxation, as P1a's window minimum) and the oldest state is committed as it leaves.
+`experiments/p1b_sensors.py`; `configs/p1b.toml`.
+
+- **Precision, fixed.** π_s = 1/σ² (the sense noise, told); the dynamics' precision is the clamped graph's
+  innovations profile with its variance scaled by c. Neither learns (Noah, 9 Dec: precision comes later).
+- **The readout, relearned in the loop by recursive least squares** (Noah's call after P0), pass by pass through the 20
+  training runs from the closed form: the pairs are the tank state each prediction was read from (built from the
+  window's estimates at that tick) and the committed state it predicted. The inference uses the previous pass's
+  readout, so the readout learns every tick and the energy it defines changes once a pass.
+- **Arms:** the clamped graph (the reference); a check (π_s = 10⁴/σ², one pass); learning in the loop at (L, c) = (32,
+  1), (32, 0.6) and (16, 1), six passes; and two contrasts at (16, 1), three passes: the readout learned from tanks re-run
+  on the committed (smoothed) states, and the dynamics' precision re-measured each pass from the committed states'
+  errors (precision learning from point errors). Pass 0 of each is inference alone: the readout fitted to readings,
+  fed denoised states.
+
+**The question.** At the quietest level the clamped graph sits 4% over the best possible (S0, P0). A tank fed noisy
+readings must average them over a long memory to filter; fed states it has already denoised, it needs only the short
+memory of the dynamics. Does giving the senses finite precision, and relearning the readout for it, close that gap?
+
+**Hidden bodies with finite precision wait (a narrowing of the stage as planned).** With every copy free over a
+256-tick window, P1a's exact window would have 3,084 unknowns, rebuilt every tick while the precision profile changes;
+P1b keeps every body sensed, where 16 to 64 ticks suffice (the pilot), and the hidden case waits for a solver that
+scales (the error units, or a smoother).
+
+**A pilot on development seed 99 (layout 0; not graded)** shaped the design. At the quietest level the clamped graph sat
+at 1.042 times the exact filter. Inference alone was worse (1.198 at c = 1): the readout fitted to readings mismatches
+denoised states. Relearned from the live tank states it converged in three to four passes to 1.021 to 1.025 (L = 16,
+32 and 64 alike; c = 0.6 best, 1.021): about half the clamped graph's excess. At the main level it gained nothing
+(1.0053 against 1.0046). Two ways of learning failed, and are kept as contrasts. Learning from tanks re-run on the
+committed states (smoothed, so cleaner than what the readout sees when it predicts) drifted: 1.051, 1.134, 1.197.
+Re-measuring the dynamics' precision from the committed states' errors ran away: the measured variance fell from 1.04
+to 0.27, 0.047 and 0.002 times σ² and the ratio rose to 1.27, 1.50 and 6.0. The states follow the model more, the
+model is fitted to those states, and their errors shrink: point errors understate the variance a precision should
+learn, because they leave out the posterior's own uncertainty. With precision re-measured and π_s = σ⁻²/4 it reached
+202 times.
+
+**Expectations** (seeds 0 to 2, nine layouts):
+
+1. The check (π_s = 10⁴/σ²) reproduces the clamped graph within 0.1% in 9 of 9 at both levels.
+2. Inference alone is worse than the clamped graph in 9 of 9 at both levels.
+3. At the quietest level, learning in the loop beats the clamped graph after six passes in at least 7 of 9, at each
+   (L, c); at (32, 0.6) its excess is at most three quarters of the clamped graph's in at least 7 of 9.
+4. At the main level, learning in the loop at (32, 1) is within 0.5% of the clamped graph in at least 7 of 9.
+5. Converged: the last two passes within 0.2% of each other in at least 7 of 9, every live arm, both levels.
+6. Learning from the committed states is worse than from the live tank states after three passes, in at least 7 of 9
+   at the quietest level (against (16, 1)).
+7. Precision re-measured from point errors runs away at the quietest level: its dynamics' variance falls every pass,
+   and after three passes its ratio is at least twice the live arm's (16, 1) in at least 7 of 9.
+
+What P1b decides: whether sensor edges of finite precision become the default (if (3) holds), and that precision
+learning needs the posterior's variance (or a contrastive form) before it is tried (if (7) holds).
+
 ## Changes
 
+- **9 Dec, P1b registered** (above): every body sensed; hidden bodies with finite precision wait for a solver that
+  scales (the reason is under P1b).
 - **9 Dec, Noah's call on the readouts' learner:** recursive least squares first; the other two in reserve.
 - **9 Dec, P1a registered** (above). P1 split into P1a (sensor edges clamped) and P1b (finite precision, the readouts
   relearned with inference in the loop); the reason is under P1a.
