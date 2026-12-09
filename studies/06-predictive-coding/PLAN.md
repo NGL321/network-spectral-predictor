@@ -162,6 +162,21 @@ What P1a decides: the window and the form P1b and the stages after it use: the s
 ten steps of error units are enough or the relaxation needs more steps (or a preconditioner) where the hidden state
 itself is read, as it will be when the readouts learn from it.
 
+## P1a ran (9 December)
+
+Eighteen of twenty-one counts hold; expectation (4) fails in all three settings. One step: 34 to 1,411 times the best
+possible. At L = 256 the window's minimum matched the graph's Kalman filter to 0.1% in 15 of 18 settings with one body
+hidden (misses: 1·1 at +1.7% and +6.3%, and 1·0 quietest at +0.3%), to 0.4% in 5 of 9 with two (worst 2·0, +13.5%);
+the misses are the layouts whose hidden body the filter itself sees worst (1·1: its estimate 34 times the sense noise
+at the main level; with two hidden, 1·2 and 2·0, 364 and 307 times). Error units, ten steps a tick: within 0.06% of
+the window at L = 128 in 8 of 9 (main, one hidden) but within 1% at both windows in only 4 (main), 6 (quietest) and 0
+(two hidden; median 14% short at L = 128, which the registration did not expect). Their hidden estimate is 3 to 110
+times the window's (median 54, main). Value units worse than error units in 26 of 27.
+
+Reading: the window is the inference; ten plain steps a tick do not reach its minimum where it is ill-conditioned, and
+the shortfall lands on the hidden states. A preconditioner (each unit's own curvature), more steps, or a learned start
+before stages that learn from hidden estimates. Notebook `notebooks/p1_states.ipynb`.
+
 ## P1b · sensor edges (registered 9 December, before the run)
 
 **What runs.** P0's setting (S0's world, layouts and runs; seeds 0 to 2, nine layouts; the main and the quietest
@@ -222,6 +237,7 @@ learning needs the posterior's variance (or a contrastive form) before it is tri
 
 ## Changes
 
+- **9 Dec, P1a ran** (above): 27 settings, about 75 minutes.
 - **9 Dec, P1b registered** (above): every body sensed; hidden bodies with finite precision wait for a solver that
   scales (the reason is under P1b).
 - **9 Dec, Noah's call on the readouts' learner:** recursive least squares first; the other two in reserve.

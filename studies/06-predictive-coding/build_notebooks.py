@@ -148,7 +148,31 @@ $$
 
 Sensed copies' sensor edges have infinite precision here: a sensed copy's state is its reading. Finite precision waits for P1b, where the readouts are relearned with inference in the loop (they were fitted to readings)."""
 
-P1_SAYS = r"""<!-- P1_SAYS -->"""
+P1_SAYS = r"""## What this says
+
+**Relaxing its own energy over the last 256 ticks, the graph tracks a hidden body as its Kalman filter does; one-step predictive coding cannot track it at all; and ten steps a tick on the error units are not enough where the hidden body is hard to see.** Eighteen of the twenty-one counts hold; expectation (4) fails in all three settings.
+
+| Registered | Needed | Main, 1 hidden | Quietest, 1 hidden | Main, 2 hidden | |
+|---|---|---|---|---|---|
+| (1) One step at least 10 times the best possible | 9 of 9 | 9 (median 99×) | 9 (798×) | 9 (221×) | holds |
+| (2) The window's minimum falls as L grows | ≥ 8 of 9 | 9 | 9 | 9 | holds |
+| (3) L = 256 within 1%, 2%, 10% of the Kalman filter | ≥ 7 of 9 | 8 | 8 | 8 | holds |
+| (4) Error units, 10 steps a tick, reach their window's minimum | ≥ 7 of 9 | 4 | 6 | 0 | **fails** |
+| (5) Value units worse than error units at L = 128 | ≥ 7 of 9 | 9 | 8 | 9 | holds |
+| (6) The hidden body's estimate at L = 256 near the Kalman filter's | ≥ 7 of 9 | 8 | 8 | 9 | holds |
+| (7) Error units' hidden estimate at least twice the window's | ≥ 7 of 9 | 9 (median 54×) | 9 (5.2×) | 9 (18×) | holds |
+
+**The window is inference.** At L = 256 the window's minimum matched the graph's own Kalman filter to 0.1% in 15 of 18 settings with one body hidden, and the hidden body's own estimate with it (median 1.000 times the filter's error at the main level); with two hidden, to 0.4% in 5 of 9. Shorter windows fall short in proportion to how slowly the hidden body shows itself: at the main level with one hidden, L = 128 sat at a median of 1.015 times the best possible and L = 64 at 1.057, with layout 1·1 at 1.43 and 3.89. The misses at L = 256 are the layouts where the hidden body is hardest to see: 1·1 (the Kalman filter's own estimate of it is 34 times the sense noise at the main level, against about 1 elsewhere) and, with two hidden, 1·2 and 2·0 (364 and 307 times). There the filter's memory is longer than 256 ticks.
+
+**One step cannot see a hidden body.** One-step temporal predictive coding sat at 34 to 1,411 times the best possible error. The newest hidden state enters no error but its own, so it stays at its prediction; its evidence reaches the sensed bodies through the springs over the following ticks, which one step never looks at.
+
+**Ten steps of error units are enough where the window is well conditioned, and not otherwise.** At L = 128 with one hidden body at the main level, they reached their window's minimum to within 0.06% in 8 of 9 layouts (1·1: 19% short). At L = 256 the window grows and its slow directions with it: 4 of 9 within 1% (median 1.1% short). With two bodies hidden they fell short at both windows (median 14% at L = 128, up to 60%; 1.2% at L = 256, up to 23%). The registered two-hidden form of (4) expected the shortfall only at L = 256, and it came at L = 128 too. Value units (states descending directly, 30 steps) were worse still in 26 of 27.
+
+**Predicting well is not inferring well.** Where the error units came close on the sensed bodies' next tilt, they still left the hidden body's own estimate far from the window's (median 54 times its error at the main level, 3 to 110 across layouts). The directions relaxation reaches last barely move the next tick's sensed prediction, but they are where the hidden state lives. At L = 128 their hidden estimate stays near the window's (the figure's right panel); it is the longer window's slow directions that ten steps miss. A readout or map that learns from that estimate would learn from a poor one.
+
+**What this changes.** The window at L = 256 is the inference the following stages can build on where every hidden body is reasonably visible. Its relaxation needs more than ten plain steps a tick: more steps, a preconditioner (each unit's own curvature, its precision, is local), or a learned start (hybrid predictive coding). In the variational reading of 9 December, ten steps stop short of the mode, and the shortfall lands on the hidden states. P1b, which keeps every body sensed, does not depend on it.
+
+**The limit, up front.** Three seeds and nine layouts, the model and its readout told. The hidden-estimate scores rest on the window's latest tick, the least settled; the committed estimates, L ticks late, are better and were not scored. The step size of each relaxation is set by the window's largest curvature, as in the check of 7 December; nothing else was tuned."""
 
 
 
