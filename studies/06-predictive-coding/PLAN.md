@@ -48,6 +48,7 @@ expectations are registered here before it runs.
 | P0 · the readouts | With every body sensed and the maps told, do local rules learn the readouts? What does a path give? | the closed-form readout; the exact filter |
 | P1a · the states | One or two bodies hidden, the model and readout told: does relaxing the energy track them? | the graph's own Kalman filter; the exact partial filter |
 | P1b · sensor edges | Every body sensed through sensor edges of finite precision, the readout relearned with inference in the loop | the clamped graph; the exact filter |
+| P1c · the covariance terms | The same loop with the mean-field ladder's covariance terms put back exactly (EM on the graph's linear model) | P1b; the clamped graph; the exact filter |
 | P2 · the restriction maps | Learned causally (time-lagged), through the energy | S0's angles learned by Adam; the true axes |
 | P3 · sensor ablation | Sensed bodies removed one at a time | the exact filter given each band |
 
@@ -261,8 +262,62 @@ the exact filter after three passes). Both failures are the covariance terms the
 Reading: finite-precision sensor edges become the default where the graph learns in the loop. Next, P1c: the same loop
 with the dropped covariance terms put back exactly (non-locally, for now). Notebook `notebooks/p1b_sensors.ipynb`.
 
+## P1c · the covariance terms (registered 9 December, before the run)
+
+**What runs.** P1b's setting (S0's world, layouts and runs; seeds 0 to 2, nine layouts; the main and the quietest
+level), every body sensed through sensor edges of finite precision, the restriction maps told. The graph is then a
+linear state-space model in its tanks and states, s(t) = [z(t); x(t)] (x(t+1) = R z(t) + r0 + w; the tanks fixed;
+y = x + v), and the ladder's updates can be computed exactly, as Noah set on 9 December. The states' factor is the
+posterior over the whole path (a Gaussian process): the Kalman filter and RTS smoother on s, whose lag-one
+cross-covariance carries every two-time term through the tank's memory. The slow factors' updates (the readout, the
+dynamics' variance s_dyn, the sense noise s_obs) are EM's M-step on the expected statistics.
+`experiments/p1c_em.py`; `configs/p1c.toml`.
+
+Arms, each from the clamped graph's readout and innovations' variance (as P1b):
+
+- **full**: every covariance term; s_obs told (σ²); SQUAREM-accelerated EM (Varadhan and Roland 2008: the same fixed
+  points in fewer evaluations), 30 evaluations; both levels.
+- **full_obs**: the same with s_obs learned, from four times the truth; 15 evaluations; quietest level.
+- **own**: each tick's own covariances kept, the cross-time term Cov(x(t+1), z(t)) dropped (a static mean field);
+  plain EM, 6 evaluations; both levels.
+- **point**: smoothed means alone (P1b's two failing learners, exactly); plain EM, 4 evaluations; both levels.
+
+Scored as P1b: the Kalman filter on the learned model predicts the test runs online; the one-tick error on the clean
+next tilt over the exact filter's. P1b's arm learned in the loop (32, 0.6), on the same layout, is the comparison.
+
+**A pilot on development seed 99 (layout 0; not graded).** At the quietest level (clamped: 1.042; P1b's live arm on this
+layout: 1.021) full EM reached 1.0034 after 31 evaluations, its dynamics' variance falling from 1.04 to 0.097 σ²
+and still moving slowly; plain EM was at 1.0061 after 40. From a start thirty times lower the readout adapted within
+a few evaluations and the variance barely moved (0.031 to 0.034 σ²; 1.007 after 19): prediction depends only weakly on
+s_dyn once the readout fits it. At the main level, full EM ended at 1.0077 against the clamped graph's 1.0046. With the
+sense noise learned too, EM settled within nine evaluations at s_obs = 0.56 σ² and s_dyn = 0.47 σ², predicting at
+1.021, and stayed (less than 0.5% of drift in 16 more): the split between the two noises is weakly identified. Point
+errors collapsed as in P1b (variance 1.04, 0.27, 0.045, 0.0018 σ²; error 4.1 at the quietest, 1.28 at the main).
+Dropping only the cross-time term did not overshoot upward as the AR(1) example did, because here the readout learns
+too: the missing Cov(x(t+1), z(t)) biases the readout instead, and prediction degraded to 1.10 (quietest) and 1.11
+(main). One evaluation takes about 11 s (the covariance recursion on 516 states); the run takes about three hours.
+
+**Expectations** (seeds 0 to 2, nine layouts):
+
+1. At the quietest level, full EM beats the clamped graph in at least 8 of 9.
+2. At the quietest level, full EM beats P1b's arm learned in the loop (32, 0.6) in at least 7 of 9.
+3. At the quietest level, full EM's excess is at most a quarter of the clamped graph's in at least 7 of 9.
+4. At the main level, full EM is within 0.5% of the clamped graph in at least 7 of 9.
+5. Full EM does not run away: its dynamics' variance stays above σ²/100 at every evaluation, 18 of 18.
+6. The sense noise, learned, settles below the truth (between 0.3 and 0.9 σ²) and predicts worse than when told, each
+   in at least 7 of 9.
+7. With the cross-time term dropped, EM ends worse than full EM and than the clamped graph, in at least 14 of 18.
+8. Point errors collapse: the variance falls every evaluation, below σ²/100 at the fourth, with the error at least 1.2
+   times the clamped graph's, in at least 14 of 18.
+
+What P1c decides: whether the exact covariance terms make learning in the loop work. If (1) to (5) hold, the exact
+version is the reference the local versions (sampling, each unit's own curvature) must match next; (6) decides whether
+the sense noise can be learned here or must stay told.
+
 ## Changes
 
+- **9 Dec, P1c registered** (above): the covariance terms exact, by EM on the graph's own linear model (Kalman filter
+  and smoother), as the frame and the locality call of 9 Dec set.
 - **9 Dec, P1b ran** (above): 18 settings, about 55 minutes.
 - **9 Dec, evening: Noah's frame** (hierarchical, dynamic mean field) **and the covariance terms exact for now** (decisions,
   above).

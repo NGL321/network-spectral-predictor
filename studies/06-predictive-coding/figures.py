@@ -40,10 +40,11 @@ DESCRIBE = {
     "live": "(window L, dynamics' variance as a multiple of the clamped graph's): the arms learned in the loop",
     "contrast_L": "the contrasts' window (ticks)",
     "contrast_passes": "the contrasts' passes",
-    "settings": "(level, bodies unsensed): S2's three", "arms": "(window L, form, steps K): L = 0 is one-step "
-    "temporal predictive coding",
+    "arms": "the arms: (window L, form, steps K) in P1a; in P1c, EM's form, what it learns, its start and evaluations",
+    "settings": "(level, bodies unsensed): S2's three",
 }
-S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states", "p1b": "p1b_sensors"}, DESCRIBE)
+S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states", "p1b": "p1b_sensors", "p1c": "p1c_em"},
+                DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 SEED_MARKERS = ("o", "s", "^", "D", "v")
@@ -494,3 +495,117 @@ def p1b_expectations(runs):
                 f"{np.median([r['arms']['measured']['ratios'][3] for r in rs_]):.2f})", "status": status(k7, 7)})
     order = ["(1)", "(2)", "(3a)", "(3b)", "(4)", "(5)", "(6)", "(7)"]
     return sorted(out, key=lambda r: order.index(r["characteristic"].split()[0]))
+
+
+# --------------------------------------------------------------------------------------------------- P1c
+
+P1C_ARMS = {"full": ("every covariance term (sense noise told)", C["in"], "-"),
+            "full_obs": ("every term, sense noise learned", C["nominal"], "-"),
+            "own": ("each tick's own covariance (cross-time dropped)", C["near"], "--"),
+            "point": ("smoothed means alone", C["out"], "--")}
+
+
+def p1b_live(seed, layout, q):
+    """P1b's arm learned in the loop at (32, 0.6), final pass, for the same layout and level (None if absent)."""
+    for r in S.ensure_results("p1b"):
+        if seed_of(r) == seed:
+            for row in r["metrics"]["rows"]:
+                if int(row["layout"]) == int(layout) and float(row["q"]) == float(q):
+                    return row["arms"]["live_32_0.6"]["ratios"][-1]
+    return None
+
+
+def p1c_evals(runs):
+    """Top: each arm's one-tick error over the exact filter's, evaluation by evaluation (medians over the layouts, with
+    their range), log scale. Bottom: the learned dynamics' variance over sigma^2 (log). One column per level."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(2, len(qs), figsize=(13, 8.2), squeeze=False)
+    for col, q in enumerate(qs):
+        rs_ = [r for _, r in rows(runs, q)]
+        cl = np.median([r["clamped"] for r in rs_])
+        lv = [p1b_live(sd, r["layout"], q) for sd, r in rows(runs, q)]
+        for arm, (lab, colr, ls) in P1C_ARMS.items():
+            if arm not in rs_[0]["arms"]:
+                continue
+            for row, key in ((0, "ratios"), (1, "s_dyn")):
+                V = np.array([r["arms"][arm][key] for r in rs_])
+                x = np.arange(1, V.shape[1] + 1)
+                axes[row, col].plot(x, np.median(V, 0), ls, color=colr, marker="o", ms=3, label=lab)
+                axes[row, col].fill_between(x, V.min(0), V.max(0), color=colr, alpha=0.10, lw=0)
+        axes[0, col].axhline(cl, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl:.4f})")
+        if all(v is not None for v in lv):
+            axes[0, col].axhline(np.median(lv), color=C["muted"], lw=1.2, ls="-.",
+                                 label=f"P1b, learned in the loop (median {np.median(lv):.4f})")
+        for row in range(2):
+            ax = axes[row, col]
+            ax.set_yscale("log")
+            ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.3g"))
+            ax.yaxis.set_minor_formatter(mticker.FormatStrFormatter("%.3g"))
+        axes[0, col].set_title(f"{level_name(q)} level: one-tick error ÷ the exact filter's", loc="left", fontsize=10)
+        axes[1, col].set_title(f"{level_name(q)} level: the learned dynamics' variance ÷ σ²", loc="left", fontsize=10)
+        axes[1, col].set_xlabel("EM evaluation")
+        axes[0, col].legend(fontsize=7.5, loc="upper right")
+    fig.suptitle("The covariance terms put back: EM on the graph's own linear model, evaluation by evaluation", x=0.01,
+                 ha="left", fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
+def p1c_expectations(runs):
+    """The registered expectations: rows for `viz.inspection_report`."""
+    out = []
+    qs = levels(runs)
+    quiet, mainq = min(qs), max(qs)
+
+    def status(k, need):
+        return "in" if k >= need else "out"
+
+    rq = rows(runs, quiet)
+    n = len(rq)
+    full = [r["arms"]["full"]["ratios"][-1] for _, r in rq]
+    k1 = sum(f < r["clamped"] for f, (_, r) in zip(full, rq))
+    out.append({"characteristic": "(1) quietest: full EM beats the clamped graph", "nominal": "≥ 8 of 9",
+                "actual": f"{k1} of {n} (median {np.median(full):.4f} against "
+                f"{np.median([r['clamped'] for _, r in rq]):.4f})", "status": status(k1, 8)})
+    lv = [p1b_live(sd, r["layout"], quiet) for sd, r in rq]
+    k2 = sum(f < v for f, v in zip(full, lv) if v is not None)
+    out.append({"characteristic": "(2) quietest: full EM beats P1b's arm learned in the loop (32, 0.6)",
+                "nominal": "≥ 7 of 9", "actual": f"{k2} of {n} (P1b's median {np.median([v for v in lv if v]):.4f})",
+                "status": status(k2, 7)})
+    share = [(f - 1) / (r["clamped"] - 1) for f, (_, r) in zip(full, rq)]
+    k3 = sum(s <= 0.25 for s in share)
+    out.append({"characteristic": "(3) quietest: full EM's excess at most a quarter of the clamped graph's",
+                "nominal": "≥ 7 of 9", "actual": f"{k3} of {n} (median share {np.median(share):.0%})",
+                "status": status(k3, 7)})
+    rm = rows(runs, mainq)
+    d4 = [r["arms"]["full"]["ratios"][-1] / r["clamped"] - 1 for _, r in rm]
+    k4 = sum(abs(d) <= 0.005 for d in d4)
+    out.append({"characteristic": "(4) main: full EM within 0.5% of the clamped graph", "nominal": "≥ 7 of 9",
+                "actual": f"{k4} of {len(rm)} (median {np.median(d4):+.2%})", "status": status(k4, 7)})
+    k5 = sum(min(r["arms"]["full"]["s_dyn"]) > 0.01 for q in qs for _, r in rows(runs, q))
+    nn = sum(len(rows(runs, q)) for q in qs)
+    out.append({"characteristic": "(5) full EM does not run away: the dynamics' variance stays above σ²/100 throughout",
+                "nominal": f"{nn} of {nn}", "actual": f"{k5} of {nn} (lowest "
+                f"{min(min(r['arms']['full']['s_dyn']) for q in qs for _, r in rows(runs, q)):.3f} σ²)",
+                "status": status(k5, nn)})
+    so = [r["arms"]["full_obs"]["s_obs"][-1] for _, r in rq]
+    k6a = sum(0.3 <= v <= 0.9 for v in so)
+    k6b = sum(r["arms"]["full_obs"]["ratios"][-1] > r["arms"]["full"]["ratios"][-1] for _, r in rq)
+    out.append({"characteristic": "(6) quietest: the sense noise, learned, settles below the truth (0.3 to 0.9 σ²); "
+                "and predicts worse than told", "nominal": "≥ 7 of 9 each",
+                "actual": f"{k6a}, {k6b} of {n} (median {np.median(so):.2f} σ²; "
+                f"{np.median([r['arms']['full_obs']['ratios'][-1] for _, r in rq]):.4f})",
+                "status": "in" if min(k6a, k6b) >= 7 else "out"})
+    k7 = sum(r["arms"]["own"]["ratios"][-1] > max(r["arms"]["full"]["ratios"][-1], r["clamped"])
+             for q in qs for _, r in rows(runs, q))
+    out.append({"characteristic": "(7) the cross-time term dropped: worse than full EM and than the clamped graph, "
+                "both levels", "nominal": "≥ 14 of 18", "actual": f"{k7} of {nn} (medians " + ", ".join(
+                    f"{level_name(q)} {np.median([r['arms']['own']['ratios'][-1] for _, r in rows(runs, q)]):.4f}"
+                    for q in qs) + ")", "status": status(k7, 14)})
+    k8 = sum(all(b < a for a, b in itertools.pairwise(r["arms"]["point"]["s_dyn"]))
+             and r["arms"]["point"]["s_dyn"][-1] < 0.01 and r["arms"]["point"]["ratios"][-1] >= 1.2 * r["clamped"]
+             for q in qs for _, r in rows(runs, q))
+    out.append({"characteristic": "(8) point errors collapse: the variance falls every evaluation, below σ²/100 at the "
+                "fourth, the error at least 1.2 times the clamped graph's, both levels", "nominal": "≥ 14 of 18",
+                "actual": f"{k8} of {nn}", "status": status(k8, 14)})
+    return out

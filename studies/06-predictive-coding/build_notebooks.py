@@ -243,7 +243,57 @@ P1B_SAYS = r"""## What this says
 
 **The limit, up front.** Three seeds and nine layouts, every body sensed, the restriction maps told, the sense noise's precision told. The window was solved, not relaxed, so this is the ceiling of any relaxation; P1a showed ten plain steps fall short where the window is ill-conditioned. Two quietest layouts (2·0, 2·1) were still moving by more than 0.2% between the last two passes."""
 
-NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b}
+
+
+def p1c():
+    return [
+        md(f"""# P1c · The covariance terms put back
+{TAG}
+
+P1b's two failing learners dropped the posterior's covariance. With the terms the mean-field frame names put back, exactly (the Kalman filter and smoother on the graph's own linear model), does learning in the loop stop drifting and running away, and how close to the best possible does it bring the graph?"""),
+        headers("Part 4's fourth stage: EM on the graph's own linear model, every body sensed through sensor edges, "
+                "the covariance terms exact and non-local (Noah, 9 Dec).",
+                PART3, GOAL,
+                "The full two-time covariance against each tick's own covariance and against smoothed means alone, "
+                "and the sense noise told against learned, on P1b's nine layouts."),
+        setup_cell("p1c", IMPORTS),
+        code('F.ledger("p1c")'),
+        md(P1C_QUESTION, slide=True),
+        code('runs = F.ensure_results("p1c")'),
+        md("## Evaluation by evaluation", slide=True),
+        code("F.p1c_evals(runs);"),
+        md("## Inspection report", slide=True),
+        code('viz.inspection_report(F.p1c_expectations(runs), "P1c against its registered expectations")'),
+        md(P1C_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+P1C_QUESTION = r"""## The question
+
+With sensor edges of finite precision the graph is a linear state-space model in its tanks and states, $\mathbf s(t) = [\mathbf z(t);\,\mathbf x(t)]$:
+
+$$
+\underbrace{\mathbf x(t{+}1) = \mathbf R\,\mathbf z(t) + r_0 + \mathbf w}_{\text{the readout predicts; } \mathbf w \sim \mathcal N(0,\ s_{\text{dyn}})},
+\qquad
+\underbrace{\mathbf z(t{+}1) = \mathbf A\,\mathbf z(t) + \mathbf B_1\,\mathbf x(t{+}1) + \mathbf B_2\,\mathbf x(t)}_{\text{the tanks, fixed}},
+\qquad
+\underbrace{\mathbf y(t) = \mathbf x(t) + \mathbf v}_{\text{sensor edges; } \mathbf v \sim \mathcal N(0,\ s_{\text{obs}})}
+$$
+
+The states' factor is the posterior over the whole path, a Gaussian process; the Kalman filter and smoother on $\mathbf s$ compute it exactly, and $\mathbf s$'s lag-one cross-covariance carries every two-time term through the tank's memory. The slow factors' updates are EM's:
+
+$$
+\mathbf r \leftarrow \Big(\sum_t \underbrace{\mathbb E[\mathbf z\mathbf z^\top]}_{\bar{\mathbf z}\bar{\mathbf z}^\top + \operatorname{Cov}\mathbf z}\Big)^{-1}\sum_t \underbrace{\mathbb E[\mathbf z\,x(t{+}1)]}_{\bar{\mathbf z}\,\bar x + \operatorname{Cov}(\mathbf z,\,x(t+1))},
+\qquad
+s_{\text{dyn}} \leftarrow \big\langle \mathbb E\big[(x(t{+}1) - \mathbf r^\top\mathbf z(t) - r_0)^2\big]\big\rangle
+$$
+
+in three forms: every term (**full**), the cross-time term dropped (**own**, a static mean field), and smoothed means alone (**point**, P1b's failing learners)."""
+
+P1C_SAYS = r"""<!-- P1C_SAYS -->"""
+
+NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b, "p1c_em": p1c}
 
 
 if __name__ == "__main__":

@@ -1,0 +1,74 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # S0's nine layouts
+
+[p1c]
+# P0's setting: S0's world, layouts, runs and graph (the same named random streams), every body sensed, difference
+# edges along the true axes (the restriction maps told), split vertices, two hops, R1w's ringing tank; readouts linear
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # ridges chosen on the last 4 training runs, then solved on all 20
+test_runs = 10
+split = true
+reservoir = "tank"
+share = true
+r = 1
+traces = 7                           # R1w's ringing tank, as G3, G4 and S0
+ring_decay = 32.0
+ring_scale = 1.0
+# New in P1c: the mean-field ladder's updates with the covariance terms exact (the Kalman filter and RTS smoother on the
+# graph's own linear model), EM from the clamped graph's readout and innovations' variance
+[[p1c.arms]]
+name = "full"                        # every covariance term; the sense noise told (sigma^2)
+how = "full"
+learn_obs = false
+obs_start = 1.0                      # the sense noise, as a multiple of sigma^2 (told, or the start when learned)
+dyn_start = 1.0                      # the dynamics' variance at the start, as a multiple of the clamped graph's
+accel = true                         # SQUAREM
+evals = 30                           # EM evaluations (set on development seed 99, before the run)
+levels = [1e-8, 1e-7]
+
+[[p1c.arms]]
+name = "full_obs"                    # the same, the sense noise learned from four times the truth
+how = "full"
+learn_obs = true
+obs_start = 4.0
+dyn_start = 1.0
+accel = true
+evals = 15
+levels = [1e-8]
+
+[[p1c.arms]]
+name = "own"                         # each tick's own covariances; the cross-time term dropped (a static mean field)
+how = "own"
+learn_obs = false
+obs_start = 1.0
+dyn_start = 1.0
+accel = false
+evals = 6
+levels = [1e-8, 1e-7]
+
+[[p1c.arms]]
+name = "point"                       # smoothed means alone (P1b's failing learners, exactly)
+how = "point"
+learn_obs = false
+obs_start = 1.0
+dyn_start = 1.0
+accel = false
+evals = 4
+levels = [1e-8, 1e-7]
