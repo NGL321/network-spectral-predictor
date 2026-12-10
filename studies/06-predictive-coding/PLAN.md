@@ -337,22 +337,30 @@ the frame its update is the maps' M-step; the maps enter the model through K and
 structure can come from group sparsity over each map (neural Granger causality) or from Bayesian model reduction.
 
 **Noah's call (9 Dec, evening): P2a first; P2b after it,** with its questions answered then. On whether directed
-maps need MagNet: the decision of 9 Dec says no, as long as every cycle passes through a delay. The energy is a sum of
-squared prediction errors, so its curvature for inference is symmetric whatever the maps' direction; the direction
-sits in the predicted dynamics (complex eigenvalues), not in the energy. A Hermitian (magnetic) Laplacian is needed
-where the energy itself is a Laplacian on a directed graph: maps for agreement within a tick, or a spectral basis for
-the directed graph. MagNet stays parked for those.
+maps need MagNet: not for inference or learning, as long as every cycle passes through a delay (the decision of 9 Dec).
+The energy is a sum of squared prediction errors, so its curvature for inference (J^T Pi J) is symmetric whatever the
+maps' direction, and the model is a product of normalized conditionals, so there is no partition function; the
+direction sits in the predicted dynamics (complex eigenvalues), not in the energy. A Hermitian Laplacian matters in two
+other places. (1) The tanks' hop channels, Kx and K^2 x, are polynomial filters in K. With directed maps K is no longer
+symmetric: its eigenvalues can be complex and its modes are not orthogonal, so prediction still works but the
+channels lose their spectral reading. The magnetic Laplacian (MagNet: Zhang, He, Brugnone, Perlmutter and Hirn 2021)
+keeps it by carrying each edge's direction as a phase; its sheaf version, the directed sheaf Laplacian (Fiorini et al.
+2025), is Hermitian and reduces to today's sheaf Laplacian on an undirected graph. (2) Maps for agreement within a
+tick: there the obstacle is the partition function, which a Hermitian form does not remove. MagNet stays parked; (1)
+is added to P2b's questions.
 
 **Questions for Noah (after P2a):**
 1. P2a first, then P2b? (Answered: yes.)
 2. For P2b: the stalk's dimension n (1, as today, or 2); candidate edges (the springs' pairs, structure told, or all 30
    ordered pairs); the structure criterion (group sparsity or model reduction); the start (small random, or a
-   time-lagged canonical correlation between each pair).
+   time-lagged canonical correlation between each pair); and whether K built from the directed maps stays real and
+   non-symmetric (no spectral reading of the hop channels) or becomes the Hermitian directed sheaf Laplacian (the
+   spectral reading kept, at the price of complex channels in the tanks).
 
 ## Changes
 
-- **9 Dec, evening: Noah's call on P2** (P2a first; P2b after, its questions then) **and pull request #5 opened**
-  (`part4-pc` into `part3-sentinel`).
+- **9 Dec, evening: Noah's call on P2** (P2a first; P2b after, its questions then), **where MagNet would enter** (a
+  question added to P2b), **and pull request #5 opened** (`part4-pc` into `part3-sentinel`, stacked on #3 and #4).
 - **9 Dec, P2 proposed** (above, for Noah's review; not registered).
 - **9 Dec, P1c registered** (above): the covariance terms exact, by EM on the graph's own linear model (Kalman filter
   and smoother), as the frame and the locality call of 9 Dec set.
