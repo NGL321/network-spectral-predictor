@@ -11,3 +11,6 @@ notebooks/html/
 studies/*/notebooks/html/
 node_modules/
 studies/*/results/*/seed-*.partial/
+
+# a seed still running keeps its finished settings beside its results folder until the run is saved whole
+*.partial/

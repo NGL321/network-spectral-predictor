@@ -1,0 +1,42 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # S0's nine layouts
+
+[p0]
+# S0's world, layouts, runs and graph (the same named random streams): every body sensed, difference edges along the
+# true axes (the restriction maps told), split vertices, two hops, R1w's ringing tank; readouts linear (mu = inf)
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # ridges chosen on the last 4 training runs, then solved on all 20
+test_runs = 10
+split = true
+reservoir = "tank"
+share = true
+r = 1
+traces = 7                           # R1w's ringing tank, as G3, G4 and S0
+ring_decay = 32.0
+ring_scale = 1.0
+# New in P0
+step = 0.3                           # the delta rule's normalized step (set on development seed 99, before the run)
+step_scaled = 0.1                    # the scaled delta rule's (the same)
+passes = [1, 5]                      # passes through the 20 training runs, in order, one tick at a time
+path = 8                             # path readouts: ticks ahead (forward) and behind (centered)
+rolled = [1, 2, 4, 8, 16, 32, 64]    # horizons for the whole graph rolled forward on its own predictions
+start_every = 16                     # rollout starts, every 16 ticks after the burn
+tied_stride = 2                      # the tied path's starts: every 2nd tick of the training runs
+tied_iterations = 60                 # L-BFGS iterations on the tied path's energy, from the closed-form readout

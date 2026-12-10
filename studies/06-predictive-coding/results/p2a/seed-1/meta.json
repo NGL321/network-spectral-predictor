@@ -1,0 +1,102 @@
+{
+ "code": "a2372ac",
+ "time_utc": "2026-12-10T04:16:30+00:00",
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "torch": "2.15.0+cu132",
+ "threads": 1,
+ "code_at_save": "e0342fb",
+ "config": {
+  "world": {
+   "omega0": 2.0,
+   "kappa": 1.0,
+   "dt": 0.05,
+   "d": 2
+  },
+  "run": {
+   "seeds": [
+    0,
+    1,
+    2
+   ]
+  },
+  "p2a": {
+   "n": 6,
+   "chords": 2,
+   "box": 2.0,
+   "min_sep": 0.45,
+   "layouts": 3,
+   "amplitude": 0.1,
+   "noise": 0.01,
+   "r1_levels": [
+    1e-08,
+    1e-07,
+    1e-06
+   ],
+   "levels": [
+    1e-08,
+    1e-07
+   ],
+   "burn": 256,
+   "steps": 656,
+   "train_runs": 20,
+   "val_runs": 4,
+   "test_runs": 10,
+   "split": true,
+   "reservoir": "tank",
+   "share": true,
+   "r": 1,
+   "traces": 7,
+   "ring_decay": 32.0,
+   "ring_scale": 1.0,
+   "far_deg": [
+    20.0,
+    40.0
+   ],
+   "far_stream": 2001,
+   "every": 4,
+   "arms": [
+    {
+     "name": "gn_s0",
+     "rule": "gn",
+     "start": "s0",
+     "lam_th": 0.9975,
+     "lam_r": 0.995,
+     "readout_first": 1,
+     "passes": 40,
+     "levels": [
+      1e-08,
+      1e-07
+     ]
+    },
+    {
+     "name": "gn_far",
+     "rule": "gn",
+     "start": "far",
+     "lam_th": 0.9975,
+     "lam_r": 0.995,
+     "readout_first": 1,
+     "passes": 40,
+     "levels": [
+      1e-08,
+      1e-07
+     ]
+    },
+    {
+     "name": "grad_s0",
+     "rule": "grad",
+     "start": "s0",
+     "eta": 10.0,
+     "lam_r": 0.995,
+     "readout_first": 1,
+     "passes": 40,
+     "levels": [
+      1e-08,
+      1e-07
+     ]
+    }
+   ]
+  }
+ }
+}

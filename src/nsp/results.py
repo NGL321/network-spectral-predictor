@@ -105,7 +105,9 @@ def load_run(out_dir) -> dict:
 
 
 def load_runs(root, experiment: str) -> list[dict]:
-    """Every seed's run for one experiment, sorted by seed."""
+    """Every seed's run for one experiment, sorted by seed. A seed still running (its `seed-N.partial` folder of
+    finished settings) is not a run and is left out."""
     base = Path(root) / experiment
-    dirs = sorted(base.glob("seed-*"), key=lambda p: int(p.name.split("-")[1]))
+    dirs = sorted((p for p in base.glob("seed-*") if p.name.split("-", 1)[1].isdigit()),
+                  key=lambda p: int(p.name.split("-")[1]))
     return [load_run(p) for p in dirs]
