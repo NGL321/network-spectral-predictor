@@ -509,9 +509,14 @@ P1C_ARMS = {"full": ("every covariance term (sense noise told)", C["in"], "-"),
             "point": ("smoothed means alone", C["out"], "--")}
 
 
+_P1B = []
+
+
 def p1b_live(seed, layout, q):
     """P1b's arm learned in the loop at (32, 0.6), final pass, for the same layout and level (None if absent)."""
-    for r in S.ensure_results("p1b"):
+    if not _P1B:                                    # P1b's results, loaded once
+        _P1B.extend(S.ensure_results("p1b"))
+    for r in _P1B:
         if seed_of(r) == seed:
             for row in r["metrics"]["rows"]:
                 if int(row["layout"]) == int(layout) and float(row["q"]) == float(q):
