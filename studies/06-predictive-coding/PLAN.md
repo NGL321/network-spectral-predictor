@@ -49,7 +49,8 @@ expectations are registered here before it runs.
 | P1a · the states | One or two bodies hidden, the model and readout told: does relaxing the energy track them? | the graph's own Kalman filter; the exact partial filter |
 | P1b · sensor edges | Every body sensed through sensor edges of finite precision, the readout relearned with inference in the loop | the clamped graph; the exact filter |
 | P1c · the covariance terms | The same loop with the mean-field ladder's covariance terms put back exactly (EM on the graph's linear model) | P1b; the clamped graph; the exact filter |
-| P2 · the restriction maps | Learned causally (time-lagged), through the energy | S0's angles learned by Adam; the true axes |
+| P2a · today's maps, learned locally | One axis per spring learned online from the errors near it, the readout learning too | S0's learned angles; the true axes; S0's start (a closed-form Granger-style fit) |
+| P2b · directed maps | An encoder and a decoder per ordered pair, through a delay; the structure from the same learning | (its questions for Noah, after P2a) |
 | P3 · sensor ablation | Sensed bodies removed one at a time | the exact filter given each band |
 
 ## P0 · the readouts (registered 9 December, before the run)
@@ -357,8 +358,74 @@ is added to P2b's questions.
    non-symmetric (no spectral reading of the hop channels) or becomes the Hermitian directed sheaf Laplacian (the
    spectral reading kept, at the price of complex channels in the tanks).
 
+## P2a · today's maps, learned locally (registered 9 December, before the run)
+
+**What runs.** P0's setting (S0's world, layouts and runs; seeds 0 to 2, nine layouts; the main and the quietest
+level), every body sensed and clamped; the graph P0's, its K built from one angle per spring (S0's parametrization; at
+the true axes it is P0's K exactly). The 20 training runs stream in parallel, one tick at a time, learning on the ticks
+after the burn; a pass is one sweep through them. Per tick, after the senses arrive: each copy's error; the shared
+readout by recursive least squares with a memory of about half a pass (the faster rung); each spring's eligibility
+trace, its effect on the tank states of the copies its messages reach, run forward through the same fixed tank
+(real-time recurrent learning, Williams and Zipser 1989: exact while the angles hold still, and nonzero only at the
+spring's two bodies and their neighbours); and each angle's step. The first pass is the readout's alone.
+`experiments/p2a_maps.py`; `configs/p2a.toml`.
+
+Arms, 40 passes each:
+
+- **gn_s0**: each spring's own Gauss-Newton step, sum(error x trace) / its curvature, the curvature (its summed squared
+  trace) remembered over about one pass: Ljung and Soderstrom's recursive prediction-error method (1983) with each
+  parameter's own diagonal, which makes it local; the two memories make two timescales (Borkar 1997). From S0's start:
+  the closed-form joint fit (`granger_init`, recomputed exactly as S0 made it), which regresses each vertex's next
+  reading on its own reservoir and on its differences to every candidate source, a Granger-style fit.
+- **gn_far**: the same from every axis 20 to 40 degrees off, at random signs.
+- **grad_s0**: the plain gradient, a fixed step times mean(error x trace) (predictive coding's default; the step, 10,
+  set on development seed 99 at the main level), from S0's start.
+
+Under the frame: the maps are a slow rung, and each step is their M-step taken one spring at a time, with the
+cross-spring terms of the curvature and the maps' coupling to the readout dropped; the separation of the two memories
+stands in for the coupling.
+
+Scored every 4 passes on the 10 test runs after the burn: each spring's angle from its true axis; the one-tick error on
+the clean next tilt over the exact filter's, with the readout re-solved in closed form on the 20 training runs at the
+current angles (P0's ridge: the angles' quality) and with the online readout as it stands. References in the same
+pipeline: the true axes (told), S0's start, and S0's learned angles (`crossfit`, Part 3's learner, and `adam`), rebuilt
+from S0's stored errors (checked: they reproduce S0's medians and maxima exactly).
+
+**A pilot on development seed 99 (layouts 0 to 2; not graded).** At the main level, from S0's start (0 to 0.46 degrees
+off; one tick 1.101 against the told graph's 1.0046), the rule settled by pass 8 at 0.016 degrees median and 0.044 at
+most, one tick 1.0077; from 20 to 36 degrees off it reached the same angles by pass 16 (layout 0) and was at 0.012
+degrees median by pass 40 on layout 2. At the quietest level, from S0's start, 0.008 degrees median and 0.015 at most
+by pass 8 (one tick 1.0457 against 1.0419); from far, there by pass 16 to 24. The plain gradient matched it at the main
+level (1.0073) but stopped short at the quietest (1.0513; angles 0.011 and 0.022 degrees). What did not work: a step
+2.5 times the Gauss-Newton step diverged from far; a forgetting profile that grows the memory toward the whole history
+(Ljung's) slowed a far start to 0.8 degrees after 20 passes; learning on the burn's ticks, where the tanks are still
+filling, biased the online readout (1.25 at the quietest). No hand annealing is needed.
+
+**Expectations** (seeds 0 to 2, nine layouts, both levels):
+
+1. From S0's start the local rule reaches S0's precision: gn_s0's median angle error is at most twice S0's crossfit's,
+   in at least 7 of 9 at each level.
+2. Its prediction matches the told graph's: one tick (the readout re-solved at its angles) within 0.5% of the told
+   graph's at the main level and 1% at the quietest, in at least 7 of 9 at each level.
+3. And S0's: within 0.5% of S0's crossfit angles' (the same pipeline), in at least 7 of 9 at each level.
+4. It settles fast: every spring within 0.01 degrees of its final angle by pass 8, in at least 8 of 9 at each level.
+5. From far it lands where it lands from S0's start: every spring within 0.01 degrees of gn_s0's final angle, in at
+   least 7 of 9 at each level.
+6. The plain gradient falls short at the quietest level: grad_s0's one tick is worse than gn_s0's in at least 7 of 9;
+   at the main level within 0.3% of it in at least 7 of 9.
+7. The online readout as it stands is within 0.5% of the closed one at gn_s0's final angles, in at least 7 of 9 at each
+   level.
+8. Locality: every spring's trace is exactly zero beyond its two bodies and their neighbours, in every arm and setting
+   (54 of 54).
+
+What P2a decides: whether the maps can learn locally and online to S0's quality. If (1) to (5) hold, each spring's own
+Gauss-Newton step with its trace is the maps' rule, and P2b's directed maps start from it; (6) says whether each
+spring's own curvature is needed.
+
 ## Changes
 
+- **9 Dec, P2a registered** (above): the maps learned locally and online, each spring's own Gauss-Newton
+  step with its eligibility trace; P2 split into P2a and P2b in the stages.
 - **9 Dec, evening: Noah's call on P2** (P2a first; P2b after, its questions then), **where MagNet would enter** (a
   question added to P2b), **and pull request #5 opened** (`part4-pc` into `part3-sentinel`, stacked on #3 and #4).
 - **9 Dec, P2 proposed** (above, for Noah's review; not registered).

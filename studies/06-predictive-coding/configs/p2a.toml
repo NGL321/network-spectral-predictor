@@ -1,0 +1,67 @@
+[world]
+omega0 = 2.0   # lone pendulum frequency, rad/s
+kappa = 1.0    # spring stiffness / inertia, 1/s^2
+dt = 0.05      # sampling step, s
+d = 2          # position coordinates per body (2 = spherical: two tilts)
+
+[run]
+seeds = [0, 1, 2]   # S0's nine layouts
+
+[p2a]
+# P0's world, layouts, runs and graph (the same named random streams): every body sensed and clamped, difference edges
+# (one axis per spring), split vertices, two hops, R1w's ringing tank, a linear readout shared by every copy
+n = 6
+chords = 2
+box = 2.0
+min_sep = 0.45
+layouts = 3
+amplitude = 0.1
+noise = 0.01                         # sense noise, fraction of the swing
+r1_levels = [1e-8, 1e-7, 1e-6]      # R1's rate-noise levels: their positions name the random streams
+levels = [1e-8, 1e-7]                # the quietest and the main level
+burn = 256
+steps = 656
+train_runs = 20
+val_runs = 4                         # P0's ridge, chosen on the last 4 training runs (the closed-form readout's)
+test_runs = 10
+split = true
+reservoir = "tank"
+share = true
+r = 1
+traces = 7                           # R1w's ringing tank, as G3, G4, S0 and P0
+ring_decay = 32.0
+ring_scale = 1.0
+# New in P2a (set on development seed 99, before the run)
+far_deg = [20.0, 40.0]               # the far start: every axis this far off, at random signs
+far_stream = 2001                    # its random stream: [seed, layout, level index, 2001]
+every = 4                            # scored every 4 passes
+
+[[p2a.arms]]
+name = "gn_s0"                       # each spring's own Gauss-Newton step, from S0's start
+rule = "gn"
+start = "s0"
+lam_th = 0.9975                      # the curvature's memory: 400 ticks, about one pass
+lam_r = 0.995                        # the readout's: 200 ticks, about half a pass (the faster rung)
+readout_first = 1                    # passes of the readout alone
+passes = 40
+levels = [1e-8, 1e-7]
+
+[[p2a.arms]]
+name = "gn_far"                      # the same, from 20 to 40 degrees off
+rule = "gn"
+start = "far"
+lam_th = 0.9975
+lam_r = 0.995
+readout_first = 1
+passes = 40
+levels = [1e-8, 1e-7]
+
+[[p2a.arms]]
+name = "grad_s0"                     # the plain gradient, from S0's start
+rule = "grad"
+start = "s0"
+eta = 10.0                           # on the mean of error times trace (development seed 99, the main level)
+lam_r = 0.995
+readout_first = 1
+passes = 40
+levels = [1e-8, 1e-7]
