@@ -248,8 +248,22 @@ learn, because they leave out the posterior's own uncertainty. With precision re
 What P1b decides: whether sensor edges of finite precision become the default (if (3) holds), and that precision
 learning needs the posterior's variance (or a contrastive form) before it is tried (if (7) holds).
 
+## P1b ran (9 December)
+
+Ten of eleven counts hold; (3b) fails by one layout. At the quietest level, learning in the loop beat the clamped graph
+in 27 of 27 (layout, arm) pairs: medians 1.017 to 1.021 against 1.043, the clamped excess cut to a median of 52 to 58%
+(three quarters or less in 6 of 9 at (32, 0.6): 0·0, 2·0 and 2·1 kept 77%, 76% and 93%). Window and precision barely
+mattered. At the main level: a median of +0.07% against the clamped graph (worst +0.25%). Inference alone: 1.088 (main),
+1.135 (quietest). Learning from the committed states drifted (1.154 at the quietest after three passes, against 1.018);
+precision re-measured from point errors ran away in 9 of 9 (variance 1.05, 0.27, 0.047, 0.002 times σ²; median 4.87 times
+the exact filter after three passes). Both failures are the covariance terms the mean-field frame says are missing.
+
+Reading: finite-precision sensor edges become the default where the graph learns in the loop. Next, P1c: the same loop
+with the dropped covariance terms put back exactly (non-locally, for now). Notebook `notebooks/p1b_sensors.ipynb`.
+
 ## Changes
 
+- **9 Dec, P1b ran** (above): 18 settings, about 55 minutes.
 - **9 Dec, evening: Noah's frame** (hierarchical, dynamic mean field) **and the covariance terms exact for now** (decisions,
   above).
 - **9 Dec, P1a ran** (above): 27 settings, about 75 minutes.

@@ -399,29 +399,38 @@ P1B_ARMS = {"live_32_1": ("learned in the loop, L 32, c 1", C["in"], "-"),
 
 
 def p1b_passes(runs):
-    """Each arm's one-tick error over the exact filter's, pass by pass (pass 0: inference alone), medians over the
-    layouts with their range; the clamped graph's median as the line to beat. One panel per level."""
+    """Top: each arm's one-tick error over the exact filter's, pass by pass (pass 0: inference alone), medians over the
+    layouts with their range, on a log scale. Bottom: the arms learned in the loop alone, zoomed, against the clamped
+    graph's median. One column per level."""
     qs = levels(runs)
-    fig, axes = plt.subplots(1, len(qs), figsize=(13, 4.6))
-    for ax, q in zip(np.atleast_1d(axes), qs):
+    fig, axes = plt.subplots(2, len(qs), figsize=(13, 8.2), squeeze=False)
+    for col, q in enumerate(qs):
         rs_ = [r for _, r in rows(runs, q)]
-        for arm, (lab, col, ls) in P1B_ARMS.items():
-            if arm not in rs_[0]["arms"]:
-                continue
-            V = np.array([r["arms"][arm]["ratios"] for r in rs_])
-            x = np.arange(V.shape[1])
-            ax.plot(x, np.median(V, 0), ls, color=col, marker="o", ms=4, label=lab)
-            ax.fill_between(x, V.min(0), V.max(0), color=col, alpha=0.10, lw=0)
         cl = np.median([r["clamped"] for r in rs_])
-        ax.axhline(cl, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl:.4f})")
-        ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.2f"))
-        ax.yaxis.set_minor_formatter(mticker.FormatStrFormatter("%.2f"))
-        ax.set_xticks(range(max(len(r["arms"][a]["ratios"]) for r in rs_ for a in r["arms"])))
-        ax.set_xlabel("pass (0: inference alone, the readout fitted to readings)")
-        ax.set_title(f"{level_name(q)} level", loc="left", fontsize=10)
-        ax.legend(fontsize=7.5, loc="upper left")
-    np.atleast_1d(axes)[0].set_ylabel("one-tick error ÷ the exact filter's (log)")
+        for row, arms in ((0, list(P1B_ARMS)), (1, [a for a in P1B_ARMS if a.startswith("live_")])):
+            ax = axes[row, col]
+            for arm in arms:
+                if arm not in rs_[0]["arms"]:
+                    continue
+                lab, colr, ls = P1B_ARMS[arm]
+                V = np.array([r["arms"][arm]["ratios"] for r in rs_])
+                x = np.arange(V.shape[1])
+                lo = 1 if row == 1 else 0                     # the zoom starts after inference alone
+                ax.plot(x[lo:], np.median(V, 0)[lo:], ls, color=colr, marker="o", ms=4, label=lab)
+                ax.fill_between(x[lo:], V.min(0)[lo:], V.max(0)[lo:], color=colr, alpha=0.10, lw=0)
+            ax.axhline(cl, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl:.4f})")
+            if row == 0:
+                ax.set_yscale("log")
+                ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.2f"))
+                ax.yaxis.set_minor_formatter(mticker.FormatStrFormatter("%.2f"))
+                ax.set_title(f"{level_name(q)} level, every arm (log)", loc="left", fontsize=10)
+            else:
+                ax.set_title(f"{level_name(q)} level, learned in the loop (zoom)", loc="left", fontsize=10)
+            ax.set_xticks(range(max(len(r["arms"][a]["ratios"]) for r in rs_ for a in r["arms"])))
+            ax.legend(fontsize=7.5, loc="upper left" if row == 0 else "upper right")
+        axes[1, col].set_xlabel("pass (0: inference alone, the readout fitted to readings)")
+    for row in range(2):
+        axes[row, 0].set_ylabel("one-tick error ÷ the exact filter's")
     fig.suptitle("Sensor edges of finite precision: the readout relearned in the loop, pass by pass", x=0.01, ha="left",
                  fontsize=11)
     fig.tight_layout()

@@ -213,7 +213,35 @@ and the tanks run on the states. A tank fed noisy readings must average them ove
 
 The readout was fitted to readings, so it is relearned in the loop by recursive least squares (Noah's call after P0), pass by pass: each pair is the tank state a prediction was read from and the committed state it predicted. The precisions stay fixed ($\pi_{\text{dyn}}$: the clamped graph's innovations, its variance scaled by $c$); the pilot showed why precision cannot yet be learned from point errors."""
 
-P1B_SAYS = r"""<!-- P1B_SAYS -->"""
+P1B_SAYS = r"""## What this says
+
+**Given finite precision and a readout relearned in the loop, the sensed bodies' vertices filter their own readings, and at the quietest level the graph closes about half of the clamped graph's excess.** Ten of the eleven counts hold; (3b), the size of the gain at (32, 0.6), misses by one layout.
+
+| Registered | Needed | Main | Quietest | |
+|---|---|---|---|---|
+| (1) The check reproduces the clamped graph | 9 of 9 | 9 | 9 | holds |
+| (2) Inference alone is worse than the clamped graph | 9 of 9 | 9 (median 1.088) | 9 (1.135) | holds |
+| (3a) Learning in the loop beats the clamped graph, each (L, c) | ≥ 7 of 9 each | | 9, 9, 9 | holds |
+| (3b) At (32, 0.6), at most three quarters of the clamped excess | ≥ 7 of 9 | | 6 (median 52%) | **fails** |
+| (4) At the main level, (32, 1) within 0.5% of the clamped graph | ≥ 7 of 9 | 9 (median +0.07%) | | holds |
+| (5) Converged: the last two passes within 0.2% | ≥ 7 of 9 | 9 | 7 | holds |
+| (6) Learning from the committed states is worse than from the live tank states | ≥ 7 of 9 | | 9 (1.154 against 1.018) | holds |
+| (7) Precision re-measured from point errors runs away | ≥ 7 of 9 | | 9 (median 4.87 after three passes) | holds |
+
+**At the quietest level, the gain is about half the gap.** The clamped graph sat at a median of 1.043 times the exact filter (1.024 to 1.060). Learned in the loop it reached 1.017 to 1.021 at the three windows and precisions (medians), better than clamped in all 27 of 27 pairs; the median share of the clamped graph's excess that remains is 52 to 58%. The registered bound for (3b), three quarters, held in 6 layouts: 0·0 (77%), 2·0 (76%) and 2·1 (93%) kept more. Window and precision barely mattered: L = 16 did as well as L = 32, and c = 0.6 as well as c = 1. A tank fed readings must average them over a long memory to filter; fed states its vertex has already denoised, it no longer has to.
+
+**At the main level, nothing gained and nothing lost:** a median of +0.07% against the clamped graph, at worst +0.25%. There the clamped graph is already within 0.5% of the best possible.
+
+**Inference alone hurts.** Fed denoised states, the readout fitted to readings was 1.088 (main) and 1.135 (quietest) times the exact filter: the readout and the inference have to be fitted to each other.
+
+**The two ways of learning that fail are the two terms the mean-field reading of 9 December says are missing.**
+
+- *Learning from the committed states* (the smoothed path, re-run through the tanks) drifted at both levels: after three passes 1.154 at the quietest (against 1.018 learned from the live tank states) and 1.111 at the main. Its regression uses the smoothed means alone; the expected statistics also carry the posterior's covariance of the tank's inputs.
+- *Re-measuring the dynamics' precision from point errors* ran away in every layout: its variance fell from 1.05 to 0.27, 0.047 and 0.002 times σ² at the quietest level, and the error rose to a median of 4.87 times the exact filter after three passes (1.29 at the main level). Point errors leave out the posterior's two-time covariance, the term that keeps a learned precision at its fixed point (the worked example of 9 December, `experiments/mf_precision_check.py`).
+
+**What this changes.** Sensor edges of finite precision become the default where the graph learns in the loop: they halve the quietest level's gap and cost nothing at the main level. The readout learns from the tank states as the predictions saw them. P1c puts back the dropped covariance terms, exactly and non-locally for now (Noah, 9 Dec): with them, the committed path should stop drifting, and the precision should be learnable rather than told.
+
+**The limit, up front.** Three seeds and nine layouts, every body sensed, the restriction maps told, the sense noise's precision told. The window was solved, not relaxed, so this is the ceiling of any relaxation; P1a showed ten plain steps fall short where the window is ill-conditioned. Two quietest layouts (2·0, 2·1) were still moving by more than 0.2% between the last two passes."""
 
 NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b}
 
