@@ -291,7 +291,38 @@ $$
 
 in three forms: every term (**full**), the cross-time term dropped (**own**, a static mean field), and smoothed means alone (**point**, P1b's failing learners)."""
 
-P1C_SAYS = r"""<!-- P1C_SAYS -->"""
+P1C_SAYS = r"""## What this says
+
+**Put back exactly, the covariance terms stop both of P1b's failures, and learning in the loop beats clamping at the quietest level in 8 of 9 layouts. But at thirty evaluations exact EM closes less of the gap than registered, and no more than P1b's simpler learner did.** Five of the eight counts hold.
+
+| Registered | Needed | Main | Quietest | |
+|---|---|---|---|---|
+| (1) Full EM beats the clamped graph | ≥ 8 of 9 | | 8 (median 1.0245 against 1.0434) | holds |
+| (2) Full EM beats P1b's arm learned in the loop (32, 0.6) | ≥ 7 of 9 | | 4 (P1b's median 1.0208) | **fails** |
+| (3) Full EM keeps at most a quarter of the clamped graph's excess | ≥ 7 of 9 | | 1 (median share 56%) | **fails** |
+| (4) Full EM within 0.5% of the clamped graph | ≥ 7 of 9 | 7 (median +0.31%) | | holds |
+| (5) No runaway: the dynamics' variance above σ²/100 throughout | 18 of 18 | 9 | 9 (lowest 0.073 σ²) | holds |
+| (6) The sense noise, learned, settles at 0.3 to 0.9 σ² and predicts worse than told | ≥ 7 of 9 each | | 9 (median 0.57 σ²); 4 | **fails** |
+| (7) The cross-time term dropped: worse than full EM and than the clamped graph | ≥ 14 of 18 | 9 | 8 | holds |
+| (8) Point errors collapse | ≥ 14 of 18 | 8 | 9 | holds |
+
+**What the exact terms fix.** Smoothed means alone, P1b's two failing learners exactly, collapsed as before: the dynamics' variance fell at every evaluation, to 0.0016 to 0.0028 σ² by the fourth, and the error rose to 1.18 to 1.34 times the exact filter's at the main level and 3.5 to 7.2 at the quietest. With every term, the variance never fell below 0.073 σ² (18 of 18) and nothing drifted. Keeping each tick's own covariance but dropping the cross-time term (a static mean field) did not run away either; it biased the readout instead and ended at 1.04 to 1.16 (17 of 18 worse than both full EM and the clamped graph; the exception, 1·2 at the quietest level, 1.044 against the clamped graph's 1.049).
+
+**What they do not buy, at thirty evaluations.** At the quietest level full EM ended at a median 1.0245 against the clamped graph's 1.0434: it kept a median 56% of the clamped graph's excess, about what P1b's simpler learner kept (52% at (32, 0.6): the readout relearned on live tank states, the precision told), and it beat that learner in only 4 of 9. At the main level it ended slightly behind the clamped graph (median +0.31%; 0·0 at +0.81% and 2·0 at +0.56%).
+
+**The sense noise, learned, helps rather than hurts.** It settled at 0.56 to 0.58 σ² in every layout, below the truth as registered, while the dynamics' variance settled near 0.46 σ²: the two noises trade against each other. But prediction was better than with the truth told in 5 of 9 (median 1.0206 against 1.0245).
+
+**A check after the run (not graded): EM is slow here, and the likelihood wants far more dynamics noise than the one-tick residual.** On 0·0, where full EM ended behind the clamped graph at both levels:
+
+- continued to 90 evaluations it reached 1.0442 (quietest) and 1.0103 (main), against the clamped graph's 1.0307 and 1.0051, its dynamics' variance still falling (0.048 and 0.031 σ²);
+- with that variance held fixed and the readout alone learned by EM, a smaller variance gave both a higher likelihood and a better prediction (quietest: 1.0419 at 0.03 σ², 1.0509 at 1; main: 1.0106 at 0.03, 1.0368 at 1);
+- yet the readout fit to the clean tilts, whose one-tick residual is tiny and white (0.00003 σ² at the quietest level), is a poor model of whole trajectories: with that residual as its dynamics' variance its log-likelihood is −161 per reading (EM's: +5.1) and it predicts at 2.62. The pendulums never damp, so a nearly deterministic model has no room for small errors in its frequencies.
+
+Where EM's fixed point sits, and whether it beats the clamped graph there, stays open (`experiments/p1c_likelihood_check.py`).
+
+**What this changes.** Under the registered decision, the local versions of the covariance terms (sampling, each unit's own curvature) have no reference worth matching yet. The precision rung goes back to Noah with three options (the plan's questions): leave the precisions told and move on, precision returning with the structure rung (recommended, as his 9 December call placed them); locate EM's fixed point; or give the noise room for the model's own errors (generalized coordinates of motion, as dynamic expectation maximization does). P2a, the maps with the senses clamped, does not depend on this and runs next.
+
+**The limit, up front.** Three seeds and nine layouts, every body sensed, the restriction maps told. The thirty evaluations were set on one development layout where EM moved fast (1.003 there); on the graded layouts it was still moving. The run hit the 2-hour limit after seed 1, and seed 2 resumed from the same commit."""
 
 
 def p2a():

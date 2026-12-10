@@ -536,21 +536,23 @@ def p1c_evals(runs):
         for arm, (lab, colr, ls) in P1C_ARMS.items():
             if arm not in rs_[0]["arms"]:
                 continue
-            for row, key in ((0, "ratios"), (1, "s_dyn")):
-                V = np.array([r["arms"][arm][key] for r in rs_])
+            for row, key, f in ((0, "ratios", lambda v: np.asarray(v) - 1), (1, "s_dyn", np.asarray)):
+                V = np.array([f(r["arms"][arm][key]) for r in rs_])
                 x = np.arange(1, V.shape[1] + 1)
                 axes[row, col].plot(x, np.median(V, 0), ls, color=colr, marker="o", ms=3, label=lab)
                 axes[row, col].fill_between(x, V.min(0), V.max(0), color=colr, alpha=0.10, lw=0)
-        axes[0, col].axhline(cl, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl:.4f})")
+        axes[0, col].axhline(cl - 1, color=C["actual"], lw=1.2, ls=":", label=f"clamped (median {cl - 1:.2%})")
         if all(v is not None for v in lv):
-            axes[0, col].axhline(np.median(lv), color=C["muted"], lw=1.2, ls="-.",
-                                 label=f"P1b, learned in the loop (median {np.median(lv):.4f})")
+            axes[0, col].axhline(np.median(lv) - 1, color=C["muted"], lw=1.2, ls="-.",
+                                 label=f"P1b, learned in the loop (median {np.median(lv) - 1:.2%})")
         for row in range(2):
             ax = axes[row, col]
             ax.set_yscale("log")
-            ax.yaxis.set_major_formatter(mticker.FormatStrFormatter("%.3g"))
-            ax.yaxis.set_minor_formatter(mticker.FormatStrFormatter("%.3g"))
-        axes[0, col].set_title(f"{level_name(q)} level: one-tick error ÷ the exact filter's", loc="left", fontsize=10)
+            ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+        axes[0, col].yaxis.set_major_formatter(mticker.PercentFormatter(1.0, decimals=None))
+        axes[1, col].yaxis.set_major_formatter(mticker.FormatStrFormatter("%.3g"))
+        axes[0, col].set_title(f"{level_name(q)} level: one tick, excess over the exact filter's error", loc="left",
+                               fontsize=10)
         axes[1, col].set_title(f"{level_name(q)} level: the learned dynamics' variance ÷ σ²", loc="left", fontsize=10)
         axes[1, col].set_xlabel("EM evaluation")
         axes[0, col].legend(fontsize=7.5, loc="upper right")

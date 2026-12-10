@@ -315,6 +315,44 @@ What P1c decides: whether the exact covariance terms make learning in the loop w
 version is the reference the local versions (sampling, each unit's own curvature) must match next; (6) decides whether
 the sense noise can be learned here or must stay told.
 
+## P1c ran (9 December)
+
+Five of eight hold; (2), (3) and (6) fail. With every covariance term put back, full EM beat the clamped graph at the
+quietest level in 8 of 9 layouts (median 1.0245 against 1.0434), but it closed less of the clamped graph's excess than
+registered: a median 44%, not three quarters (the excess kept a median share of 56%; a quarter or less in 1 of 9). Nor
+did it beat P1b's simpler learner (4 of 9; P1b's median 1.0208). At the main level it stayed within 0.5% of the clamped
+graph in 7 of 9 (median +0.31%; outside it, 0·0 at +0.81% and 2·0 at +0.56%). The frame's diagnosis of P1b
+held: with the two-time covariance nothing ran away (the dynamics' variance above sigma^2/100 in 18 of 18, lowest 0.073
+sigma^2) and nothing drifted, while smoothed means alone collapsed as in P1b (17 of 18: the variance 0.0016 to 0.0028
+sigma^2 after four evaluations, the error 1.18 to 7.2 times the exact filter's), and dropping only the cross-time term
+ended at 1.04 to 1.16 (worse than full EM and than the clamped graph in 17 of 18). The sense noise, learned, settled at
+0.56 to 0.58 sigma^2 in 9 of 9, below the truth as registered; but it predicted better than when told in 5 of 9
+(median 1.0206 against 1.0245), not worse.
+
+The run reached the 2-hour limit just after seed 1; seed 2 was resumed from the same commit (`23b4d4b`, in a clean
+worktree) into the same results. Seeds 0 and 1 also record `code_at_save`: the branch moved on (the plan, P2a) while
+they ran; the code that ran is the commit they started from.
+
+**A check after the run (not graded): is EM short of its fixed point, or is the fixed point short?** On 0·0, where full
+EM ended behind the clamped graph at both levels (1.0476 against 1.0307 at the quietest, 1.0132 against 1.0051 at the
+main). Continued to 90 evaluations it reached 1.0442 and 1.0103, the dynamics' variance still falling (0.048 and 0.031
+sigma^2): EM is slow here. With that variance held fixed and the readout alone learned by EM (40 steps), a smaller
+variance gave both a higher likelihood and a better prediction (quietest: 1.0419 at 0.03 sigma^2, 1.0466 at 0.085,
+1.0461 at 0.3, 1.0509 at 1; main: 1.0106 at 0.03, 1.0130 at 0.08, 1.0192 at 0.3, 1.0368 at 1). Yet the readout fit to the clean
+tilts, whose one-tick residual is tiny and white (0.00003 sigma^2 at the quietest level; autocorrelations within 0.07),
+fits the noisy runs far worse as a trajectory model with that residual's variance (log-likelihood -161 per reading,
+against +5.1 for EM's) and predicts at 2.62: the pendulums never damp, so a nearly deterministic model has no room for
+small errors in its frequencies, and the trajectory likelihood needs a dynamics' variance far above the one-tick
+residual. Where EM's fixed point sits, and whether it beats the clamped graph there, stays open; finding out needs EM
+run to convergence or a direct optimizer of the likelihood. `experiments/p1c_likelihood_check.py`.
+
+Reading: the exact covariance terms do what the frame says they do (no runaway, no drift, and learning in the loop
+beats clamping at the quietest level), but at thirty evaluations exact EM is no better than P1b's simpler learner, and
+the sense noise learned helps prediction rather than hurting it. Under the registered decision (1) to (5) did not all
+hold, so the local versions of the covariance terms have no reference worth matching yet; P2a (the maps, senses clamped)
+does not depend on this and goes next. The question this leaves is for Noah (Questions, after P2a). Notebook
+`notebooks/p1c_em.ipynb`.
+
 ## P2 · the restriction maps (proposed for Noah's review, 9 December; not registered)
 
 **The question.** Can the restriction maps learn through the energy, locally and online, as the slow rung of the
@@ -357,6 +395,13 @@ is added to P2b's questions.
    time-lagged canonical correlation between each pair); and whether K built from the directed maps stays real and
    non-symmetric (no spectral reading of the hop channels) or becomes the Hermitian directed sheaf Laplacian (the
    spectral reading kept, at the price of complex channels in the tanks).
+3. From P1c: where does the precision rung go next? Exact EM fixed P1b's failures but, at thirty evaluations, did no
+   better than P1b's simpler learner, and the sense noise learned predicted better than told. Options: (a) leave the
+   precisions told (or learned as P1b's arm) and move on, precision returning with the structure rung (Claude's
+   recommendation: your 9 Dec call put precision and structure later); (b) find where EM's fixed point sits on a few
+   layouts, by EM run to convergence or a direct optimizer of the likelihood (an hour or two of compute per setting);
+   (c) a noise model with room for the model's own errors (generalized coordinates of motion, as in dynamic expectation
+   maximization: colored rather than white fluctuations), an architecture change.
 
 ## P2a · today's maps, learned locally (registered 9 December, before the run)
 
