@@ -314,8 +314,37 @@ What P1c decides: whether the exact covariance terms make learning in the loop w
 version is the reference the local versions (sampling, each unit's own curvature) must match next; (6) decides whether
 the sense noise can be learned here or must stay told.
 
+## P2 · the restriction maps (proposed for Noah's review, 9 December; not registered)
+
+**The question.** Can the restriction maps learn through the energy, locally and online, as the slow rung of the
+ladder; and can the structure (which maps are zero) come out of the same learning?
+
+**P2a: today's maps, learned locally (no architecture change).** One axis per spring (rank one, the same map both
+ways, S0's parametrization). Each tick, every edge's angle moves by the error at the copies its messages reach times
+an eligibility trace: how the angle has moved those copies' tank states, run forward through the same fixed tank
+(exact, because the tank is linear; local to each copy). The readout by recursive least squares, as decided. Measured
+against S0's angles learned by Adam over twenty runs, the true axes, and a Granger graph estimated on the same data.
+A feasibility pilot (development seed 99, scratch): with the readout re-solved once a pass, the angles went from 20 to
+45 degrees off to within 0.03 to 0.15 degrees in 6 to 10 passes at the main level, but only with a hand-annealed step;
+at the quietest level, from 45 degrees off, one spring stuck far from its axis. Under the frame, the readout and the
+maps are both slow rungs and strongly coupled, so factorizing them is expected to be slow; S0 avoided that by
+re-solving the readout inside each map step.
+
+**P2b: directed maps (an architecture change, so it waits for Noah).** Per ordered pair v -> u, an encoder E (R^m ->
+R^n) and a decoder D (R^n -> R^m) through a delay, learned from u's error a tick later; a zero map is no edge. Under
+the frame its update is the maps' M-step; the maps enter the model through K and K^2, so the step is a gradient
+(generalized EM), not a closed form. Granger non-causality from v to u is exactly D E = 0 (the 9 Dec reading), so
+structure can come from group sparsity over each map (neural Granger causality) or from Bayesian model reduction.
+
+**Questions for Noah:**
+1. P2a first, then P2b?
+2. For P2b: the stalk's dimension n (1, as today, or 2); candidate edges (the springs' pairs, structure told, or all 30
+   ordered pairs); the structure criterion (group sparsity or model reduction); the start (small random, or a
+   time-lagged canonical correlation between each pair).
+
 ## Changes
 
+- **9 Dec, P2 proposed** (above, for Noah's review; not registered).
 - **9 Dec, P1c registered** (above): the covariance terms exact, by EM on the graph's own linear model (Kalman filter
   and smoother), as the frame and the locality call of 9 Dec set.
 - **9 Dec, P1b ran** (above): 18 settings, about 55 minutes.
