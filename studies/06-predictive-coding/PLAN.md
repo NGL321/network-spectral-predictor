@@ -336,14 +336,23 @@ the frame its update is the maps' M-step; the maps enter the model through K and
 (generalized EM), not a closed form. Granger non-causality from v to u is exactly D E = 0 (the 9 Dec reading), so
 structure can come from group sparsity over each map (neural Granger causality) or from Bayesian model reduction.
 
-**Questions for Noah:**
-1. P2a first, then P2b?
+**Noah's call (9 Dec, evening): P2a first; P2b after it,** with its questions answered then. On whether directed
+maps need MagNet: the decision of 9 Dec says no, as long as every cycle passes through a delay. The energy is a sum of
+squared prediction errors, so its curvature for inference is symmetric whatever the maps' direction; the direction
+sits in the predicted dynamics (complex eigenvalues), not in the energy. A Hermitian (magnetic) Laplacian is needed
+where the energy itself is a Laplacian on a directed graph: maps for agreement within a tick, or a spectral basis for
+the directed graph. MagNet stays parked for those.
+
+**Questions for Noah (after P2a):**
+1. P2a first, then P2b? (Answered: yes.)
 2. For P2b: the stalk's dimension n (1, as today, or 2); candidate edges (the springs' pairs, structure told, or all 30
    ordered pairs); the structure criterion (group sparsity or model reduction); the start (small random, or a
    time-lagged canonical correlation between each pair).
 
 ## Changes
 
+- **9 Dec, evening: Noah's call on P2** (P2a first; P2b after, its questions then) **and pull request #5 opened**
+  (`part4-pc` into `part3-sentinel`).
 - **9 Dec, P2 proposed** (above, for Noah's review; not registered).
 - **9 Dec, P1c registered** (above): the covariance terms exact, by EM on the graph's own linear model (Kalman filter
   and smoother), as the frame and the locality call of 9 Dec set.
