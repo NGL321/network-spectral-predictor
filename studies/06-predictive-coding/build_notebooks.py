@@ -382,7 +382,32 @@ $$
 
 The sums run over the copies the spring's messages reach and the 20 training runs streamed in parallel. The readout learns beside it by recursive least squares with a shorter memory (about half a pass): two rungs of the ladder on two clocks. The plain gradient replaces $1/H_e$ by a fixed step."""
 
-P2A_SAYS = r"""<!-- P2A_SAYS -->"""
+P2A_SAYS = r"""## What this says
+
+**The restriction maps learn locally and online to the batch learner's quality.** Each spring takes its own Gauss-Newton step from the errors of the bodies its messages reach, and the readout learns beside it. From S0's start, the angles land where Part 3's batch learner put them, and the graph predicts as well as with the true axes told. All eight counts hold.
+
+| Registered | Needed | Main | Quietest | |
+|---|---|---|---|---|
+| (1) From S0's start, the median angle error at most twice S0's learned angles' | ≥ 7 of 9 each | 9 (0.013° against 0.010°) | 9 (0.005° against 0.006°) | holds |
+| (2) One tick within 0.5% (main), 1% (quietest) of the told graph's | ≥ 7 of 9 each | 9 (median +0.05%) | 9 (+0.23%) | holds |
+| (3) And within 0.5% of S0's learned angles' | ≥ 7 of 9 each | 9 (−0.02%) | 9 (−0.09%) | holds |
+| (4) Every spring within 0.01° of its final angle by pass 8 | ≥ 8 of 9 each | 8 | 8 | holds |
+| (5) From 20 to 40 degrees off, every spring within 0.01° of where it lands from S0's start | ≥ 7 of 9 each | 9 | 8 | holds |
+| (6) The plain gradient: worse at the quietest level, within 0.3% at the main | ≥ 7 of 9 each | 9 (+0.00%) | 8 (1.0452 against 1.0433) | holds |
+| (7) The online readout as it stands within 0.5% of the closed one | ≥ 7 of 9 each | 9 (+0.08%) | 7 (+0.16%) | holds |
+| (8) Every trace exactly zero beyond its spring's bodies and their neighbours | 54 of 54 | | | holds |
+
+**From S0's start, S0's precision.** S0's start, the closed-form Granger-style fit, sat 0.11 to 0.65 degrees off (median 0.38), and its one tick was 1.08 to 3.01 times the exact filter's error: a fraction of a degree costs a lot. From there the local rule ended at a median 0.013 degrees off at the main level and 0.005 at the quietest. S0's learned angles (Adam on the energy cross-fitted over the twenty runs) sat at 0.010 and 0.006; S0's plain Adam arm at 0.025 and 0.012. Spring by spring the two learners scatter about the same line (the figure above). With the readout re-solved at the learned angles, the one tick sat a median +0.05% (main) and +0.23% (quietest) from the told graph's, and −0.02% and −0.09% from S0's learned angles'.
+
+**It settles in a few passes.** Every spring was within 0.01° of its final angle by pass 8 in 16 of 18 settings. After that the passes replay the same data, so the rule sits at a fixed point of the pass.
+
+**From far off, the same place, with one exception.** From 20 to 40 degrees off, at random signs, it landed exactly where it lands from S0's start in 17 of 18. The exception, 1·2 at the quietest level, slid the other way: its springs drifted from a median 31 to 43 degrees off, toward the perpendicular, while its error fell slowly, from 7.8 to 7.4 times the exact filter's. That is a second basin, reachable from a start that far off. (Before the run, a development check found two far starts wandering because their first steps used a curvature summed over only a few ticks. Each spring now fills its curvature memory during the readout's first pass; see the plan's changes.)
+
+**Each spring's own curvature matters where the errors are small.** The plain gradient (a fixed step, set on the development seed at the main level) matched the Gauss-Newton step there (median +0.00%) and fell short at the quietest level in 8 of 9 (1.0452 against 1.0433). Its step does not scale with the curvature, which shrinks with the noise.
+
+**What this changes.** The slow rung no longer needs a batch: each spring keeps one number (its curvature, summed from its own trace) and reads only the errors of the bodies its messages reach, two hops at most. This is the rule P2b's directed maps start from, once Noah has answered P2b's questions.
+
+**The limit, up front.** Every body sensed and clamped, the structure told (which pairs have springs), one axis per spring, twenty runs replayed for forty passes. The far start sometimes finds the second basin."""
 
 NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b, "p1c_em": p1c, "p2a_maps": p2a}
 

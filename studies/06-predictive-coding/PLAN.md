@@ -472,8 +472,33 @@ What P2a decides: whether the maps can learn locally and online to S0's quality.
 Gauss-Newton step with its trace is the maps' rule, and P2b's directed maps start from it; (6) says whether each
 spring's own curvature is needed.
 
+## P2a ran (9 December)
+
+All eight counts hold. Learned one tick at a time, each spring's own Gauss-Newton step on its eligibility trace reached
+S0's precision from S0's start in 18 of 18 settings: median angle errors of 0.013 degrees at the main level and 0.005 at
+the quietest, against 0.010 and 0.006 for S0's learned angles (Adam on the energy cross-fitted over the 20 runs; S0's
+plain Adam arm, 0.025 and 0.012). S0's start, the closed-form Granger-style fit, sat 0.11 to 0.65 degrees off (median
+0.38), its one tick 1.08 to 3.01 times the exact filter's. With the readout re-solved at the learned angles the one tick
+was within 0.5% of the told graph's in 18 of 18 (medians +0.05% main, +0.23% quietest) and of S0's learned angles' in
+18 of 18 (medians -0.02% and -0.09%). It settled fast: every spring within 0.01 degrees of its final angle by pass 8 in
+8 of 9 at each level (the exceptions, 0·2, moved 0.025 and 0.022 degrees after pass 8). From 20 to 40 degrees off it
+landed exactly where it lands from S0's start in 17 of 18; the exception, 1·2 at the quietest level, slid the other way,
+its springs drifting from 31 to 43 degrees off (median) toward the perpendicular while its error fell slowly, 7.8 to 7.4
+times the exact filter's: a second basin, reachable from a start that far off. The plain gradient matched the
+Gauss-Newton step at the main level (9 of 9 within 0.3%; median +0.00%) and fell short at the quietest (8 of 9; median
+1.0452 against 1.0433). The online readout as it stood was within 0.5% of the closed one in 16 of 18 (medians +0.08%
+and +0.16%). Every trace was exactly zero beyond its spring's two bodies and their neighbours (54 of 54). Code
+`a2372ac`, about 24 minutes; the seeds also record `code_at_save` (P1c's write-up was committed while P2a ran).
+
+Reading: the slow rung learns locally and online to the batch learner's quality. Each spring needs only its own
+curvature (one number, summed from its own trace), the errors of the bodies its messages reach, and the readout learning
+beside it on a shorter memory; its own curvature matters at the quietest level. This is the rule P2b's directed maps
+start from, once Noah has answered P2b's questions. Notebook `notebooks/p2a_maps.ipynb`.
+
 ## Changes
 
+- **9 Dec, P2a ran** (above): eight of eight; P2b waits for Noah's answers.
+- **9 Dec, P1c ran** (above): five of eight; where the precision rung goes next is Noah's call.
 - **9 Dec, before P2a's run: each spring fills its curvature memory during the readout's pass.** The registered
   script's development run (seed 99) found 2 of 6 far starts wandering, their first Gauss-Newton steps taken on a
   few ticks of curvature; the fix is the rule's (no new setting), checked on the development seed (above).
