@@ -293,7 +293,67 @@ in three forms: every term (**full**), the cross-time term dropped (**own**, a s
 
 P1C_SAYS = r"""<!-- P1C_SAYS -->"""
 
-NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b, "p1c_em": p1c}
+
+def p2a():
+    return [
+        md(f"""# P2a · The restriction maps learned one tick at a time
+{TAG}
+
+Each spring's axis sets its restriction map. With every body sensed and the readout learning beside it, can each axis learn online from the errors near it alone, and does it land where Part 3's batch learner did?"""),
+        headers("Part 4's fifth stage: the slow rung, today's maps (one axis per spring) learned locally and online, "
+                "every body sensed and clamped.",
+                PART3, GOAL,
+                "Each spring's own Gauss-Newton step with its eligibility trace, from S0's start and from 20 to 40 "
+                "degrees off, and the plain gradient, against S0's learned angles and the true axes, on the nine "
+                "layouts."),
+        setup_cell("p2a", IMPORTS),
+        code('F.ledger("p2a")'),
+        md(P2A_QUESTION, slide=True),
+        code('runs = F.ensure_results("p2a")'),
+        md("## Pass by pass", slide=True),
+        code("F.p2a_curves(runs);"),
+        md("## Spring by spring, against Part 3's learner", slide=True),
+        code("F.p2a_springs(runs);"),
+        md("## Inspection report", slide=True),
+        code('viz.inspection_report(F.p2a_expectations(runs), "P2a against its registered expectations")'),
+        md(P2A_SAYS),
+        code("F.log(runs)"),
+    ]
+
+
+P2A_QUESTION = r"""## The question
+
+Each spring $e$ has one free number, its axis $\theta_e$. Its restriction map reads the difference of its two bodies' tilts along $\mathbf n_e = (\cos\theta_e,\ \sin\theta_e)$, and the maps build the operator the tanks read:
+
+$$
+\mathbf K(\boldsymbol\theta) = \sum_e \underbrace{\mathbf v_e \mathbf v_e^\top}_{\mathbf v_e = \frac{1}{\sqrt2}[\,\mathbf n_e;\ -\mathbf n_e\,] \text{ at the spring's bodies}},
+\qquad
+\underbrace{\big[\ x_q(t),\ \ (\mathbf K\mathbf x)_q(t),\ \ (\mathbf K^2\mathbf x)_q(t{-}1)\ \big]}_{\text{copy } q\text{'s three tank inputs}}
+$$
+
+Per tick, after the senses arrive, every copy $q$ has an error, and every spring keeps an eligibility trace: how its axis has moved the copy's tank state, run forward through the same fixed tank (real-time recurrent learning; exact while the axes hold still):
+
+$$
+\underbrace{\varepsilon_q(t) = x_q(t) - \mathbf r^\top\mathbf z_q(t{-}1) - r_0}_{\text{copy } q\text{'s error}},
+\qquad
+\underbrace{\mathbf g_{qe}(t) = \mathbf W\,\mathbf g_{qe}(t{-}1) + \mathbf u \otimes \frac{\partial\,\text{inputs}_q(t)}{\partial \theta_e}}_{\text{the trace: zero beyond the spring's bodies and their neighbours}},
+\qquad
+\psi_{qe} = \mathbf r^\top\mathbf g_{qe}(t{-}1)
+$$
+
+Each spring then takes its own Gauss-Newton step, its curvature remembered over about one pass:
+
+$$
+\underbrace{H_e \leftarrow \lambda_\theta H_e + \sum_q \psi_{qe}^2}_{\text{the spring's own curvature}},
+\qquad
+\theta_e \leftarrow \theta_e + \frac{\sum_q \varepsilon_q\,\psi_{qe}}{H_e}
+$$
+
+The sums run over the copies the spring's messages reach and the 20 training runs streamed in parallel. The readout learns beside it by recursive least squares with a shorter memory (about half a pass): two rungs of the ladder on two clocks. The plain gradient replaces $1/H_e$ by a fixed step."""
+
+P2A_SAYS = r"""<!-- P2A_SAYS -->"""
+
+NOTEBOOKS = {"p0_readouts": p0, "p1_states": p1, "p1b_sensors": p1b, "p1c_em": p1c, "p2a_maps": p2a}
 
 
 if __name__ == "__main__":

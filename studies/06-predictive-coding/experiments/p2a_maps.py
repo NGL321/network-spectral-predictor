@@ -199,7 +199,10 @@ def learn_arm(S, sp, true, th0, n, W, u, arm, every):
     F = 3 * W.shape[0] + 1
     state = {"r": np.zeros(F), "A": np.zeros((F, F)), "c": np.zeros(F), "H": np.full(len(sp), 1e-9),
              "ridge": S["lam"], "frozen": True}
-    th, curve, t0 = np.array(th0, float), [], time.time()
+    th, t0 = np.array(th0, float), time.time()
+    off0 = degrees_off(th, true)
+    curve = [{"pass": 0, "median_deg": float(np.median(np.abs(off0))), "max_deg": float(np.abs(off0).max()),
+              "closed": evaluate(S, sp, th, n, W, u)[0], "online": None, "angle_deg": off0.tolist()}]
     near, leak = support(sp, n), 0.0
     for k in range(1, arm["passes"] + 1):
         state["frozen"] = k <= arm["readout_first"]

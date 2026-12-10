@@ -40,11 +40,15 @@ DESCRIBE = {
     "live": "(window L, dynamics' variance as a multiple of the clamped graph's): the arms learned in the loop",
     "contrast_L": "the contrasts' window (ticks)",
     "contrast_passes": "the contrasts' passes",
-    "arms": "the arms: (window L, form, steps K) in P1a; in P1c, EM's form, what it learns, its start and evaluations",
+    "arms": "the arms: (window L, form, steps K) in P1a; in P1c, EM's form, what it learns, its start and evaluations; "
+    "in P2a, the angles' rule, start, memories (per tick) and passes",
+    "far_deg": "the far start: every axis this many degrees off (range), at random signs",
+    "far_stream": "the far start's random stream: [seed, layout, level index, this]",
+    "every": "scored every this many passes",
     "settings": "(level, bodies unsensed): S2's three",
 }
-S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states", "p1b": "p1b_sensors", "p1c": "p1c_em"},
-                DESCRIBE)
+S = study.Study(STUDY, {"p0": "p0_readouts", "p1": "p1_states", "p1b": "p1b_sensors", "p1c": "p1c_em",
+                        "p2a": "p2a_maps"}, DESCRIBE)
 cfg, ensure_results, ledger = S.cfg, S.ensure_results, S.ledger
 log, spread, say = study.log, study.spread, study.say
 SEED_MARKERS = ("o", "s", "^", "D", "v")
@@ -609,3 +613,161 @@ def p1c_expectations(runs):
                 "fourth, the error at least 1.2 times the clamped graph's, both levels", "nominal": "≥ 14 of 18",
                 "actual": f"{k8} of {nn}", "status": status(k8, 14)})
     return out
+
+
+# --------------------------------------------------------------------------------------------------- P2a
+
+P2A_ARMS = {"gn_s0": ("each spring's Gauss-Newton step, from S0's start", C["in"], "-"),
+            "gn_far": ("the same, from 20 to 40 degrees off", C["nominal"], "--"),
+            "grad_s0": ("the plain gradient, from S0's start", C["out"], "-.")}
+
+
+def _abs_med(v):
+    return float(np.median(np.abs(v)))
+
+
+def p2a_curves(runs):
+    """Top: the springs' median angle error (degrees, log) pass by pass, medians over the layouts with their range.
+    Bottom: the one-tick error over the exact filter's with the readout re-solved at the angles (log). One column per
+    level; S0's learned angles and the true axes as lines."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(2, len(qs), figsize=(13, 8.2), squeeze=False)
+    for col, q in enumerate(qs):
+        rs_ = [r for _, r in rows(runs, q)]
+        for arm, (lab, colr, ls) in P2A_ARMS.items():
+            if arm not in rs_[0]["arms"]:
+                continue
+            x = [c["pass"] for c in rs_[0]["arms"][arm]["curve"]]
+            for row, key, f in ((0, "median_deg", lambda v: v), (1, "closed", lambda v: v - 1)):
+                V = np.array([[f(c[key]) for c in r["arms"][arm]["curve"]] for r in rs_])
+                axes[row, col].plot(x, np.median(V, 0), ls, color=colr, marker="o", ms=3, label=lab)
+                axes[row, col].fill_between(x, V.min(0), V.max(0), color=colr, alpha=0.10, lw=0)
+        s0 = [r["s0_crossfit"] for r in rs_ if r.get("s0_crossfit")]
+        if s0:
+            axes[0, col].axhline(np.median([_abs_med(d["angle_deg"]) for d in s0]), color=C["muted"], lw=1.2,
+                                 ls=":", label="S0's learned angles (crossfit), median")
+            axes[1, col].axhline(np.median([d["closed"] - 1 for d in s0]), color=C["muted"], lw=1.2, ls=":",
+                                 label="S0's learned angles (crossfit), median")
+        axes[1, col].axhline(np.median([r["told"] - 1 for r in rs_]), color=C["actual"], lw=1.2, ls=":",
+                             label=f"the true axes, told (median {np.median([r['told'] - 1 for r in rs_]):.2%})")
+        for row in range(2):
+            ax = axes[row, col]
+            ax.set_yscale("log")
+            ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+            ax.legend(fontsize=7.5, loc="upper right")
+        axes[0, col].yaxis.set_major_formatter(mticker.FormatStrFormatter("%.3g"))
+        axes[1, col].yaxis.set_major_formatter(mticker.PercentFormatter(1.0, decimals=None))
+        axes[0, col].set_title(f"{level_name(q)} level: the springs' median angle error (degrees)", loc="left",
+                               fontsize=10)
+        axes[1, col].set_title(f"{level_name(q)} level: one tick, excess over the exact filter's (readout re-solved)",
+                               loc="left", fontsize=10)
+        axes[1, col].set_xlabel("pass through the 20 training runs")
+    fig.suptitle("The restriction maps learned one tick at a time: each spring's axis from the errors near it",
+                 x=0.01, ha="left", fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
+def p2a_springs(runs):
+    """Spring by spring, the final angle error of the local rule (from S0's start) against S0's learned angles' (log-log),
+    one panel per level; the diagonal is equality, the dotted line twice S0's."""
+    qs = levels(runs)
+    fig, axes = plt.subplots(1, len(qs), figsize=(11, 4.8), squeeze=False)
+    for col, q in enumerate(qs):
+        ax = axes[0, col]
+        pts = []
+        for sd, r in rows(runs, q):
+            if not r.get("s0_crossfit"):
+                continue
+            a = np.abs(r["s0_crossfit"]["angle_deg"])
+            b = np.abs(r["arms"]["gn_s0"]["angle_deg"])
+            ax.scatter(a, b, s=18, marker=SEED_MARKERS[sd % len(SEED_MARKERS)], color=C["in"], alpha=0.7,
+                       label=f"seed {sd}" if not any(sd == p_[0] for p_ in pts) else None)
+            pts += [(sd, x, y) for x, y in zip(a, b)]
+        if pts:
+            lo = max(min(min(p_[1], p_[2]) for p_ in pts) / 2, 1e-5)
+            hi = max(max(p_[1], p_[2]) for p_ in pts) * 2
+            ax.plot([lo, hi], [lo, hi], color=C["muted"], lw=1)
+            ax.plot([lo, hi], [2 * lo, 2 * hi], color=C["muted"], lw=1, ls=":")
+            ax.set_xscale("log")
+            ax.set_yscale("log")
+            ax.legend(fontsize=8, loc="upper left")
+        ax.set_xlabel("S0's learned angle (crossfit): degrees off")
+        ax.set_ylabel("the local rule's: degrees off")
+        ax.set_title(f"{level_name(q)} level: every spring of every layout", loc="left", fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def p2a_expectations(runs):
+    """The registered expectations: rows for `viz.inspection_report`."""
+    out = []
+    qs = levels(runs)
+    quiet, mainq = min(qs), max(qs)
+
+    def each(fn, need, name, nominal, detail):
+        ks, ns, notes = [], [], []
+        for q in (mainq, quiet):
+            vals = [fn(r, q) for _, r in rows(runs, q)]
+            vals = [v for v in vals if v is not None]
+            ks.append(sum(bool(v[0]) for v in vals))
+            ns.append(len(vals))
+            notes.append(f"{level_name(q)} {ks[-1]} of {ns[-1]}" + (f" ({detail(vals)})" if vals else ""))
+        ok = all(k >= need for k in ks) and all(n > 0 for n in ns)
+        out.append({"characteristic": name, "nominal": nominal, "actual": "; ".join(notes),
+                    "status": "in" if ok else "out"})
+
+    def final(r, arm):
+        return r["arms"][arm]["curve"][-1]
+
+    each(lambda r, q: None if not r.get("s0_crossfit") else (
+        _abs_med(r["arms"]["gn_s0"]["angle_deg"]) <= 2 * _abs_med(r["s0_crossfit"]["angle_deg"]),
+        _abs_med(r["arms"]["gn_s0"]["angle_deg"]), _abs_med(r["s0_crossfit"]["angle_deg"])), 7,
+        "(1) from S0's start, the median angle error at most twice S0's learned angles'", "≥ 7 of 9, each level",
+        lambda v: f"medians {np.median([x[1] for x in v]):.4f}° against {np.median([x[2] for x in v]):.4f}°")
+    each(lambda r, q: (abs(final(r, "gn_s0")["closed"] / r["told"] - 1) <= (0.005 if q == mainq else 0.01),
+                       final(r, "gn_s0")["closed"] / r["told"] - 1), 7,
+         "(2) its one tick within 0.5% (main) and 1% (quietest) of the told graph's", "≥ 7 of 9, each level",
+         lambda v: f"median {np.median([x[1] for x in v]):+.2%}")
+    each(lambda r, q: None if not r.get("s0_crossfit") else (
+        abs(final(r, "gn_s0")["closed"] / r["s0_crossfit"]["closed"] - 1) <= 0.005,
+        final(r, "gn_s0")["closed"] / r["s0_crossfit"]["closed"] - 1), 7,
+        "(3) and within 0.5% of S0's learned angles'", "≥ 7 of 9, each level",
+        lambda v: f"median {np.median([x[1] for x in v]):+.2%}")
+
+    def settled(r, q):
+        c = r["arms"]["gn_s0"]["curve"]
+        at8 = next(x for x in c if x["pass"] == 8)
+        d = np.abs(pg_wrap_deg(np.subtract(at8["angle_deg"], c[-1]["angle_deg"]))).max()
+        return d <= 0.01, d
+    each(settled, 8, "(4) every spring within 0.01° of its final angle by pass 8", "≥ 8 of 9, each level",
+         lambda v: f"largest move after pass 8: {max(x[1] for x in v):.4f}°")
+
+    def landed(r, q):
+        d = np.abs(pg_wrap_deg(np.subtract(r["arms"]["gn_far"]["angle_deg"], r["arms"]["gn_s0"]["angle_deg"]))).max()
+        return d <= 0.01, d
+    each(landed, 7, "(5) from far, every spring within 0.01° of where it lands from S0's start",
+         "≥ 7 of 9, each level", lambda v: f"median largest gap {np.median([x[1] for x in v]):.4f}°")
+    k6q = sum(final(r, "grad_s0")["closed"] > final(r, "gn_s0")["closed"] for _, r in rows(runs, quiet))
+    d6m = [final(r, "grad_s0")["closed"] / final(r, "gn_s0")["closed"] - 1 for _, r in rows(runs, mainq)]
+    k6m = sum(abs(d) <= 0.003 for d in d6m)
+    out.append({"characteristic": "(6) the plain gradient: worse than the Gauss-Newton step at the quietest level; "
+                "within 0.3% of it at the main", "nominal": "≥ 7 of 9 each",
+                "actual": f"quietest {k6q} of {len(rows(runs, quiet))} (medians " + ", ".join(
+                    f"{a} {np.median([final(r, a)['closed'] for _, r in rows(runs, quiet)]):.4f}"
+                    for a in ("grad_s0", "gn_s0")) + f"); main {k6m} of {len(d6m)} (median {np.median(d6m):+.2%})",
+                "status": "in" if min(k6q, k6m) >= 7 else "out"})
+    each(lambda r, q: (abs(final(r, "gn_s0")["online"] / final(r, "gn_s0")["closed"] - 1) <= 0.005,
+                       final(r, "gn_s0")["online"] / final(r, "gn_s0")["closed"] - 1), 7,
+         "(7) the online readout as it stands within 0.5% of the closed one", "≥ 7 of 9, each level",
+         lambda v: f"median {np.median([x[1] for x in v]):+.2%}")
+    leaks = [d["trace_leak"] for _, r in rows(runs) for d in r["arms"].values()]
+    out.append({"characteristic": "(8) every trace exactly zero beyond its spring's bodies and their neighbours",
+                "nominal": f"{len(leaks)} of {len(leaks)}", "actual": f"{sum(v == 0 for v in leaks)} of {len(leaks)} "
+                f"(largest {max(leaks):.1e})", "status": "in" if all(v == 0 for v in leaks) else "out"})
+    return out
+
+
+def pg_wrap_deg(d):
+    """Angle differences in degrees folded into [-90, 90): an axis and its opposite are the same axis."""
+    return (np.asarray(d) + 90.0) % 180.0 - 90.0

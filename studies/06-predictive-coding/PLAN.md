@@ -424,6 +424,8 @@ spring's own curvature is needed.
 
 ## Changes
 
+- **9 Dec, before P2a's run: each arm's start recorded as pass 0** (its angles and one tick, for the figures; a
+  measurement only, nothing registered changes).
 - **9 Dec, P2a registered** (above): the maps learned locally and online, each spring's own Gauss-Newton
   step with its eligibility trace; P2 split into P2a and P2b in the stages.
 - **9 Dec, evening: Noah's call on P2** (P2a first; P2b after, its questions then), **where MagNet would enter** (a
