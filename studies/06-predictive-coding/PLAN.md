@@ -367,7 +367,8 @@ after the burn; a pass is one sweep through them. Per tick, after the senses arr
 readout by recursive least squares with a memory of about half a pass (the faster rung); each spring's eligibility
 trace, its effect on the tank states of the copies its messages reach, run forward through the same fixed tank
 (real-time recurrent learning, Williams and Zipser 1989: exact while the angles hold still, and nonzero only at the
-spring's two bodies and their neighbours); and each angle's step. The first pass is the readout's alone.
+spring's two bodies and their neighbours); and each angle's step. The first pass is the readout's alone, while each
+spring fills its curvature memory (see Changes: without it, two far starts wandered).
 `experiments/p2a_maps.py`; `configs/p2a.toml`.
 
 Arms, 40 passes each:
@@ -399,7 +400,11 @@ by pass 8 (one tick 1.0457 against 1.0419); from far, there by pass 16 to 24. Th
 level (1.0073) but stopped short at the quietest (1.0513; angles 0.011 and 0.022 degrees). What did not work: a step
 2.5 times the Gauss-Newton step diverged from far; a forgetting profile that grows the memory toward the whole history
 (Ljung's) slowed a far start to 0.8 degrees after 20 passes; learning on the burn's ticks, where the tanks are still
-filling, biased the online readout (1.25 at the quietest). No hand annealing is needed.
+filling, biased the online readout (1.25 at the quietest). No hand annealing is needed. The registered script's own
+development run (seed 99, its own far stream) then found 2 of 6 far starts wandering toward the perpendicular axis (up
+to 86 degrees off, still drifting at pass 40), their first steps taken on a curvature summed over a few ticks; with each
+spring filling its curvature during the readout's pass, the 5 far starts tried, those two among them, reached the
+angles S0's start reaches by pass 16, and S0's start was unchanged (0.016 and 0.008 degrees median).
 
 **Expectations** (seeds 0 to 2, nine layouts, both levels):
 
@@ -424,6 +429,10 @@ spring's own curvature is needed.
 
 ## Changes
 
+- **9 Dec, before P2a's run: each spring fills its curvature memory during the readout's pass.** The registered
+  script's development run (seed 99) found 2 of 6 far starts wandering, their first Gauss-Newton steps taken on a
+  few ticks of curvature; the fix is the rule's (no new setting), checked on the development seed (above).
+  Expectations unchanged.
 - **9 Dec, before P2a's run: each arm's start recorded as pass 0** (its angles and one tick, for the figures; a
   measurement only, nothing registered changes).
 - **9 Dec, P2a registered** (above): the maps learned locally and online, each spring's own Gauss-Newton

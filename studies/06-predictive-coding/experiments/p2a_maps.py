@@ -18,7 +18,8 @@ Per tick, after the senses arrive (the 20 training runs streamed in parallel; ti
             its own diagonal, Ljung and Soderstrom's recursive prediction-error method made local; the curvature
             remembered over about one pass, slower than the readout: two timescales, Borkar 1997); or th_e += eta
             mean(e psi) (`grad`: the plain gradient, predictive coding's default; eta set on development seed 99)
-The first pass is the readout's alone (the fast rung first).
+The first pass is the readout's alone (the fast rung first), while each spring fills its curvature memory, so that its
+first step is taken on a full pass of curvature rather than a few ticks'.
 
 Starts: `s0`, S0's own start (the closed-form joint fit `granger_init`, recomputed exactly as S0 made it); `far`, every
 axis 20 to 40 degrees off at random signs (a stream of its own).
@@ -158,11 +159,12 @@ def run_pass(X, sp, th, n, W, u, learn=None, state=None, after=0):
             F = np.concatenate([z.reshape(runs, Q, 3 * N), np.ones((runs, Q, 1))], -1)   # made x(t)'s prediction
             r = state["r"]
             eps = x - F @ r
+            psi = np.einsum("reqcn,cn->req", g, r[:-1].reshape(3, N)[1:])              # d xhat_q(t) / d th_e
+            if learn["rule"] == "gn":                     # the curvature fills while the readout learns alone too
+                state["H"] = learn["lam_th"] * state["H"] + np.einsum("req,req->e", psi, psi)
             if not state["frozen"]:
-                psi = np.einsum("reqcn,cn->req", g, r[:-1].reshape(3, N)[1:])          # d xhat_q(t) / d th_e
                 step = np.einsum("rq,req->e", eps, psi)
                 if learn["rule"] == "gn":
-                    state["H"] = learn["lam_th"] * state["H"] + np.einsum("req,req->e", psi, psi)
                     th = th + step / state["H"]
                 else:
                     th = th + learn["eta"] * step / (runs * Q)
